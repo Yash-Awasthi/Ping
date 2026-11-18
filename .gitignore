@@ -25,3 +25,8 @@ keystore/
 # MediaPipe model — auto-downloaded by the downloadHandModel Gradle task
 app/src/main/assets/*.task
 .directory
+
+.tmp-logs/
+
+# JVM crash dumps (a killed Gradle daemon writes one)
+hs_err_pid*.log

@@ -12,6 +12,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # Tag signatures live in the tag object, so the checkout needs the full history.
+          fetch-depth: 0
+
+      # A release tag that anyone can move cannot vouch for a build: refuse to publish from one.
+      - name: assert the tag is signed
+        env:
+          TAG: ${{ github.ref_name }}
+          TAG_GPG_KEY: ${{ secrets.TAG_GPG_KEY }}
+        run: |
+          if [ "$(git cat-file -t "refs/tags/$TAG" 2>/dev/null)" != "tag" ]; then
+            echo "::error::$TAG is a lightweight tag. Use a signed annotated tag: git tag -s $TAG -m '...'"
+            exit 1
+          fi
+          if [ -z "$(git for-each-ref --format='%(contents:signature)' "refs/tags/$TAG")" ]; then
+            echo "::error::$TAG carries no signature. Sign it with git and push it again: git tag -s -f $TAG -m '...'"
+            exit 1
+          fi
+          if [ -n "$TAG_GPG_KEY" ]; then
+            # A throwaway keyring, so the check cannot depend on what the runner happens to have.
+            home="$(mktemp -d)"
+            chmod 700 "$home"
+            GNUPGHOME="$home" gpg --batch --quiet --import <<<"$TAG_GPG_KEY"
+            GNUPGHOME="$home" git verify-tag "$TAG"
+          else
+            echo "::warning::No TAG_GPG_KEY secret: the tag is signed, but its signer was not checked against a known key."
+          fi
 
       - name: set up jdk 25
         uses: actions/setup-java@v6.0.1
@@ -54,7 +81,24 @@ jobs:
           VARIANT: ${{ steps.sign.outputs.variant }}
         run: |
           task="assemble${VARIANT^}"
-          ./gradlew "$task" --no-daemon --configuration-cache
+          # -ParmOnlyNative drops the x86/x86_64 libraries dependencies ship: no released phone uses them.
+          ./gradlew "$task" -ParmOnlyNative --no-daemon --configuration-cache
+
+      # Fails the release when an ABI split carries another ABI's libraries or the universal APK is fat.
+      - name: verify the APK splits
+        env:
+          VARIANT: ${{ steps.sign.outputs.variant }}
+        run: ./gradlew verifySplits -ParmOnlyNative -PsplitsVariant="$VARIANT" --no-daemon --configuration-cache
+
+      # A release with no notes is a release nobody can read: fail early instead of publishing empty.
+      - name: check the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: bash scripts/changelog.sh check "${TAG#v}"
+
+      # The SBOM for the shipped dependency set, so a later CVE can be matched to a release.
+      - name: generate sbom
+        run: ./gradlew :app:cyclonedxDirectBom --no-daemon --configuration-cache
 
       - name: upload apks to the release
         env:
@@ -62,17 +106,27 @@ jobs:
           TAG: ${{ github.ref_name }}
           VARIANT: ${{ steps.sign.outputs.variant }}
         run: |
+          set -euo pipefail
           version="${TAG#v}"
           mkdir -p dist
           for apk in app/build/outputs/apk/"$VARIANT"/*.apk; do
             abi=$(basename "$apk" .apk | sed -E "s/^app-//; s/-$VARIANT(-unsigned)?$//")
             cp "$apk" "dist/Ping-$version-$abi-$VARIANT.apk"
           done
-          # Notes come from this version's CHANGELOG section.
-          awk -v h="## [$version]" 'index($0, h) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          # The SBOM names the exact dependency set, so it travels with the binaries it describes.
+          sbom=app/build/reports/cyclonedx-direct/bom.json
+          test -s "$sbom" || { echo "::error::no sbom at $sbom"; exit 1; }
+          cp "$sbom" "dist/Ping-$version-sbom.json"
+          # Checksums last, so they cover every file above.
+          ( cd dist && sha256sum ./*.apk ./*.json > SHA256SUMS )
+          test -s dist/SHA256SUMS || { echo "::error::no checksums written"; exit 1; }
+          cat dist/SHA256SUMS
+          # Notes come from this version's CHANGELOG section, generated from the commits when absent.
+          bash scripts/changelog.sh print "$version" > notes.md
+          test -s notes.md || { echo "::error::no release notes for $version"; exit 1; }
           if [ "$VARIANT" = "debug" ]; then
             { echo "Test build: debug-signed APKs (app id com.ping.app.debug). Uninstall an earlier debug build first if Android refuses the update."; echo; cat notes.md; } > notes.tmp && mv notes.tmp notes.md
             pre="--prerelease"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Ping $TAG" --notes-file notes.md ${pre:-}
-          gh release upload "$TAG" dist/*.apk --clobber
+          gh release upload "$TAG" dist/*.apk dist/*.json dist/SHA256SUMS --clobber

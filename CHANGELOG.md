@@ -4,6 +4,25 @@ All notable changes to Ping are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Internal
+- Screenshot baselines for the five main screens: Roborazzi on Robolectric renders Home, Contacts,
+  Profile, Exchange and Practice on the JVM, and `verifyRoborazziDebug` fails when a screen's
+  pixels move.
+- `scripts/stability.sh N <task>` repeats a test task N times and fails on any test that did not
+  pass every time; a weekly `stability` workflow runs the unit suite five times. The first sweep
+  found two real flakes — a room retry test raced two 200 ms timers, and a foreground-service test
+  closed its activity mid-transition — both fixed rather than muted.
+
+### Compatibility
+- Protocol matrix: a swap, a room or a roll call only works between phones on the **same
+  protocol version** — 0.7.x with 0.7.x. The version lives in one place,
+  `Pairing.PROTOCOL_VERSION`, and it names the advertisement prefix, the service ids and the
+  handshake framing. A phone speaking a different version is refused before any card bytes are
+  sent, and the swap screen names both versions and asks for both phones to be updated. Until a
+  compatibility layer exists, a mismatched pair cannot exchange anything.
+
 ## [0.7.0] - 2026-10-17
 
 ### Breaking
