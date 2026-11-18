@@ -8,6 +8,13 @@ internal class FakeAir {
     private val nodes = Collections.synchronizedMap(mutableMapOf<String, Node>())
     private val frames: MutableList<Triple<String, String, ByteArray>> = Collections.synchronizedList(mutableListOf())
 
+    private val dials: MutableList<Triple<Long, String, String>> = Collections.synchronizedList(mutableListOf())
+
+    /** Wall-clock times at which [from] asked for a link to [to]. */
+    fun dials(from: String, to: String): List<Long> = synchronized(dials) {
+        dials.filter { it.second == from && it.third == to }.map { it.first }
+    }
+
     /** Types of the frames [from] sent [to], in order. */
     fun types(from: String, to: String): List<Byte> = synchronized(frames) {
         frames.filter { it.first == from && it.second == to }.mapNotNull { it.third.firstOrNull() }
@@ -55,6 +62,7 @@ internal class FakeAir {
         }
 
         override fun requestConnection(localName: String, endpointId: String) {
+            dials += Triple(System.currentTimeMillis(), id, endpointId)
             if (failingRequests > 0) { failingRequests--; onDisconnected?.invoke(endpointId); return }
             val peer = nodes[endpointId] ?: return
             names[endpointId] = peer.advertised.orEmpty()

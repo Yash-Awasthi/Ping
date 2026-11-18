@@ -70,6 +70,7 @@ import com.ping.app.auth.GestureLock
 import com.ping.app.model.ExchangeSession
 import com.ping.app.model.Profile
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.service.Pairing
 import com.ping.app.ui.ConnectionState
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
@@ -306,10 +307,10 @@ fun ExchangeScreen(
             )
         }
 
-        val legacy = session?.legacyNearby ?: 0
-        if (legacy > 0 && (session?.state == ExchangeSession.State.SEARCHING || session?.state == ExchangeSession.State.NO_MATCH)) {
+        val peerProtocol = session?.peerProtocol
+        if (peerProtocol != null && (session?.state == ExchangeSession.State.SEARCHING || session?.state == ExchangeSession.State.NO_MATCH)) {
             Text(
-                text = stringResource(R.string.exchange_peer_outdated),
+                text = stringResource(R.string.exchange_peer_outdated, peerProtocol, Pairing.PROTOCOL_VERSION),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,

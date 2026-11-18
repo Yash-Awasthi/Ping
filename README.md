@@ -214,7 +214,7 @@ Ping/
 │   └── utils/          # Pake (gesture-keyed PAKE), CryptoUtils (HKDF + AES-256-GCM)
 ├── app/schemas/        # Exported Room schemas for migration tests
 ├── CHANGELOG.md
-├── PING_PLAN.md        # Roadmap
+├── plan.md             # The plan: phases, tasks, proof commands
 └── README.md
 ```
 
@@ -245,7 +245,29 @@ Ping/
 
 ## 🤝 Contributing
 
-Contributions welcome! Open an issue or PR. See [`PING_PLAN.md`](PING_PLAN.md) for the full roadmap.
+Contributions welcome! Open an issue or PR. See [`plan.md`](plan.md) for the full plan.
+
+Before pushing, the gates CI runs are:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew verifyCoverage   # per-package coverage floors, only ever raised
+./gradlew verifyRoborazziDebug # the five main screens, pixel for pixel
+./gradlew connectedDebugAndroidTest   # needs an emulator or a phone
+scripts/stability.sh 5 testDebugUnitTest   # any test that is not 5/5 is a flake to fix
+```
+
+Adding or upgrading a dependency also needs both lock files refreshed, and that is a reviewed diff:
+
+```bash
+./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256
+```
+
+After an intended visual change, re-record the baselines and look at the PNGs before committing:
+
+```bash
+./gradlew recordRoborazziDebug   # writes app/src/test/screenshots/*.png
+```
 
 ---
 

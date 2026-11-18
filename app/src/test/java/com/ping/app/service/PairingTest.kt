@@ -45,6 +45,31 @@ class PairingTest {
     }
 
     @Test
+    fun `the initiator is picked by the session nonce, fairly and exactly once`() {
+        val rnd = java.util.Random(7)
+        fun nonce() = (1..8).map { "0123456789abcdef"[rnd.nextInt(16)] }.joinToString("")
+        var first = 0
+        repeat(400) {
+            val a = Pairing.advertisement("F3A0", nonce())
+            val b = Pairing.advertisement("F3A0", nonce())
+            // Both phones hold the same gesture, so the nonce alone decides; exactly one dials.
+            assertTrue(Pairing.shouldInitiate(a, b) != Pairing.shouldInitiate(b, a))
+            if (Pairing.shouldInitiate(a, b)) first++
+        }
+        // A fair coin, not a rule an attacker can hold: neither side wins nearly always.
+        assertTrue(first in 120..280, "one side initiated $first of 400 times")
+    }
+
+    @Test
+    fun `two identical advertisements start no request, so the grace has to cover them`() {
+        // Both sides re-randomise their nonce each session, so this needs a 32-bit collision; the
+        // 1.5 s grace in ExchangeEngine.onMatch is what stops that pair from stalling.
+        val same = Pairing.advertisement("F3A0", "abcd1234")
+        assertFalse(Pairing.shouldInitiate(same, same))
+        assertFalse(Pairing.shouldInitiate(same, String(same.toCharArray())))
+    }
+
+    @Test
     fun `garbage advertisement is rejected`() {
         assertFalse(Pairing.matches("F3A0", "no-delimiter"))
         assertFalse(Pairing.matches("F3A0", ""))
@@ -69,12 +94,34 @@ class PairingTest {
     @Test
     fun `adverts carry the protocol version and older phones only count as outdated`() {
         val mine = "F3A0"
-        assertTrue(Pairing.advertisement(mine, "n").startsWith("2:"))
+        assertTrue(Pairing.advertisement(mine, "n").startsWith("${Pairing.PROTOCOL_VERSION}:"))
         val legacy = "${Pairing.token(mine)}|oldnonce"
         assertFalse(Pairing.matches(mine, legacy))
         val seen = mapOf("e1" to legacy, "e2" to Pairing.advertisement(mine, "n2"))
         assertEquals(1, Pairing.legacyNearby(seen))
         assertEquals(0, Pairing.othersNearby(mine, seen))
+    }
+
+    @Test
+    fun `a phone speaking another protocol version is named, not mistaken for another gesture`() {
+        val mine = "F3A0"
+        val legacy = "${Pairing.token(mine)}|oldnonce"
+        val older = "1:${Pairing.token(mine)}|oldnonce"
+        val same = Pairing.advertisement(mine, "n")
+
+        assertEquals(Pairing.PROTOCOL_VERSION, Pairing.versionOf(same))
+        assertEquals("com.ping.app.swap.v${Pairing.PROTOCOL_VERSION}", ExchangeEngine.SERVICE_ID)
+        assertEquals(1, Pairing.versionOf(older))
+        assertNull(Pairing.versionOf(legacy))
+        assertNull(Pairing.versionOf("not a ping advert"))
+
+        // A peer on another version is refused, and is not counted as "doing a different gesture".
+        assertFalse(Pairing.matches(mine, older))
+        assertEquals(1, Pairing.mismatchedPeerVersion(mapOf("e1" to older)))
+        assertEquals(1, Pairing.mismatchedPeerVersion(mapOf("e1" to legacy)))
+        assertEquals(0, Pairing.othersNearby(mine, mapOf("e1" to older)))
+        assertNull(Pairing.mismatchedPeerVersion(mapOf("e1" to same)))
+        assertNull(Pairing.mismatchedPeerVersion(emptyMap()))
     }
 
     @Test

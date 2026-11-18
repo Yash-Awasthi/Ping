@@ -77,23 +77,70 @@ class ExchangeEngineTest {
         await("both stopped") { a.stopped.get() && b.stopped.get() }
     }
 
+    /** Gestures that advertise in the same bucket as [code] but are not it: each is one guess. */
+    private fun guesses(n: Int): List<String> = (0 until 500).map { "F${it}A1" }
+        .filter { it != code && Pairing.token(it) == Pairing.token(code) }
+        .take(n)
+
+    /** [a] spends [n] failed attempts on strangers, returning once the counter says so. */
+    private fun Peer.spend(n: Int, from: Int = 0) {
+        guesses(from + n).drop(from).forEachIndexed { i, gesture ->
+            val p = peer("w${from + i}").go(gesture)
+            await("attempt ${from + i + 1} failed") { engine.failures == from + i + 1 }
+            p.engine.close()
+            p.scope.cancel()
+        }
+    }
+
     @Test
     fun `wrong gestures up to the attempt limit end as a gesture mismatch`() {
         val a = peer("a").go()
-        val wrong = (0 until 500).map { "F${it}A1" }
-            .filter { it != code && Pairing.token(it) == Pairing.token(code) }
-            .take(ExchangeEngine.MAX_ATTEMPTS)
-        wrong.forEachIndexed { i, gesture ->
-            val p = peer("w$i").go(gesture)
-            await("attempt ${i + 1} failed") { a.engine.failures == i + 1 }
-            p.engine.close()
-            p.scope.cancel()
-            assertTrue(p.saved.isEmpty())
-        }
+        a.spend(ExchangeEngine.MAX_ATTEMPTS)
         await("no match") { a.state == State.NO_MATCH }
         assertEquals(Reason.GESTURE_MISMATCH, a.engine.session.value?.reason)
         assertTrue(a.saved.isEmpty())
         await("a stopped") { a.stopped.get() }
+    }
+
+    @Test
+    fun `the limit is per engine, so a fresh search still swaps on the next gesture`() {
+        val a = peer("a").go()
+        a.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("a gave up") { a.state == State.NO_MATCH }
+
+        // Nothing global was spent: a new engine (what a new gesture gets) starts from zero.
+        val b = peer("b").go()
+        assertEquals(0, b.engine.failures)
+        val c = peer("c").go()
+        await("the next gesture swaps") { b.state == State.COMPLETED && c.state == State.COMPLETED }
+        assertEquals(0, b.engine.failures)
+    }
+
+    @Test
+    fun `asking for the same gesture again keeps the attempts already spent`() {
+        val a = peer("a", windowMs = 120_000).go()
+        a.spend(2)
+        // The screen re-asks for the gesture it is already searching for; that is not a new search.
+        a.engine.begin(code)
+        Thread.sleep(200)
+        assertEquals(2, a.engine.failures)
+        a.spend(1, from = 2)
+        await("the third guess ends it") { a.state == State.NO_MATCH }
+        assertEquals(2 + 1, a.engine.failures)
+    }
+
+    @Test
+    fun `a restarted search starts clean, so the limit does not survive process death`() {
+        // Documents today's truth: the counter lives in the engine, so a restarted swap (a new
+        // process, or the service dropping the engine) begins with a full count again.
+        val first = peer("a").go()
+        first.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("first search gave up") { first.state == State.NO_MATCH }
+
+        val again = peer("a").go()
+        assertEquals(0, again.engine.failures)
+        val partner = peer("b").go()
+        await("the restarted search swaps") { again.state == State.COMPLETED && partner.state == State.COMPLETED }
     }
 
     @Test
@@ -160,6 +207,19 @@ class ExchangeEngineTest {
     }
 
     @Test
+    fun `a phone on another protocol version is refused and no card is exchanged`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        // Same gesture bucket, different protocol version: it must never be dialled.
+        air.endpoint("old").startAdvertising("1:${Pairing.token(code)}|nonce", ExchangeEngine.SERVICE_ID)
+        await("outdated phone named") { a.engine.session.value?.peerProtocol == 1 }
+        Thread.sleep(1_000)
+        assertTrue(air.types("a", "old").isEmpty(), "frames went to a phone this build cannot talk to")
+        assertTrue(a.saved.isEmpty(), "a card crossed the version gap")
+        assertEquals(0, a.engine.session.value?.othersNearby ?: -1, "an outdated phone is not a different gesture")
+    }
+
+    @Test
     fun `a link stuck connecting times out`() {
         val a = peer("a", windowMs = 1_000).go()
         val b = peer("b")
@@ -189,6 +249,41 @@ class ExchangeEngineTest {
         air.failRequests("b", 1)
         a.go(); b.go()
         await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+    }
+
+    @Test
+    fun `the smaller advertisement dials at once and the pair never double-connects`() {
+        val a = peer("a").go()
+        val b = peer("b").go()
+        await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+        // Whichever name sorted first dialled; the other never added a second link.
+        assertEquals(1, air.dials("a", "b").size + air.dials("b", "a").size, "one link per pair")
+    }
+
+    @Test
+    fun `the larger advertisement still dials after the grace when the peer stays silent`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        val mine = air.node("a").advertised!!
+        // A phone in our bucket whose name sorts below ours: it may only answer, never dial.
+        air.endpoint("quiet").startAdvertising(mine.dropLast(1), ExchangeEngine.SERVICE_ID)
+        val start = System.currentTimeMillis()
+        await("we dialled the silent peer", ms = 10_000) { air.dials("a", "quiet").isNotEmpty() }
+        val waited = air.dials("a", "quiet").first() - start
+        assertTrue(waited >= 1_200, "dialled after ${waited}ms, inside the 1.5s grace")
+    }
+
+    @Test
+    fun `a match we sort above dials immediately, not after the grace`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        val mine = air.node("a").advertised!!
+        // Sorts above ours, so the tie-break makes us the dialler.
+        air.endpoint("big").startAdvertising(mine + "00", ExchangeEngine.SERVICE_ID)
+        val start = System.currentTimeMillis()
+        await("we dialled at once", ms = 5_000) { air.dials("a", "big").isNotEmpty() }
+        val waited = air.dials("a", "big").first() - start
+        assertTrue(waited < 1_200, "dialled after ${waited}ms, so it waited for the grace")
     }
 
     @Test

@@ -8,7 +8,16 @@ import java.security.spec.ECPoint
 /** Advertisement format and matching rules for a gesture swap: `2:<token>|<nonce>`. */
 object Pairing {
 
-    private const val VERSION = "2:"
+    /**
+     * Wire version of the advertisement, the handshake framing and the service id. Bumped when a
+     * build cannot speak to the previous one; both phones must carry the same number to swap.
+     */
+    const val PROTOCOL_VERSION = 2
+
+    /** Builds before the version prefix advertised a bare `<token>|<nonce>`, so they read as this. */
+    const val LEGACY_VERSION = 1
+
+    private const val VERSION = "$PROTOCOL_VERSION:"
     /** Builds before the version prefix advertised a bare `<token>|<nonce>`. */
     private val LEGACY = Regex("[0-9a-f]\\|.*")
 
@@ -32,7 +41,6 @@ object Pairing {
             remoteName.removePrefix(VERSION).substringBefore('|', missingDelimiterValue = "") == token(code)
 
     private fun isLegacy(remoteName: String): Boolean = LEGACY.matches(remoteName)
-
     /**
      * The side that requests a matched connection first. The smaller advertisement wins; the
      * other waits a short grace for that request before sending its own.
@@ -43,12 +51,23 @@ object Pairing {
     fun firstMatch(code: String, seen: Map<String, String>, tried: Set<String> = emptySet()): Map.Entry<String, String>? =
         seen.entries.firstOrNull { it.key !in tried && matches(code, it.value) }
 
-    /** Ping phones in range that certainly locked a different gesture. */
+    /** Ping phones in range that locked a different gesture, so a mismatch is not silent. */
     fun othersNearby(code: String, seen: Map<String, String>): Int =
-        seen.values.count { !matches(code, it) && !isLegacy(it) }
+        seen.values.count { versionOf(it) == PROTOCOL_VERSION && !matches(code, it) }
 
     /** Ping phones in range on a build too old to swap with this one. */
     fun legacyNearby(seen: Map<String, String>): Int = seen.values.count(::isLegacy)
+
+    /** The protocol version an advertisement carries; null when it carries none (pre-0.7 builds). */
+    fun versionOf(remoteName: String): Int? =
+        remoteName.substringBefore(':', missingDelimiterValue = "").toIntOrNull()?.takeIf { it > 0 }
+
+    /**
+     * The protocol version of a phone in range this build cannot swap with, for the mismatch
+     * message; null when every phone in range speaks [PROTOCOL_VERSION] or there is none.
+     */
+    fun mismatchedPeerVersion(seen: Map<String, String>): Int? =
+        seen.values.map { versionOf(it) ?: LEGACY_VERSION }.minOrNull()?.takeIf { it != PROTOCOL_VERSION }
 
     /**
      * One connection's gesture check. The peer's card may arrive before its tag, but it is held
