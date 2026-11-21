@@ -15,7 +15,5 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideContactRepository(contactDao: ContactDao): ContactRepository {
-        return ContactRepository(contactDao)
-    }
+    fun provideContactRepository(contactDao: ContactDao): ContactRepository = ContactRepository(contactDao)
 }

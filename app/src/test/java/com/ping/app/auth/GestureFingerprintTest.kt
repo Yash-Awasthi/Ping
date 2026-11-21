@@ -1,14 +1,14 @@
 package com.ping.app.auth
 
 import com.ping.app.R
-import kotlin.math.cos
-import kotlin.math.sin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * The gesture code is the pairing key, so each pose family is built from a small hand model
@@ -18,15 +18,16 @@ import org.junit.jupiter.api.Test
 class GestureFingerprintTest {
 
     /** Stands in for Resources: a few strings in English, the rest as their id. */
-    private val english = GestureNames.Text { id, args ->
-        when (id) {
-            R.string.gesture_hand_left -> "left hand"
-            R.string.gesture_circle_cw -> "circle clockwise"
-            R.string.gesture_sided -> "%1\$s (%2\$s)"
-            R.string.gesture_both_hands -> "both hands · %1\$s"
-            else -> "#$id"
-        }.format(*args)
-    }
+    private val english =
+        GestureNames.Text { id, args ->
+            when (id) {
+                R.string.gesture_hand_left -> "left hand"
+                R.string.gesture_circle_cw -> "circle clockwise"
+                R.string.gesture_sided -> "%1\$s (%2\$s)"
+                R.string.gesture_both_hands -> "both hands · %1\$s"
+                else -> "#$id"
+            }.format(*args)
+        }
 
     private val GestureFingerprint.shown get() = GestureNames.label(this, english)
 
@@ -38,42 +39,74 @@ class GestureFingerprintTest {
         init {
             set(0, 0.50f, 0.70f)
             // Thumb chain, folded by default.
-            set(1, 0.44f, 0.66f); set(2, 0.40f, 0.60f); set(3, 0.43f, 0.58f); set(4, 0.47f, 0.56f)
+            set(1, 0.44f, 0.66f)
+            set(2, 0.40f, 0.60f)
+            set(3, 0.43f, 0.58f)
+            set(4, 0.47f, 0.56f)
             // Knuckles.
-            set(5, 0.44f, 0.50f); set(9, 0.50f, 0.48f); set(13, 0.56f, 0.50f); set(17, 0.62f, 0.52f)
+            set(5, 0.44f, 0.50f)
+            set(9, 0.50f, 0.48f)
+            set(13, 0.56f, 0.50f)
+            set(17, 0.62f, 0.52f)
             // Second joints and curled tips.
             val base = mapOf(6 to 0.44f, 10 to 0.50f, 14 to 0.56f, 18 to 0.62f)
-            base.forEach { (i, x) -> set(i, x, 0.40f); set(i + 1, x, 0.36f); set(i + 2, x, 0.53f) }
+            base.forEach { (i, x) ->
+                set(i, x, 0.40f)
+                set(i + 1, x, 0.36f)
+                set(i + 2, x, 0.53f)
+            }
         }
 
-        fun set(i: Int, x: Float, y: Float): Hand { pts[i][0] = x; pts[i][1] = y; return this }
+        fun set(
+            i: Int,
+            x: Float,
+            y: Float,
+        ): Hand {
+            pts[i][0] = x
+            pts[i][1] = y
+            return this
+        }
 
         fun thumbOut() = set(4, 0.30f, 0.48f).set(3, 0.35f, 0.54f)
 
         /** Extends finger [f] (1 index … 4 pinky) straight up from its second joint. */
-        fun extend(f: Int, tipX: Float? = null): Hand {
+        fun extend(
+            f: Int,
+            tipX: Float? = null,
+        ): Hand {
             val tip = tips[f]
             return set(tip - 1, pts[tip - 2][0], 0.33f).set(tip, tipX ?: pts[tip - 2][0], 0.28f)
         }
 
-        fun fingers(vararg f: Int): Hand { f.forEach { extend(it) }; return this }
+        fun fingers(vararg f: Int): Hand {
+            f.forEach { extend(it) }
+            return this
+        }
 
         fun rotated(deg: Double): Hand {
             val a = Math.toRadians(deg)
             val h = Hand()
             for (i in 0 until 21) {
-                val dx = pts[i][0] - 0.5f; val dy = pts[i][1] - 0.7f
+                val dx = pts[i][0] - 0.5f
+                val dy = pts[i][1] - 0.7f
                 h.set(i, (0.5 + dx * cos(a) - dy * sin(a)).toFloat(), (0.7 + dx * sin(a) + dy * cos(a)).toFloat())
             }
             return h
         }
 
-        fun xyz(): FloatArray = FloatArray(63).also { out ->
-            for (i in 0 until 21) { out[i * 3] = pts[i][0]; out[i * 3 + 1] = pts[i][1] }
-        }
+        fun xyz(): FloatArray =
+            FloatArray(63).also { out ->
+                for (i in 0 until 21) {
+                    out[i * 3] = pts[i][0]
+                    out[i * 3 + 1] = pts[i][1]
+                }
+            }
     }
 
-    private fun fp(h: Hand, right: Boolean? = null) = GestureFingerprint.fromLandmarks(h.xyz(), right)!!
+    private fun fp(
+        h: Hand,
+        right: Boolean? = null,
+    ) = GestureFingerprint.fromLandmarks(h.xyz(), right)!!
 
     private val open = { Hand().thumbOut().fingers(1, 2, 3, 4) }
 
@@ -129,7 +162,10 @@ class GestureFingerprintTest {
         assertEquals("F31~WAVEHL", left.withMotion(GestureFingerprint.Motion.WAVE).code)
     }
 
-    private fun curled(h: Hand, z: Float) = h.xyz().also { xyz ->
+    private fun curled(
+        h: Hand,
+        z: Float,
+    ) = h.xyz().also { xyz ->
         for (j in intArrayOf(6, 7, 8, 10, 11, 12, 14, 15, 16, 18, 19, 20)) xyz[j * 3 + 2] = z
     }
 
@@ -187,10 +223,20 @@ class GestureFingerprintTest {
 
     @Test
     fun `vulcan salute and spread fingers`() {
-        val vulcan = open().set(8, 0.46f, 0.28f).set(12, 0.50f, 0.28f).set(16, 0.62f, 0.28f).set(20, 0.66f, 0.28f)
+        val vulcan =
+            open()
+                .set(8, 0.46f, 0.28f)
+                .set(12, 0.50f, 0.28f)
+                .set(16, 0.62f, 0.28f)
+                .set(20, 0.66f, 0.28f)
         assertEquals(0b010, fp(vulcan).gaps)
         assertTrue(fp(vulcan).shown.startsWith("🖖"))
-        val spread = open().set(8, 0.34f, 0.28f).set(12, 0.48f, 0.28f).set(16, 0.64f, 0.28f).set(20, 0.78f, 0.28f)
+        val spread =
+            open()
+                .set(8, 0.34f, 0.28f)
+                .set(12, 0.48f, 0.28f)
+                .set(16, 0.64f, 0.28f)
+                .set(20, 0.78f, 0.28f)
         assertEquals(0b111, fp(spread).gaps)
         assertTrue(fp(spread).shown.startsWith("🖐️"))
     }
@@ -235,20 +281,21 @@ class GestureFingerprintTest {
 
     @Test
     fun `every named pose has its own code`() {
-        val poses = mapOf(
-            "fist" to Hand(),
-            "palm" to open(),
-            "one" to Hand().fingers(1),
-            "peace" to Hand().fingers(1, 2),
-            "rock" to Hand().fingers(1, 4),
-            "love" to Hand().thumbOut().fingers(1, 4),
-            "call" to Hand().thumbOut().fingers(4),
-            "three" to Hand().fingers(1, 2, 3),
-            "four" to Hand().fingers(1, 2, 3, 4),
-            "crossed" to Hand().extend(1, tipX = 0.52f).extend(2, tipX = 0.47f),
-            "thumbup" to Hand().set(4, 0.35f, 0.41f).set(3, 0.37f, 0.50f),
-            "thumbdown" to Hand().set(4, 0.32f, 0.85f).set(3, 0.36f, 0.72f),
-        )
+        val poses =
+            mapOf(
+                "fist" to Hand(),
+                "palm" to open(),
+                "one" to Hand().fingers(1),
+                "peace" to Hand().fingers(1, 2),
+                "rock" to Hand().fingers(1, 4),
+                "love" to Hand().thumbOut().fingers(1, 4),
+                "call" to Hand().thumbOut().fingers(4),
+                "three" to Hand().fingers(1, 2, 3),
+                "four" to Hand().fingers(1, 2, 3, 4),
+                "crossed" to Hand().extend(1, tipX = 0.52f).extend(2, tipX = 0.47f),
+                "thumbup" to Hand().set(4, 0.35f, 0.41f).set(3, 0.37f, 0.50f),
+                "thumbdown" to Hand().set(4, 0.32f, 0.85f).set(3, 0.36f, 0.72f),
+            )
         val codes = poses.mapValues { fp(it.value).code }
         assertEquals(poses.size, codes.values.toSet().size, codes.toString())
     }

@@ -1,0 +1,1 @@
+{"tasks": "assembleDebug testDebugUnitTest", "coldMs": 186176, "warmMs": 6666, "measuredAt": "2026-11-25T03:33:52Z", "gradle": "9.9.2", "context": "local"}

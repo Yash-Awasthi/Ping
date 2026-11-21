@@ -183,6 +183,7 @@
     <string name="gesture_no_hand">No se detecta ninguna mano: apunta la cámara a tu mano</string>
     <string name="gesture_detecting">%1$s — %2$d%% estable</string>
     <string name="gesture_model_error">No se pudo cargar el modelo de la cámara: reinicia la aplicación.</string>
+    <string name="gesture_permission_lost">El acceso a la cámara está desactivado. Actívalo para mostrar el gesto.</string>
     <string name="gesture_camera_preview_desc">Vista previa de la cámara para detectar gestos</string>
 
     <!-- Profile -->

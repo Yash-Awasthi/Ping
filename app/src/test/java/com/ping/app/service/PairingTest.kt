@@ -4,8 +4,8 @@ import com.ping.app.utils.CryptoUtils
 import com.ping.app.utils.Pake
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -47,6 +47,7 @@ class PairingTest {
     @Test
     fun `the initiator is picked by the session nonce, fairly and exactly once`() {
         val rnd = java.util.Random(7)
+
         fun nonce() = (1..8).map { "0123456789abcdef"[rnd.nextInt(16)] }.joinToString("")
         var first = 0
         repeat(400) {
@@ -79,12 +80,13 @@ class PairingTest {
     fun `phones seen before the lock are matched and counted after it`() {
         val mine = "F3A0"
         val others = (0 until 64).map { "F${it}A2" }.filter { Pairing.token(it) != Pairing.token(mine) }
-        val seen = mapOf(
-            "e1" to Pairing.advertisement(others[0], "n1"),
-            "e2" to Pairing.advertisement(mine, "n2"),
-            "e3" to Pairing.advertisement(others[1], "n3"),
-            "e4" to Pairing.advertisement(mine, "n4"),
-        )
+        val seen =
+            mapOf(
+                "e1" to Pairing.advertisement(others[0], "n1"),
+                "e2" to Pairing.advertisement(mine, "n2"),
+                "e3" to Pairing.advertisement(others[1], "n3"),
+                "e4" to Pairing.advertisement(mine, "n4"),
+            )
         assertEquals("e2", Pairing.firstMatch(mine, seen)?.key)
         assertEquals("e4", Pairing.firstMatch(mine, seen, tried = setOf("e2"))?.key)
         assertEquals(null, Pairing.firstMatch(mine, seen, tried = setOf("e2", "e4")))
@@ -134,7 +136,11 @@ class PairingTest {
     private val ctx = Pake.context("a|n1", "a|n2", byteArrayOf(7))
 
     /** Both sides send share, then tag and sealed card together; returns B after it got A's card first. */
-    private fun oneRoundTrip(gestureA: String, gestureB: String, ctxB: ByteArray = ctx): Pair<Pairing.Attempt, ByteArray> {
+    private fun oneRoundTrip(
+        gestureA: String,
+        gestureB: String,
+        ctxB: ByteArray = ctx,
+    ): Pair<Pairing.Attempt, ByteArray> {
         val a = Pairing.Attempt(Pake.generator(gestureA))
         val b = Pairing.Attempt(Pake.generator(gestureB))
         val ka = a.onShare(b.pake.share, ctx)!!

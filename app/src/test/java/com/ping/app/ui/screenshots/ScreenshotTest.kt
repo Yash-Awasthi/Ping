@@ -44,35 +44,37 @@ class ScreenshotTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
-    private val contacts = listOf(
-        Contact(
-            id = "1",
-            displayName = "Aditya Sharma",
-            phone = "+91 98765 43210",
-            email = "aditya@example.com",
-            receivedAt = 1_763_900_000_000,
-        ),
-        Contact(
-            id = "2",
-            displayName = "Meera Iyer",
-            phone = "+91 90000 00002",
-            receivedAt = 1_763_800_000_000,
-            isFavorite = true,
-        ),
-        Contact(
-            id = "3",
-            displayName = "Адитя Шарма",
-            email = "aditya@пример.рф",
-            receivedAt = 1_763_700_000_000,
-        ),
-    )
+    private val contacts =
+        listOf(
+            Contact(
+                id = "1",
+                displayName = "Aditya Sharma",
+                phone = "+91 98765 43210",
+                email = "aditya@example.com",
+                receivedAt = 1_763_900_000_000,
+            ),
+            Contact(
+                id = "2",
+                displayName = "Meera Iyer",
+                phone = "+91 90000 00002",
+                receivedAt = 1_763_800_000_000,
+                isFavorite = true,
+            ),
+            Contact(
+                id = "3",
+                displayName = "Адитя Шарма",
+                email = "aditya@пример.рф",
+                receivedAt = 1_763_700_000_000,
+            ),
+        )
 
-    private val profile = Profile(
-        displayName = "Yash Awasthi",
-        phone = "+91 91111 22222",
-        email = "yash@example.com",
-        social = "@yash",
-    )
+    private val profile =
+        Profile(
+            displayName = "Yash Awasthi",
+            phone = "+91 91111 22222",
+            email = "yash@example.com",
+            social = "@yash",
+        )
 
     // Every view model is built here, outside the composition: lint's
     // ViewModelConstructorInComposable is right that a screen must not create its own.

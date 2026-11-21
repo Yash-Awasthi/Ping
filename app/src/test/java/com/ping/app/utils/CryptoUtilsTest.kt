@@ -1,6 +1,8 @@
 package com.ping.app.utils
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.security.GeneralSecurityException
@@ -17,7 +19,11 @@ class CryptoUtilsTest {
     private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
 
     private fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-    private fun range(from: Int, to: Int) = (from..to).map { it.toByte() }.toByteArray()
+
+    private fun range(
+        from: Int,
+        to: Int,
+    ) = (from..to).map { it.toByte() }.toByteArray()
 
     // RFC 5869 appendix A.1 and A.2; only the first 32 bytes, since the key uses one block.
     @Test
@@ -49,5 +55,47 @@ class CryptoUtilsTest {
         assertThrows(IllegalArgumentException::class.java) {
             CryptoUtils.decrypt(key, ByteArray(4))
         }
+    }
+
+    // RFC 7914 / OpenSSL KAT for PBKDF2-HMAC-SHA256: password, salt, 1 iteration, 32 bytes.
+    @Test
+    fun `pbkdf2 matches a known vector`() {
+        val derived = CryptoUtils.deriveKey("password".toCharArray(), "salt".toByteArray(), 1)
+        assertArrayEquals(hex("120fb6cffcf8b32c43e7225256c4f837a86548c92ccc35480805987cb70be17b"), derived.encoded)
+    }
+
+    @Test
+    fun `the same passphrase and salt derive the same key, a different salt does not`() {
+        val salt = ByteArray(16) { it.toByte() }
+        val one = CryptoUtils.deriveKey("correct horse".toCharArray(), salt, 1_000).encoded
+        val again = CryptoUtils.deriveKey("correct horse".toCharArray(), salt, 1_000).encoded
+        val other = CryptoUtils.deriveKey("correct horse".toCharArray(), salt.reversedArray(), 1_000).encoded
+        assertArrayEquals(one, again)
+        assertFalse(one.contentEquals(other), "the salt must take part in the derivation")
+    }
+
+    @Test
+    fun `aad is authenticated, not just carried`() {
+        // The swap seals the card with the handshake's transcript as AAD; a different transcript must
+        // make the blob unopenable rather than silently decrypt with a mismatched context.
+        val blob = CryptoUtils.encrypt(key, card, aad = "swap-a".toByteArray())
+        assertArrayEquals(card, CryptoUtils.decrypt(key, blob, aad = "swap-a".toByteArray()))
+        assertThrows(GeneralSecurityException::class.java) {
+            CryptoUtils.decrypt(key, blob, aad = "swap-b".toByteArray())
+        }
+    }
+
+    @Test
+    fun `every seal gets a fresh iv`() {
+        // A repeated IV under one key is the classic GCM break; it must never be the same twice.
+        val ivs = (1..64).map { CryptoUtils.encrypt(key, card).copyOf(12).toList() }
+        assertEquals(64, ivs.toSet().size, "an IV repeated within 64 seals")
+    }
+
+    @Test
+    fun `a 32-byte key is all the blob carries`() {
+        val blob = CryptoUtils.encrypt(key, ByteArray(0))
+        // IV(12) + tag(16) and nothing else: an empty plaintext must not add a body.
+        assertEquals(28, blob.size)
     }
 }

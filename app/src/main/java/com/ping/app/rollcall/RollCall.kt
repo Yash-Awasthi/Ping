@@ -1,6 +1,7 @@
 package com.ping.app.rollcall
 
 import android.content.Context
+import androidx.core.content.edit
 import com.ping.app.service.NearbyTransport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +22,10 @@ sealed class RollCallState {
     object Idle : RollCallState()
 
     /** This phone is taking attendance for [sessionId]. */
-    data class Taking(val sessionId: String, val label: String) : RollCallState()
+    data class Taking(
+        val sessionId: String,
+        val label: String,
+    ) : RollCallState()
 
     /** This phone is a student: [found] roll calls in range, [joined] the one it answers. */
     data class CheckingIn(
@@ -35,13 +39,24 @@ sealed class RollCallState {
 /** The few strings a roll call keeps per install. */
 interface RollCallPrefs {
     fun get(key: String): String?
-    fun put(key: String, value: String)
+
+    fun put(
+        key: String,
+        value: String,
+    )
 }
 
-private class SharedRollCallPrefs(context: Context) : RollCallPrefs {
+private class SharedRollCallPrefs(
+    context: Context,
+) : RollCallPrefs {
     private val prefs = context.getSharedPreferences("rollcall", Context.MODE_PRIVATE)
+
     override fun get(key: String) = prefs.getString(key, null)
-    override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
+    override fun put(
+        key: String,
+        value: String,
+    ) = prefs.edit { putString(key, value) }
 }
 
 /**
@@ -55,7 +70,8 @@ class RollCall internal constructor(
     private val prefs: RollCallPrefs,
     dispatcher: CoroutineContext,
 ) {
-    @Inject constructor(
+    @Inject
+    constructor(
         transport: NearbyTransport,
         dao: RollCallDao,
         @ApplicationContext context: Context,
@@ -69,8 +85,10 @@ class RollCall internal constructor(
     private var timeout: Job? = null
     private var starting: Job? = null
     private var ackLoop: Job? = null
+
     /** True only while this class owns the transport, so [stop] never cuts a swap's radios. */
     private var radiosOn = false
+
     /** Admin side, main thread only: devices marked this session and those not yet acknowledged. */
     private val markedDevices = mutableListOf<String>()
     private val freshAcks = ArrayDeque<String>()
@@ -104,24 +122,32 @@ class RollCall internal constructor(
         val token = RollCallProtocol.newToken()
         val clean = RollCallProtocol.cleanName(label).ifBlank { "Class" }
         _state.value = RollCallState.Taking(sessionId, clean)
-        starting = scope.launch {
-            dao.insertSession(RollSession(sessionId, clean, System.currentTimeMillis()))
-            if (!isTaking(sessionId)) return@launch
-            radiosOn = true
-            transport.onEndpointFound = { _, name ->
-                RollCallProtocol.parseStudent(name)?.takeIf { it.session == token }?.let { onStudent(sessionId, it) }
+        starting =
+            scope.launch {
+                dao.insertSession(RollSession(sessionId, clean, System.currentTimeMillis()))
+                if (!isTaking(sessionId)) return@launch
+                radiosOn = true
+                transport.onEndpointFound = { _, name ->
+                    RollCallProtocol
+                        .parseStudent(
+                            name,
+                        )?.takeIf { it.session == token }
+                        ?.let { onStudent(sessionId, it) }
+                }
+                transport.startAdvertising(RollCallProtocol.adminAdvert(token, clean), RollCallProtocol.SERVICE_ID)
+                transport.startDiscovery(RollCallProtocol.SERVICE_ID)
+                Timber.i("Roll call %s started", clean)
+                ackLoop = scope.launch { ackLoop(token, clean) }
             }
-            transport.startAdvertising(RollCallProtocol.adminAdvert(token, clean), RollCallProtocol.SERVICE_ID)
-            transport.startDiscovery(RollCallProtocol.SERVICE_ID)
-            Timber.i("Roll call %s started", clean)
-            ackLoop = scope.launch { ackLoop(token, clean) }
-        }
     }
 
     private fun isTaking(sessionId: String) = (_state.value as? RollCallState.Taking)?.sessionId == sessionId
 
     /** Re-advertises with fresh acks; Nearby offers no way to edit a live advertisement. */
-    private suspend fun ackLoop(token: String, label: String) {
+    private suspend fun ackLoop(
+        token: String,
+        label: String,
+    ) {
         var cursor = 0
         var last = ""
         while (true) {
@@ -141,17 +167,27 @@ class RollCall internal constructor(
         }
     }
 
-    private fun onStudent(sessionId: String, ad: RollCallProtocol.StudentAdvert) {
+    private fun onStudent(
+        sessionId: String,
+        ad: RollCallProtocol.StudentAdvert,
+    ) {
         scope.launch {
             val known = dao.student(ad.roll)
-            val flag = when {
-                known == null && rosterImported -> RollCallProtocol.FLAG_NEW_ROLL
-                known == null -> { dao.upsertStudent(Student(ad.roll, ad.name.ifBlank { ad.roll }, ad.device)); "" }
-                // Imported from a class list: the first phone to answer for this roll is bound to it.
-                known.device.isEmpty() -> { dao.upsertStudent(known.copy(device = ad.device)); "" }
-                known.device != ad.device -> Attendance.FLAG_OTHER_PHONE
-                else -> ""
-            }
+            val flag =
+                when {
+                    known == null && rosterImported -> RollCallProtocol.FLAG_NEW_ROLL
+                    known == null -> {
+                        dao.upsertStudent(Student(ad.roll, ad.name.ifBlank { ad.roll }, ad.device))
+                        ""
+                    }
+                    // Imported from a class list: the first phone to answer for this roll is bound to it.
+                    known.device.isEmpty() -> {
+                        dao.upsertStudent(known.copy(device = ad.device))
+                        ""
+                    }
+                    known.device != ad.device -> Attendance.FLAG_OTHER_PHONE
+                    else -> ""
+                }
             dao.mark(Attendance(sessionId, ad.roll, System.currentTimeMillis(), flag))
             // The session may have ended during the writes; its acks must not leak into the next one.
             if (isTaking(sessionId) && ad.device !in markedDevices) {
@@ -162,10 +198,17 @@ class RollCall internal constructor(
     }
 
     /** The admin ticks or unticks a student by hand, during or after the session. */
-    fun setPresent(sessionId: String, roll: String, present: Boolean) {
+    fun setPresent(
+        sessionId: String,
+        roll: String,
+        present: Boolean,
+    ) {
         scope.launch {
-            if (present) dao.mark(Attendance(sessionId, roll, System.currentTimeMillis(), Attendance.FLAG_MANUAL))
-            else dao.unmark(sessionId, roll)
+            if (present) {
+                dao.mark(Attendance(sessionId, roll, System.currentTimeMillis(), Attendance.FLAG_MANUAL))
+            } else {
+                dao.unmark(sessionId, roll)
+            }
         }
     }
 
@@ -214,7 +257,11 @@ class RollCall internal constructor(
 
     private fun stopAfter(ms: Long) {
         timeout?.cancel()
-        timeout = scope.launch { delay(ms); stop() }
+        timeout =
+            scope.launch {
+                delay(ms)
+                stop()
+            }
     }
 
     fun stop() {
@@ -245,8 +292,10 @@ class RollCall internal constructor(
         return rows.size
     }
 
-    suspend fun renameStudent(roll: String, name: String) =
-        dao.renameStudent(roll, RollCallProtocol.cleanName(name).ifEmpty { roll })
+    suspend fun renameStudent(
+        roll: String,
+        name: String,
+    ) = dao.renameStudent(roll, RollCallProtocol.cleanName(name).ifEmpty { roll })
 
     suspend fun removeStudent(roll: String) = dao.deleteStudent(roll)
 
@@ -256,18 +305,32 @@ class RollCall internal constructor(
     }
 
     /** Present and absent students for [sessionId] as CSV, plus anyone marked who is not on the list. */
-    suspend fun csv(sessionId: String, students: List<Student>): String {
+    suspend fun csv(
+        sessionId: String,
+        students: List<Student>,
+    ): String {
         val marks = dao.attendance(sessionId).associateBy { it.roll }
         val listed = students.mapTo(HashSet()) { it.roll }
-        val unlisted = marks.keys.filter { it !in listed }.sorted().map { Student(it, it, "") }
+        val unlisted =
+            marks.keys
+                .filter { it !in listed }
+                .sorted()
+                .map { Student(it, it, "") }
         val f = RollCallProtocol::csvField
         val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
         return buildString {
             append("roll,name,status,time,note\n")
             (students + unlisted).forEach { st ->
                 val m = marks[st.roll]
-                append(listOf(st.roll, st.name, if (m != null) "present" else "absent",
-                    m?.let { time.format(java.util.Date(it.seenAt)) }.orEmpty(), m?.flag.orEmpty()).joinToString(",") { f(it) })
+                append(
+                    listOf(
+                        st.roll,
+                        st.name,
+                        if (m != null) "present" else "absent",
+                        m?.let { time.format(java.util.Date(it.seenAt)) }.orEmpty(),
+                        m?.flag.orEmpty(),
+                    ).joinToString(",") { f(it) },
+                )
                 append('\n')
             }
         }

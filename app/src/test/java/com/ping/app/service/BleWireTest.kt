@@ -51,7 +51,10 @@ class BleWireTest {
     fun `blobs round-trip and absurd lengths are refused`() {
         val buf = ByteArrayOutputStream()
         BleWire.writeBlob(DataOutputStream(buf), byteArrayOf(1, 2, 3))
-        assertArrayEquals(byteArrayOf(1, 2, 3), BleWire.readBlob(DataInputStream(ByteArrayInputStream(buf.toByteArray()))))
+        assertArrayEquals(
+            byteArrayOf(1, 2, 3),
+            BleWire.readBlob(DataInputStream(ByteArrayInputStream(buf.toByteArray()))),
+        )
 
         for (len in listOf(0, -1, Int.MAX_VALUE)) {
             val bad = ByteArrayOutputStream().also { DataOutputStream(it).writeInt(len) }.toByteArray()
@@ -92,9 +95,10 @@ class BleWireTest {
         val bOut = PipedOutputStream()
         val aIn = PipedInputStream(bOut, 4096)
         val bIn = PipedInputStream(aOut, 4096)
-        val responder = CompletableFuture.supplyAsync {
-            BleWire.handshake(DataInputStream(bIn), DataOutputStream(bOut), initiator = false)
-        }
+        val responder =
+            CompletableFuture.supplyAsync {
+                BleWire.handshake(DataInputStream(bIn), DataOutputStream(bOut), initiator = false)
+            }
         val initiator = BleWire.handshake(DataInputStream(aIn), DataOutputStream(aOut), initiator = true)
         return initiator to responder.get()
     }

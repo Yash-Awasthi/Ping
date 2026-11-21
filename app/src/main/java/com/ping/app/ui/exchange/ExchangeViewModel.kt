@@ -14,29 +14,34 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
-class ExchangeViewModel @Inject constructor(
-    private val gestureCamera: GestureCamera,
-    private val contactRepository: ContactRepository,
-) : ViewModel() {
+class ExchangeViewModel
+    @Inject
+    constructor(
+        private val gestureCamera: GestureCamera,
+        private val contactRepository: ContactRepository,
+    ) : ViewModel() {
 
-    val cameraState = gestureCamera.state
-    val surfaceRequest = gestureCamera.surfaceRequest
-    val session = NearbyExchangeService.session
+        val cameraState = gestureCamera.state
+        val surfaceRequest = gestureCamera.surfaceRequest
+        val session = NearbyExchangeService.session
 
-    fun startCamera(owner: LifecycleOwner) = gestureCamera.start(owner)
+        fun startCamera(owner: LifecycleOwner) = gestureCamera.start(owner)
 
-    fun stopCamera() = gestureCamera.stop()
+        fun stopCamera() = gestureCamera.stop()
 
-    fun resetCamera() = gestureCamera.reset()
+        fun resetCamera() = gestureCamera.reset()
 
-    /** Stores where the user met [contact]; survives the screen closing right after. */
-    fun saveMemo(contact: Contact, memo: String) {
-        if (memo.isBlank()) return
-        viewModelScope.launch {
-            withContext(NonCancellable) {
-                val current = contactRepository.getById(contact.id) ?: return@withContext
-                contactRepository.update(current.copy(memo = memo.trim()))
+        /** Stores where the user met [contact]; survives the screen closing right after. */
+        fun saveMemo(
+            contact: Contact,
+            memo: String,
+        ) {
+            if (memo.isBlank()) return
+            viewModelScope.launch {
+                withContext(NonCancellable) {
+                    val current = contactRepository.getById(contact.id) ?: return@withContext
+                    contactRepository.update(current.copy(memo = memo.trim()))
+                }
             }
         }
     }
-}

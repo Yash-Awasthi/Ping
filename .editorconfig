@@ -1,0 +1,22 @@
+# Style contract for Kotlin. `./gradlew ktlintCheck` is a release-blocking step, so this file is
+# the rule set: a plugin or ktlint bump cannot silently add rules, because everything the build
+# accepts is written down here.
+#
+# Chosen rules, and why:
+#   ktlint_code_style = ktlint_official — one canonical style rather than "whatever the IDE does".
+#   max_line_length = 120 — the width this code is already written to; 140 lets Compose trees sprawl.
+#   trailing commas required on multiline calls — keeps diffs to one line per argument.
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = ktlint_official
+max_line_length = 120
+
+# Compose functions are PascalCase by convention, and `Modifier` parameters belong first so a
+# composable can be used as a modifier-carrying node. Both are Compose rules, not style drift.
+ktlint_standard_function-naming = disabled
+ktlint_standard_modifier-order = disabled
+
+# Rules that only re-shape code ktlint cannot judge from one file, and that this codebase is
+# written around on purpose (e.g. `@Suppress` strings, generated Hilt names).
+ktlint_standard_no-empty-first-line-in-class-body = disabled

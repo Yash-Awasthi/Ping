@@ -36,10 +36,18 @@ data class Attendance(
     }
 }
 
-data class SessionSummary(val id: String, val label: String, val startedAt: Long, val present: Int)
+data class SessionSummary(
+    val id: String,
+    val label: String,
+    val startedAt: Long,
+    val present: Int,
+)
 
 /** How many sessions [roll] was marked present in. */
-data class RollRate(val roll: String, val present: Int)
+data class RollRate(
+    val roll: String,
+    val present: Int,
+)
 
 @Dao
 interface RollCallDao {
@@ -56,7 +64,10 @@ interface RollCallDao {
     suspend fun deleteStudent(roll: String)
 
     @Query("UPDATE students SET name = :name WHERE roll = :roll")
-    suspend fun renameStudent(roll: String, name: String)
+    suspend fun renameStudent(
+        roll: String,
+        name: String,
+    )
 
     /** Adds class-list rows; existing students keep their bound phone and only take the new name. */
     @androidx.room3.Transaction
@@ -95,7 +106,10 @@ interface RollCallDao {
     suspend fun mark(attendance: Attendance)
 
     @Query("DELETE FROM attendance WHERE sessionId = :sessionId AND roll = :roll")
-    suspend fun unmark(sessionId: String, roll: String)
+    suspend fun unmark(
+        sessionId: String,
+        roll: String,
+    )
 
     @Query("DELETE FROM roll_sessions WHERE id = :id")
     suspend fun deleteSessionRow(id: String)

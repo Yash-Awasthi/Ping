@@ -23,13 +23,19 @@ class RoomHubService : Service() {
         NotificationChannels.ensureChannels(this)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val notification = NotificationCompat.Builder(this, NotificationChannels.CHANNEL_EXCHANGE)
-            .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_room))
-            .setSmallIcon(R.drawable.ic_notification)
-            .setOngoing(true)
-            .build()
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
+        val notification =
+            NotificationCompat
+                .Builder(this, NotificationChannels.CHANNEL_EXCHANGE)
+                .setContentTitle(getString(R.string.notif_title))
+                .setContentText(getString(R.string.notif_room))
+                .setSmallIcon(R.drawable.ic_notification)
+                .setOngoing(true)
+                .build()
         startForeground(NOTIF_ID, notification)
         return START_NOT_STICKY
     }

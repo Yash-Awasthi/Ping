@@ -28,7 +28,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * STREAM payloads carry file bytes for the room hub; see [sendStream] and [onStreamReceived].
  */
-class NearbyConnectionsTransport(context: Context) : NearbyTransport {
+class NearbyConnectionsTransport(
+    context: Context,
+) : NearbyTransport {
 
     internal val client: ConnectionsClient = Nearby.getConnectionsClient(context)
 
@@ -49,7 +51,9 @@ class NearbyConnectionsTransport(context: Context) : NearbyTransport {
     /** Bridges the GMS [Payload.Type.STREAM] callback to a plain [InputStream]. */
     override var onStreamReceived: ((endpointId: String, stream: java.io.InputStream) -> Unit)?
         get() = _onStreamReceived
-        set(value) { _onStreamReceived = value }
+        set(value) {
+            _onStreamReceived = value
+        }
 
     // Internal state
 
@@ -73,110 +77,161 @@ class NearbyConnectionsTransport(context: Context) : NearbyTransport {
 
     // Nearby Connections callbacks
 
-    private val payloadCallback = object : PayloadCallback() {
-        override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            when (payload.type) {
-                Payload.Type.BYTES -> {
-                    val bytes = payload.asBytes() ?: return
-                    if (bytes.isNotEmpty()) onPayloadReceived?.invoke(endpointId, bytes)
+    private val payloadCallback =
+        object : PayloadCallback() {
+            override fun onPayloadReceived(
+                endpointId: String,
+                payload: Payload,
+            ) {
+                when (payload.type) {
+                    Payload.Type.BYTES -> {
+                        val bytes = payload.asBytes() ?: return
+                        if (bytes.isNotEmpty()) onPayloadReceived?.invoke(endpointId, bytes)
+                    }
+                    Payload.Type.STREAM -> {
+                        val stream = payload.asStream()?.asInputStream() ?: return
+                        _onStreamReceived?.invoke(endpointId, stream)
+                    }
+                    else ->
+                        Timber.d(
+                            "NearbyConnectionsTransport: ignoring payload type ${payload.type} from $endpointId",
+                        )
                 }
-                Payload.Type.STREAM -> {
-                    val stream = payload.asStream()?.asInputStream() ?: return
-                    _onStreamReceived?.invoke(endpointId, stream)
-                }
-                else -> Timber.d("NearbyConnectionsTransport: ignoring payload type ${payload.type} from $endpointId")
+            }
+
+            override fun onPayloadTransferUpdate(
+                endpointId: String,
+                update: PayloadTransferUpdate,
+            ) {
+                // No-op — BYTES transfers complete synchronously; STREAM progress not tracked
             }
         }
 
-        override fun onPayloadTransferUpdate(endpointId: String, update: PayloadTransferUpdate) {
-            // No-op — BYTES transfers complete synchronously; STREAM progress not tracked
-        }
-    }
+    private val connectionLifecycleCallback =
+        object : ConnectionLifecycleCallback() {
+            override fun onConnectionInitiated(
+                endpointId: String,
+                info: ConnectionInfo,
+            ) {
+                endpointNames[endpointId] = info.endpointName
+                incomingInitiated.add(endpointId)
+                Timber.d("NearbyConnectionsTransport: connection initiated from $endpointId (${info.endpointName})")
+                onAuthToken?.invoke(endpointId, info.rawAuthenticationToken)
+                onConnectionInitiated?.invoke(endpointId, info.endpointName)
+            }
 
-    private val connectionLifecycleCallback = object : ConnectionLifecycleCallback() {
-        override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
-            endpointNames[endpointId] = info.endpointName
-            incomingInitiated.add(endpointId)
-            Timber.d("NearbyConnectionsTransport: connection initiated from $endpointId (${info.endpointName})")
-            onAuthToken?.invoke(endpointId, info.rawAuthenticationToken)
-            onConnectionInitiated?.invoke(endpointId, info.endpointName)
-        }
+            override fun onConnectionResult(
+                endpointId: String,
+                result: ConnectionResolution,
+            ) {
+                val name = endpointNames.remove(endpointId) ?: endpointId
+                val incoming = incomingInitiated.remove(endpointId)
+                if (result.status.isSuccess) {
+                    Timber.i("NearbyConnectionsTransport: connected to $endpointId (incoming=$incoming)")
+                    connected += endpointId
+                    onConnected?.invoke(endpointId, name, incoming)
+                } else {
+                    Timber.w(
+                        "NearbyConnectionsTransport: connection to $endpointId failed: ${result.status.statusMessage}",
+                    )
+                    // Surface as disconnect so the service can terminate cleanly
+                    incomingInitiated.remove(endpointId)
+                    onDisconnected?.invoke(endpointId)
+                }
+            }
 
-        override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
-            val name = endpointNames.remove(endpointId) ?: endpointId
-            val incoming = incomingInitiated.remove(endpointId)
-            if (result.status.isSuccess) {
-                Timber.i("NearbyConnectionsTransport: connected to $endpointId (incoming=$incoming)")
-                connected += endpointId
-                onConnected?.invoke(endpointId, name, incoming)
-            } else {
-                Timber.w("NearbyConnectionsTransport: connection to $endpointId failed: ${result.status.statusMessage}")
-                // Surface as disconnect so the service can terminate cleanly
+            override fun onDisconnected(endpointId: String) {
+                endpointNames.remove(endpointId)
                 incomingInitiated.remove(endpointId)
+                connected.remove(endpointId)
+                Timber.d("NearbyConnectionsTransport: disconnected from $endpointId")
                 onDisconnected?.invoke(endpointId)
             }
         }
 
-        override fun onDisconnected(endpointId: String) {
-            endpointNames.remove(endpointId)
-            incomingInitiated.remove(endpointId)
-            connected.remove(endpointId)
-            Timber.d("NearbyConnectionsTransport: disconnected from $endpointId")
-            onDisconnected?.invoke(endpointId)
-        }
-    }
+    private val endpointDiscoveryCallback =
+        object : EndpointDiscoveryCallback() {
+            override fun onEndpointFound(
+                endpointId: String,
+                info: DiscoveredEndpointInfo,
+            ) {
+                Timber.d("NearbyConnectionsTransport: endpoint found $endpointId (${info.endpointName})")
+                onEndpointFound?.invoke(endpointId, info.endpointName)
+            }
 
-    private val endpointDiscoveryCallback = object : EndpointDiscoveryCallback() {
-        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            Timber.d("NearbyConnectionsTransport: endpoint found $endpointId (${info.endpointName})")
-            onEndpointFound?.invoke(endpointId, info.endpointName)
+            override fun onEndpointLost(endpointId: String) {
+                Timber.d("NearbyConnectionsTransport: endpoint lost $endpointId")
+                onEndpointLost?.invoke(endpointId)
+            }
         }
-
-        override fun onEndpointLost(endpointId: String) {
-            Timber.d("NearbyConnectionsTransport: endpoint lost $endpointId")
-            onEndpointLost?.invoke(endpointId)
-        }
-    }
 
     // NearbyTransport — implementation
 
-    override fun startAdvertising(localName: String, serviceId: String, star: Boolean) {
+    override fun startAdvertising(
+        localName: String,
+        serviceId: String,
+        star: Boolean,
+    ) {
         swapLink = !star
-        val options = AdvertisingOptions.Builder().setStrategy(strategy(star)).setDisruptiveUpgrade(star).build()
-        client.startAdvertising(localName, serviceId, connectionLifecycleCallback, options)
+        val options =
+            AdvertisingOptions
+                .Builder()
+                .setStrategy(strategy(star))
+                .setDisruptiveUpgrade(star)
+                .build()
+        client
+            .startAdvertising(localName, serviceId, connectionLifecycleCallback, options)
             .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: advertising started as $localName") }
             .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: startAdvertising failed") }
     }
 
-    override fun startDiscovery(serviceId: String, star: Boolean) {
+    override fun startDiscovery(
+        serviceId: String,
+        star: Boolean,
+    ) {
         swapLink = !star
         val options = DiscoveryOptions.Builder().setStrategy(strategy(star)).build()
-        client.startDiscovery(serviceId, endpointDiscoveryCallback, options)
+        client
+            .startDiscovery(serviceId, endpointDiscoveryCallback, options)
             .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: discovery started") }
             .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: startDiscovery failed") }
     }
 
-    override fun requestConnection(localName: String, endpointId: String) {
+    override fun requestConnection(
+        localName: String,
+        endpointId: String,
+    ) {
         val options = ConnectionOptions.Builder().setDisruptiveUpgrade(!swapLink).build()
-        client.requestConnection(localName, endpointId, connectionLifecycleCallback, options)
+        client
+            .requestConnection(localName, endpointId, connectionLifecycleCallback, options)
             .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: connection request sent to $endpointId") }
             .addOnFailureListener { e ->
                 Timber.e(e, "NearbyConnectionsTransport: requestConnection failed to $endpointId")
                 // A link already pending or up for this endpoint reports its own end; only a dead request is ours.
-                if (!endpointNames.containsKey(endpointId) &&endpointId !in connected) onDisconnected?.invoke(endpointId)
+                if (!endpointNames.containsKey(endpointId) &&
+                    endpointId !in connected
+                ) {
+                    onDisconnected?.invoke(endpointId)
+                }
             }
     }
 
     override fun acceptConnection(endpointId: String) {
-        client.acceptConnection(endpointId, payloadCallback)
+        client
+            .acceptConnection(endpointId, payloadCallback)
             .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: accepted $endpointId") }
-            .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: acceptConnection failed for $endpointId") }
+            .addOnFailureListener { e ->
+                Timber.e(e, "NearbyConnectionsTransport: acceptConnection failed for $endpointId")
+            }
     }
 
     override fun rejectConnection(endpointId: String) {
-        client.rejectConnection(endpointId)
+        client
+            .rejectConnection(endpointId)
             .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: rejected $endpointId") }
-            .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: rejectConnection failed for $endpointId") }
+            .addOnFailureListener { e ->
+                Timber.e(e, "NearbyConnectionsTransport: rejectConnection failed for $endpointId")
+            }
     }
 
     override fun disconnect(endpointId: String) {
@@ -202,8 +257,12 @@ class NearbyConnectionsTransport(context: Context) : NearbyTransport {
         Timber.d("NearbyConnectionsTransport: all endpoints stopped")
     }
 
-    override fun sendBytes(endpointId: String, data: ByteArray) {
-        client.sendPayload(endpointId, Payload.fromBytes(data))
+    override fun sendBytes(
+        endpointId: String,
+        data: ByteArray,
+    ) {
+        client
+            .sendPayload(endpointId, Payload.fromBytes(data))
             .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: sendBytes failed to $endpointId") }
     }
 
@@ -216,18 +275,20 @@ class NearbyConnectionsTransport(context: Context) : NearbyTransport {
         endpointId: String,
         inputStream: java.io.InputStream,
         lengthHint: Long,
-    ): Boolean {
-        return try {
+    ): Boolean =
+        try {
             val payload = Payload.fromStream(inputStream)
-            client.sendPayload(endpointId, payload)
+            client
+                .sendPayload(endpointId, payload)
                 .addOnSuccessListener { Timber.d("NearbyConnectionsTransport: STREAM sent to $endpointId") }
-                .addOnFailureListener { e -> Timber.e(e, "NearbyConnectionsTransport: STREAM send failed to $endpointId") }
+                .addOnFailureListener { e ->
+                    Timber.e(e, "NearbyConnectionsTransport: STREAM send failed to $endpointId")
+                }
             true
         } catch (e: Exception) {
             Timber.e(e, "NearbyConnectionsTransport: sendStream failed to $endpointId")
             false
         }
-    }
 
     companion object {
         // P2P_CLUSTER kept for swaps: discovery speed matches POINT_TO_POINT, the payload needs no

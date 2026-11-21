@@ -8,12 +8,16 @@ import org.junit.jupiter.api.Test
 /** The frame maths the landmarker depends on, checked without a device. */
 class FrameGeometryTest {
 
-    private fun assertClose(expected: Float, actual: Float) =
-        assertTrue(kotlin.math.abs(expected - actual) < 1e-3f, "expected $expected but was $actual")
+    private fun assertClose(
+        expected: Float,
+        actual: Float,
+    ) = assertTrue(kotlin.math.abs(expected - actual) < 1e-3f, "expected $expected but was $actual")
 
     /** Where the transform puts a point of the raw frame. */
-    private fun FloatArray.map(x: Int, y: Int): Pair<Float, Float> =
-        (this[0] * x + this[1] * y + this[2]) to (this[3] * x + this[4] * y + this[5])
+    private fun FloatArray.map(
+        x: Int,
+        y: Int,
+    ): Pair<Float, Float> = (this[0] * x + this[1] * y + this[2]) to (this[3] * x + this[4] * y + this[5])
 
     @Test
     fun `a quarter turn swaps the frame sides and a half turn does not`() {

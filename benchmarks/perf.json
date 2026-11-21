@@ -1,0 +1,47 @@
+{
+  "$comment": "Macrobenchmark results. representative=false means the figures came from an emulator, whose CPU and disk are not a phone's: use them as a trend, never as a budget.",
+  "recorded": "2026-11-25",
+  "command": "./gradlew :benchmark:connectedBenchmarkAndroidTest",
+  "device": {
+    "device": "ping_ci34 (AVD)",
+    "model": "sdk_gphone64_x86_64",
+    "api": 34,
+    "cores": 4,
+    "type": "userdebug"
+  },
+  "representative": false,
+  "results": [
+    {
+      "benchmark": "coldStartup",
+      "metric": "timeToInitialDisplayMs",
+      "iterations": 5,
+      "min": 4699.52,
+      "median": 5217.80,
+      "max": 8225.67
+    },
+    {
+      "benchmark": "swapScreenFirstFrame",
+      "metric": "timeToInitialDisplayMs",
+      "iterations": 5,
+      "min": 720.20,
+      "median": 1783.44,
+      "max": 2149.22
+    },
+    {
+      "benchmark": "swapScreenFirstFrame",
+      "metric": "frameCount",
+      "iterations": 5,
+      "min": 1.0,
+      "median": 6.0,
+      "max": 16.0
+    },
+    {
+      "benchmark": "contactsScroll",
+      "metric": "frameCount",
+      "iterations": 5,
+      "min": 96.0,
+      "median": 103.0,
+      "max": 106.0
+    }
+  ]
+}

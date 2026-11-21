@@ -14,14 +14,25 @@ object RollCallProtocol {
     const val MAX_ROLL = 16
     const val MAX_NAME = 24
     const val ACK_LEN = 6
+
     /** Keeps the admin advertisement inside the Nearby endpoint-info limit. */
     const val MAX_ACKS = 12
+
     /** Attendance flag for a roll that answered but is not on the imported class list. */
     const val FLAG_NEW_ROLL = "new roll"
 
-    data class AdminAdvert(val session: String, val label: String, val acks: Set<String> = emptySet())
+    data class AdminAdvert(
+        val session: String,
+        val label: String,
+        val acks: Set<String> = emptySet(),
+    )
 
-    data class StudentAdvert(val session: String, val roll: String, val device: String, val name: String)
+    data class StudentAdvert(
+        val session: String,
+        val roll: String,
+        val device: String,
+        val name: String,
+    )
 
     private val hex = Regex("[0-9a-f]{8}")
     private val random = SecureRandom()
@@ -29,8 +40,11 @@ object RollCallProtocol {
     fun newToken(): String = ByteArray(4).also(random::nextBytes).joinToString("") { "%02x".format(it) }
 
     /** The label lets students pick their own class when two roll calls run side by side. */
-    fun adminAdvert(session: String, label: String, acks: List<String> = emptyList()) =
-        "A|$session|${cleanName(label)}|" + acks.take(MAX_ACKS).joinToString("") { ackOf(it) }
+    fun adminAdvert(
+        session: String,
+        label: String,
+        acks: List<String> = emptyList(),
+    ) = "A|$session|${cleanName(label)}|" + acks.take(MAX_ACKS).joinToString("") { ackOf(it) }
 
     fun parseAdmin(name: String): AdminAdvert? {
         val parts = name.split('|')
@@ -45,7 +59,11 @@ object RollCallProtocol {
      * Next devices to acknowledge: unannounced marks first, then a round-robin over everyone
      * already marked, so a student who missed one advertisement sees their ack on a later one.
      */
-    fun nextAcks(fresh: ArrayDeque<String>, all: List<String>, cursor: Int): Pair<List<String>, Int> {
+    fun nextAcks(
+        fresh: ArrayDeque<String>,
+        all: List<String>,
+        cursor: Int,
+    ): Pair<List<String>, Int> {
         val batch = mutableListOf<String>()
         while (batch.size < MAX_ACKS && fresh.isNotEmpty()) fresh.removeFirst().let { if (it !in batch) batch += it }
         var c = cursor
@@ -53,13 +71,18 @@ object RollCallProtocol {
         while (batch.size < MAX_ACKS && steps < all.size) {
             val d = all[c % all.size]
             if (d !in batch) batch += d
-            c++; steps++
+            c++
+            steps++
         }
         return batch to (if (all.isEmpty()) 0 else c % all.size)
     }
 
-    fun studentAdvert(session: String, roll: String, device: String, name: String) =
-        "S|$session|${cleanRoll(roll)}|$device|${cleanName(name)}"
+    fun studentAdvert(
+        session: String,
+        roll: String,
+        device: String,
+        name: String,
+    ) = "S|$session|${cleanRoll(roll)}|$device|${cleanName(name)}"
 
     /**
      * Trust-the-room: anyone in radio range can claim any roll, and nothing proves who holds the
@@ -73,11 +96,9 @@ object RollCallProtocol {
     }
 
     /** Roll numbers are compared as typed, so keep only letters, digits and dashes, upper-cased. */
-    fun cleanRoll(raw: String): String =
-        raw.filter { it.isLetterOrDigit() || it == '-' }.uppercase().take(MAX_ROLL)
+    fun cleanRoll(raw: String): String = raw.filter { it.isLetterOrDigit() || it == '-' }.uppercase().take(MAX_ROLL)
 
-    fun cleanName(raw: String): String =
-        raw.filter { it >= ' ' && it != '|' && it != '\u007f' }.trim().take(MAX_NAME)
+    fun cleanName(raw: String): String = raw.filter { it >= ' ' && it != '|' && it != '\u007f' }.trim().take(MAX_NAME)
 
     const val MAX_ROSTER = 2000
 
@@ -93,13 +114,25 @@ object RollCallProtocol {
         val header = rows.first().map { it.trim().lowercase() }
         // A header names its columns and holds no digits; a first data row always has a roll number.
         val looksLikeHeader = header.none { f -> f.any(Char::isDigit) }
-        val rollCol = if (!looksLikeHeader) -1 else header.indexOfFirst {
-            it.startsWith("roll") || it == "id" || it.startsWith("enrol") || it.startsWith("reg")
-        }
+        val rollCol =
+            if (!looksLikeHeader) {
+                -1
+            } else {
+                header.indexOfFirst {
+                    it.startsWith("roll") || it == "id" || it.startsWith("enrol") || it.startsWith("reg")
+                }
+            }
         val nameCol = if (!looksLikeHeader) -1 else header.indexOfFirst { "name" in it }
         val hasHeader = looksLikeHeader && (rollCol >= 0 || nameCol >= 0)
         val r = if (rollCol >= 0) rollCol else 0
-        val n = if (nameCol >= 0) nameCol else if (r == 0) 1 else 0
+        val n =
+            if (nameCol >= 0) {
+                nameCol
+            } else if (r == 0) {
+                1
+            } else {
+                0
+            }
         val out = LinkedHashMap<String, String>()
         for (row in if (hasHeader) rows.drop(1) else rows) {
             val roll = cleanRoll(row.getOrNull(r).orEmpty())
@@ -110,7 +143,10 @@ object RollCallProtocol {
         return out.toList()
     }
 
-    private fun splitCsvLine(line: String, sep: Char): List<String> {
+    private fun splitCsvLine(
+        line: String,
+        sep: Char,
+    ): List<String> {
         val fields = mutableListOf<String>()
         val cur = StringBuilder()
         var quoted = false
@@ -118,9 +154,15 @@ object RollCallProtocol {
         while (i < line.length) {
             val c = line[i]
             when {
-                quoted && c == '"' && line.getOrNull(i + 1) == '"' -> { cur.append('"'); i++ }
+                quoted && c == '"' && line.getOrNull(i + 1) == '"' -> {
+                    cur.append('"')
+                    i++
+                }
                 c == '"' -> quoted = !quoted
-                c == sep && !quoted -> { fields += cur.toString(); cur.clear() }
+                c == sep && !quoted -> {
+                    fields += cur.toString()
+                    cur.clear()
+                }
                 else -> cur.append(c)
             }
             i++
@@ -132,6 +174,13 @@ object RollCallProtocol {
     /** One CSV field; a leading formula character is neutralised so spreadsheets do not run it. */
     fun csvField(v: String): String {
         val safe = if (v.firstOrNull() in setOf('=', '+', '-', '@', '\t', '\r')) "'$v" else v
-        return if (safe.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"${safe.replace("\"", "\"\"")}\"" else safe
+        return if (safe.any {
+                it == ',' || it == '"' || it == '\n' || it == '\r'
+            }
+        ) {
+            "\"${safe.replace("\"", "\"\"")}\""
+        } else {
+            safe
+        }
     }
 }

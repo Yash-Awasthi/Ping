@@ -43,12 +43,25 @@ internal class BleLink(
 ) {
     /** Called from link threads; the transport hops to the main thread itself. */
     interface Host {
-        fun initiated(link: BleLink, token: ByteArray)
+        fun initiated(
+            link: BleLink,
+            token: ByteArray,
+        )
+
         fun connected(link: BleLink)
-        fun bytes(link: BleLink, body: ByteArray)
+
+        fun bytes(
+            link: BleLink,
+            body: ByteArray,
+        )
+
         /** Hands an incoming stream to the app, or null to drop it. */
         fun stream(link: BleLink): ((InputStream) -> Unit)?
-        fun closed(link: BleLink, notify: Boolean)
+
+        fun closed(
+            link: BleLink,
+            notify: Boolean,
+        )
     }
 
     private val input = DataInputStream(BufferedInputStream(rawIn))
@@ -57,22 +70,30 @@ internal class BleLink(
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "ble-l2cap-$id").apply { isDaemon = true } }
     private val nextStream = AtomicInteger()
     private val inbound = ConcurrentHashMap<Int, Sink>()
+
     // ponytail: forgets after 64 ids, so a long-dropped stream that keeps sending reopens mid-way; per-stream state if that bites.
-    private val dropped = object : LinkedHashMap<Int, Unit>(16, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Unit>?) = size > MAX_DROPPED
-    }
+    private val dropped =
+        object : LinkedHashMap<Int, Unit>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, Unit>?) = size > MAX_DROPPED
+        }
     private val control = ConcurrentLinkedQueue<ByteArray>()
     private val chunks = ConcurrentLinkedQueue<ByteArray>()
     private val chunkRoom = Semaphore(QUEUED_CHUNKS)
+
     // Matches the peer's MAX_INBOUND, which drops excess streams without telling us.
     private val streamRoom = Semaphore(MAX_INBOUND)
+
     @Volatile private var watchdog: ScheduledFuture<*>? = null
 
     @Volatile private var initiated = false
+
     @Volatile private var localAccepted = false
+
     @Volatile private var remoteAccepted = false
+
     @Volatile var connected = false
         private set
+
     @Volatile private var closed = false
 
     val incoming get() = !initiator
@@ -83,8 +104,11 @@ internal class BleLink(
         try {
             val session = BleWire.handshake(input, out, initiator)
             cipher = session.cipher
-            if (localName != null) send(BleWire.hello(localName))
-            else remoteName = BleWire.parseHello(cipher.open(BleWire.readBlob(input, BleWire.HANDSHAKE_BLOB)))
+            if (localName != null) {
+                send(BleWire.hello(localName))
+            } else {
+                remoteName = BleWire.parseHello(cipher.open(BleWire.readBlob(input, BleWire.HANDSHAKE_BLOB)))
+            }
             arm(acceptMs)
             initiated = true
             host.initiated(this, session.token)
@@ -121,7 +145,10 @@ internal class BleLink(
     /** Blocks until [source] is sent, and while [MAX_INBOUND] streams are out; a failed read aborts it at the peer. */
     fun sendStream(source: InputStream) {
         while (!streamRoom.tryAcquire(1, TimeUnit.SECONDS)) {
-            if (closed) { runCatching { source.close() }; return }
+            if (closed) {
+                runCatching { source.close() }
+                return
+            }
         }
         val streamId = nextStream.incrementAndGet()
         try {
@@ -145,7 +172,10 @@ internal class BleLink(
     private fun dispatch(msg: ByteArray) {
         if (msg.isEmpty()) throw IOException("empty frame")
         when (msg[0]) {
-            T_ACCEPT -> { remoteAccepted = true; maybeConnected() }
+            T_ACCEPT -> {
+                remoteAccepted = true
+                maybeConnected()
+            }
             T_REJECT -> throw IOException("rejected by peer")
             T_BYTES -> if (connected) host.bytes(this, msg.copyOfRange(1, msg.size))
             T_CHUNK -> if (connected) receiveChunk(BleWire.streamId(msg), msg)
@@ -155,20 +185,24 @@ internal class BleLink(
     }
 
     // ponytail: a stream reader slower than the radio stalls this link's inbound control; per-stream credits if that bites.
-    private fun receiveChunk(streamId: Int, msg: ByteArray) {
+    private fun receiveChunk(
+        streamId: Int,
+        msg: ByteArray,
+    ) {
         if (dropped[streamId] != null) return
-        val sink = inbound[streamId] ?: run {
-            val deliver = host.stream(this)
-            if (deliver == null || inbound.size >= MAX_INBOUND) {
-                dropped[streamId] = Unit
-                return
+        val sink =
+            inbound[streamId] ?: run {
+                val deliver = host.stream(this)
+                if (deliver == null || inbound.size >= MAX_INBOUND) {
+                    dropped[streamId] = Unit
+                    return
+                }
+                val sink = Sink()
+                inbound[streamId] = sink
+                if (closed) sink.abort()
+                deliver(Source(sink))
+                sink
             }
-            val sink = Sink()
-            inbound[streamId] = sink
-            if (closed) sink.abort()
-            deliver(Source(sink))
-            sink
-        }
         try {
             sink.write(msg, 5, msg.size - 5)
             // A JDK pipe's reader otherwise naps up to a second before it sees the bytes.
@@ -188,7 +222,10 @@ internal class BleLink(
     }
 
     /** Seal and write one message; only [run] before [Host.initiated], then only [writer], calls it. */
-    private fun send(plain: ByteArray, flush: Boolean = true) = BleWire.writeBlob(out, cipher.seal(plain), flush)
+    private fun send(
+        plain: ByteArray,
+        flush: Boolean = true,
+    ) = BleWire.writeBlob(out, cipher.seal(plain), flush)
 
     private fun enqueue(plain: ByteArray) {
         runCatching { post(control, plain) }
@@ -200,7 +237,10 @@ internal class BleLink(
         post(chunks, plain)
     }
 
-    private fun post(queue: Queue<ByteArray>, plain: ByteArray) {
+    private fun post(
+        queue: Queue<ByteArray>,
+        plain: ByteArray,
+    ) {
         queue += plain
         writer.execute(::drain)
     }
@@ -235,9 +275,17 @@ internal class BleLink(
     }
 
     /** A stream cut by [T_ABORT] or a dropped link reads as an IOException, never as a clean end. */
-    private class Source(private val sink: Sink) : FilterInputStream(PipedInputStream(sink, PIPE_BYTES)) {
+    private class Source(
+        private val sink: Sink,
+    ) : FilterInputStream(PipedInputStream(sink, PIPE_BYTES)) {
         override fun read(): Int = super.read().also(::check)
-        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also(::check)
+
+        override fun read(
+            b: ByteArray,
+            off: Int,
+            len: Int,
+        ): Int = super.read(b, off, len).also(::check)
+
         private fun check(n: Int) {
             if (n < 0 && sink.aborted) throw IOException("stream aborted")
         }
@@ -249,13 +297,16 @@ internal class BleLink(
         const val ACCEPT_MS = 30_000L
         const val MAX_INBOUND = 4
         const val MAX_DROPPED = 64
+
         /** A control frame waits behind at most one chunk on the air; 32 KiB is ~0.2 s at LE rates. */
         const val CHUNK_BYTES = 32 * 1024
         const val QUEUED_CHUNKS = 4
+
         /** Holds a whole chunk frame, so its length prefix never goes out as a separate SDU. */
         const val OUT_BUFFER = 64 * 1024
         const val PIPE_BYTES = 256 * 1024
-        val TIMER = ScheduledThreadPoolExecutor(1) { Thread(it, "ble-l2cap-watchdog").apply { isDaemon = true } }
-            .apply { removeOnCancelPolicy = true }
+        val TIMER =
+            ScheduledThreadPoolExecutor(1) { Thread(it, "ble-l2cap-watchdog").apply { isDaemon = true } }
+                .apply { removeOnCancelPolicy = true }
     }
 }

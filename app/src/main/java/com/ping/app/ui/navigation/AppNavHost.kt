@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.ping.app.ui.QuickLaunch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -24,6 +23,7 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.ping.app.rollcall.RollCallScreen
 import com.ping.app.room.RoomScreen
+import com.ping.app.ui.QuickLaunch
 import com.ping.app.ui.contacts.ContactDetailScreen
 import com.ping.app.ui.contacts.ContactsScreen
 import com.ping.app.ui.exchange.ExchangeScreen
@@ -38,7 +38,10 @@ private fun NavBackStack<NavKey>.openFromHome(key: NavKey) {
 }
 
 @Composable
-fun AppNavHost(launchKey: NavKey? = null, onLaunchKeyHandled: () -> Unit = {}) {
+fun AppNavHost(
+    launchKey: NavKey? = null,
+    onLaunchKeyHandled: () -> Unit = {},
+) {
     val backStack = rememberNavBackStack(navStateConfiguration, Home)
     var shareCard by remember { mutableStateOf(false) }
     LaunchedEffect(launchKey) {
@@ -46,7 +49,9 @@ fun AppNavHost(launchKey: NavKey? = null, onLaunchKeyHandled: () -> Unit = {}) {
         if (key == QuickLaunch.ShareMyCard) {
             backStack.openFromHome(Profile)
             shareCard = true
-        } else backStack.openFromHome(key)
+        } else {
+            backStack.openFromHome(key)
+        }
         onLaunchKeyHandled()
     }
     val current = backStack.lastOrNull()
@@ -73,36 +78,38 @@ fun AppNavHost(launchKey: NavKey? = null, onLaunchKeyHandled: () -> Unit = {}) {
             backStack = backStack,
             modifier = Modifier.padding(innerPadding),
             onBack = pop,
-            entryDecorators = listOf(
-                rememberSaveableStateHolderNavEntryDecorator(),
-                rememberViewModelStoreNavEntryDecorator(),
-            ),
-            entryProvider = entryProvider {
-                entry<Home> {
-                    HomeScreen(
-                        onShareClick = { backStack.add(Exchange) },
-                        onRoomClick = { backStack.add(Room) },
-                        onPracticeClick = { backStack.add(Practice) },
-                        onRollCallClick = { backStack.add(RollCall) },
-                    )
-                }
-                entry<Profile> { ProfileScreen(shareOnOpen = shareCard, onShareHandled = { shareCard = false }) }
-                entry<Contacts> {
-                    ContactsScreen(onContactClick = { backStack.add(ContactDetail(it)) })
-                }
-                entry<ContactDetail> { key ->
-                    ContactDetailScreen(contactId = key.contactId, onBack = pop)
-                }
-                entry<Practice> { PracticeScreen(onBack = pop) }
-                entry<RollCall> { RollCallScreen(onBack = pop) }
-                entry<Room> { RoomScreen(onBack = pop) }
-                entry<Exchange> {
-                    ExchangeScreen(
-                        onDone = { backStack.openFromHome(Contacts) },
-                        onBack = pop,
-                    )
-                }
-            },
+            entryDecorators =
+                listOf(
+                    rememberSaveableStateHolderNavEntryDecorator(),
+                    rememberViewModelStoreNavEntryDecorator(),
+                ),
+            entryProvider =
+                entryProvider {
+                    entry<Home> {
+                        HomeScreen(
+                            onShareClick = { backStack.add(Exchange) },
+                            onRoomClick = { backStack.add(Room) },
+                            onPracticeClick = { backStack.add(Practice) },
+                            onRollCallClick = { backStack.add(RollCall) },
+                        )
+                    }
+                    entry<Profile> { ProfileScreen(shareOnOpen = shareCard, onShareHandled = { shareCard = false }) }
+                    entry<Contacts> {
+                        ContactsScreen(onContactClick = { backStack.add(ContactDetail(it)) })
+                    }
+                    entry<ContactDetail> { key ->
+                        ContactDetailScreen(contactId = key.contactId, onBack = pop)
+                    }
+                    entry<Practice> { PracticeScreen(onBack = pop) }
+                    entry<RollCall> { RollCallScreen(onBack = pop) }
+                    entry<Room> { RoomScreen(onBack = pop) }
+                    entry<Exchange> {
+                        ExchangeScreen(
+                            onDone = { backStack.openFromHome(Contacts) },
+                            onBack = pop,
+                        )
+                    }
+                },
         )
     }
 }

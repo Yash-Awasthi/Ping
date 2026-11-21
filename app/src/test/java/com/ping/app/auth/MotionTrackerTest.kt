@@ -1,19 +1,21 @@
 package com.ping.app.auth
 
 import com.ping.app.auth.GestureFingerprint.Motion
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 class MotionTrackerTest {
 
-    private fun tracker(n: Int, point: (Int) -> Pair<Double, Double>) =
-        MotionTracker().also { t -> for (i in 0 until n) point(i).let { t.add(it.first, it.second) } }
+    private fun tracker(
+        n: Int,
+        point: (Int) -> Pair<Double, Double>,
+    ) = MotionTracker().also { t -> for (i in 0 until n) point(i).let { t.add(it.first, it.second) } }
 
     @Test
     fun `a full turn one way reads as a clockwise circle`() {
@@ -49,10 +51,16 @@ class MotionTrackerTest {
 
     @Test
     fun `a quick swipe between still holds still reads as a swipe`() {
-        val t = tracker(30) { i ->
-            val x = when { i < 10 -> 0.3; i < 16 -> 0.3 + 0.4 * (i - 9) / 6; else -> 0.7 }
-            x + 0.004 * sin(i * 1.3) to 0.5 + 0.004 * cos(i * 1.9)
-        }
+        val t =
+            tracker(30) { i ->
+                val x =
+                    when {
+                        i < 10 -> 0.3
+                        i < 16 -> 0.3 + 0.4 * (i - 9) / 6
+                        else -> 0.7
+                    }
+                x + 0.004 * sin(i * 1.3) to 0.5 + 0.004 * cos(i * 1.9)
+            }
         assertEquals(Motion.SWIPE_RIGHT, t.classify())
     }
 
