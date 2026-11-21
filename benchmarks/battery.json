@@ -1,0 +1,15 @@
+{
+  "runs": [
+    {
+      "device": "emulator-5556",
+      "model": "sdk_gphone64_x86_64",
+      "api": 34,
+      "emulator": true,
+      "seconds": 600,
+      "scan_mAh": 0,
+      "room_mAh": 0,
+      "measured": "2026-11-25",
+      "representative": false
+    }
+  ]
+}

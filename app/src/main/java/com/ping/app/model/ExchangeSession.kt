@@ -23,16 +23,22 @@ data class ExchangeSession(
     enum class State {
         /** Advertising our gesture code and scanning for a peer with the same one. */
         SEARCHING,
+
         /** A candidate peer was found; connecting and proving the same gesture. */
         CONNECTING,
+
         /** The peer proved the same gesture; swapping encrypted cards. */
         EXCHANGING,
+
         /** Card received and saved. */
         COMPLETED,
+
         /** No peer proved the same gesture within the window or the attempt limit. */
         NO_MATCH,
+
         /** User cancelled. */
         CANCELLED,
+
         /** Unrecoverable error. */
         ERROR,
     }
@@ -40,6 +46,7 @@ data class ExchangeSession(
     enum class Reason {
         /** The pairing window closed before any peer proved the gesture. */
         TIMEOUT,
+
         /** Every peer tried within the attempt limit held a different gesture. */
         GESTURE_MISMATCH,
     }

@@ -35,7 +35,12 @@ class MainActivity : ComponentActivity() {
             pendingKey.value = QuickLaunch.keyOf(intent)
             // A binder call to the launcher; nothing on screen waits for it.
             val app = applicationContext
-            thread(name = "shortcuts") { QuickLaunch.publishShortcuts(app) }
+            val key = pendingKey.value
+            thread(name = "shortcuts") {
+                QuickLaunch.publishShortcuts(app)
+                // The launcher's ranking only learns from uses it is told about.
+                QuickLaunch.reportShortcut(app, key)
+            }
         }
         setContent {
             PingTheme {
@@ -49,6 +54,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        QuickLaunch.keyOf(intent)?.let { pendingKey.value = it }
+        QuickLaunch.keyOf(intent)?.let {
+            pendingKey.value = it
+            val app = applicationContext
+            thread(name = "shortcuts") { QuickLaunch.reportShortcut(app, it) }
+        }
     }
 }

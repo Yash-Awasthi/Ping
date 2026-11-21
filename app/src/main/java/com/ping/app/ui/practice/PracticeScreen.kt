@@ -51,48 +51,64 @@ import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
-class PracticeViewModel @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val camera: GestureCamera,
-) : ViewModel() {
-    val state = camera.state
-    val surfaceRequest = camera.surfaceRequest
-    val metrics = MutableStateFlow("")
-    val saved = MutableStateFlow(CustomGesture.load(context))
+class PracticeViewModel
+    @Inject
+    constructor(
+        @ApplicationContext private val context: Context,
+        private val camera: GestureCamera,
+    ) : ViewModel() {
+        val state = camera.state
+        val surfaceRequest = camera.surfaceRequest
+        val metrics = MutableStateFlow("")
+        val saved = MutableStateFlow(CustomGesture.load(context))
 
-    init {
-        camera.onLandmarks = { pts ->
-            val flat = FloatArray(pts.size * 3)
-            pts.forEachIndexed { i, p -> flat[i * 3] = p.first; flat[i * 3 + 1] = p.second; flat[i * 3 + 2] = p.third }
-            metrics.value = com.ping.app.auth.GestureFingerprint.metrics(flat)
+        init {
+            camera.onLandmarks = { pts ->
+                val flat = FloatArray(pts.size * 3)
+                pts.forEachIndexed { i, p ->
+                    flat[i * 3] = p.first
+                    flat[i * 3 + 1] = p.second
+                    flat[i * 3 + 2] = p.third
+                }
+                metrics.value =
+                    com.ping.app.auth.GestureFingerprint
+                        .metrics(flat)
+            }
         }
+
+        /** Saving under an existing name replaces that gesture. */
+        fun save(gesture: CustomGesture) = update(saved.value.filter { it.name != gesture.name } + gesture)
+
+        fun delete(gesture: CustomGesture) = update(saved.value - gesture)
+
+        private fun update(gestures: List<CustomGesture>) {
+            saved.value = gestures
+            CustomGesture.save(context, gestures)
+        }
+
+        override fun onCleared() {
+            camera.onLandmarks = null
+        }
+
+        fun start(owner: LifecycleOwner) = camera.start(owner)
+
+        fun stop() = camera.stop()
     }
-
-    /** Saving under an existing name replaces that gesture. */
-    fun save(gesture: CustomGesture) = update(saved.value.filter { it.name != gesture.name } + gesture)
-
-    fun delete(gesture: CustomGesture) = update(saved.value - gesture)
-
-    private fun update(gestures: List<CustomGesture>) {
-        saved.value = gestures
-        CustomGesture.save(context, gestures)
-    }
-
-    override fun onCleared() { camera.onLandmarks = null }
-    fun start(owner: LifecycleOwner) = camera.start(owner)
-    fun stop() = camera.stop()
-}
 
 /** Metrics change every frame, so only this line reads them. */
 @Composable
-private fun LiveMetrics(fingerprint: GestureFingerprint?, metricsFlow: StateFlow<String>) {
+private fun LiveMetrics(
+    fingerprint: GestureFingerprint?,
+    metricsFlow: StateFlow<String>,
+) {
     val metrics by metricsFlow.collectAsStateWithLifecycle()
     Text(
-        text = listOf(
-            fingerprint?.code.orEmpty(),
-            fingerprint?.let { "open ${it.openFingers} · closed ${it.closedFingers}" }.orEmpty(),
-            metrics,
-        ).filter { it.isNotEmpty() }.joinToString(" · "),
+        text =
+            listOf(
+                fingerprint?.code.orEmpty(),
+                fingerprint?.let { "open ${it.openFingers} · closed ${it.closedFingers}" }.orEmpty(),
+                metrics,
+            ).filter { it.isNotEmpty() }.joinToString(" · "),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -140,10 +156,11 @@ fun PracticeScreen(
     var name by remember { mutableStateOf("") }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -171,11 +188,24 @@ fun PracticeScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // A second step equal to the first could never be made live: the swap screen waits for a change.
                 OutlinedButton(
-                    enabled = locked.let { it != null && steps.size < CustomGesture.MAX_STEPS && steps.lastOrNull() != it.code },
-                    onClick = { locked?.let { steps += it.code; labels += it.label(resources) } },
+                    enabled =
+                        locked.let {
+                            it != null &&
+                                steps.size < CustomGesture.MAX_STEPS &&
+                                steps.lastOrNull() != it.code
+                        },
+                    onClick = {
+                        locked?.let {
+                            steps += it.code
+                            labels += it.label(resources)
+                        }
+                    },
                 ) { Text(stringResource(R.string.custom_gesture_add_step)) }
                 if (steps.isNotEmpty()) {
-                    TextButton(onClick = { steps.clear(); labels.clear() }) { Text(stringResource(R.string.custom_gesture_clear)) }
+                    TextButton(onClick = {
+                        steps.clear()
+                        labels.clear()
+                    }) { Text(stringResource(R.string.custom_gesture_clear)) }
                 }
             }
             OutlinedTextField(
@@ -189,11 +219,16 @@ fun PracticeScreen(
                 enabled = name.isNotBlank() && steps.isNotEmpty(),
                 onClick = {
                     viewModel.save(CustomGesture(name.trim(), steps.toList(), labels.toList()))
-                    steps.clear(); labels.clear(); name = ""
+                    steps.clear()
+                    labels.clear()
+                    name = ""
                 },
             ) { Text(stringResource(R.string.action_save)) }
             saved.forEach { gesture ->
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(gesture.name, style = MaterialTheme.typography.titleSmall)
                         Text(

@@ -43,18 +43,24 @@ class ExchangeEngine(
     private val onStop: () -> Unit,
     val session: MutableStateFlow<ExchangeSession?> = MutableStateFlow(null),
     private val windowMs: Long = WINDOW_MS,
+    /** Guesses already spent, remembered across process death; see [AttemptBudget]. */
+    private val budget: AttemptBudget = AttemptBudget.None,
 ) {
     /** Null until the gesture locks; callbacks only buffer endpoints before that. */
     private var gestureCode: String? = null
     private var localName = ""
     private var scanning = false
+
     /** Every Ping endpoint in range, endpointId to advertisement. */
     private val seen = LinkedHashMap<String, String>()
+
     /** Endpoints we accepted an incoming connection from during this attempt. */
     private val initiated = HashSet<String>()
+
     /** Endpoints that failed the exchange this session; never retried. */
     private val tried = HashSet<String>()
-    @Volatile internal var failures = 0
+
+    @Volatile internal var failures = budget.failures(System.currentTimeMillis())
         private set
 
     /** Per-session suffix: keeps the advertisement unique and the initiator tie-break fair. */
@@ -63,19 +69,25 @@ class ExchangeEngine(
     /** Link tokens reported by the transport before each connection is accepted. */
     private val linkTokens = HashMap<String, ByteArray>()
     private lateinit var generator: ECPoint
+
     /** Built ahead of the link so a connection only waits on one scalar multiplication. */
     private var attempt: Pairing.Attempt? = null
+
     /** Belongs to [connectedEndpoint]. */
     private var linkContext = ByteArray(0)
+
     /** Shares that arrived before our own side of that attempt was set up. */
     private val earlyShares = HashMap<String, ByteArray>()
+
     /** Our card JSON, read at lock so sealing it never waits on the database. */
     private lateinit var card: Deferred<ByteArray>
 
     private var connectedEndpoint: String? = null
+
     /** The matched endpoint we requested, or are waiting on, before any link is up. */
     private var requested: String? = null
     private var windowJob: Job? = null
+
     /** Last state published, so a screen that cleared [session] can be shown it again. */
     private var current: ExchangeSession? = null
 
@@ -84,13 +96,16 @@ class ExchangeEngine(
     private var peerDone = false
     private var doneSent = false
     private var linkGone = false
+
     /** The peer's card was handed to [saveContact]; the session can only end as COMPLETED or ERROR now. */
     private var saving = false
+
     /** Nothing left for us to receive: wait only for our card to leave, then close. */
     private var localDone = false
     private var saved = false
     private var lingerJob: Job? = null
     private var stopped = false
+
     /** Replaced by a newer engine: never publish again into the shared [session]. */
     private var detached = false
 
@@ -114,6 +129,13 @@ class ExchangeEngine(
                 return@launch
             }
             gestureCode = code
+            // A budget spent before the process died must not hand out three fresh guesses.
+            if (failures >= MAX_ATTEMPTS) {
+                Timber.i("Gesture budget already spent (%d failures); not searching", failures)
+                publish(ExchangeSession(code, State.NO_MATCH, reason = Reason.GESTURE_MISMATCH))
+                shutdown()
+                return@launch
+            }
             // The advertised name is readable by any scanner in range, so it carries the
             // token rather than the code, and never the user's display name.
             localName = Pairing.advertisement(code, sessionNonce)
@@ -126,14 +148,15 @@ class ExchangeEngine(
             Pairing.firstMatch(code, seen, tried)?.let { onMatch(it.key, it.value) }
             updateOthers()
 
-            windowJob = scope.launch {
-                delay(windowMs)
-                if (current?.state in ACTIVE && !saving) {
-                    Timber.i("Pairing window elapsed in %s", current?.state)
-                    update { it.copy(state = State.NO_MATCH, reason = Reason.TIMEOUT) }
-                    shutdown()
+            windowJob =
+                scope.launch {
+                    delay(windowMs)
+                    if (current?.state in ACTIVE && !saving) {
+                        Timber.i("Pairing window elapsed in %s", current?.state)
+                        update { it.copy(state = State.NO_MATCH, reason = Reason.TIMEOUT) }
+                        shutdown()
+                    }
                 }
-            }
         }
     }
 
@@ -167,8 +190,11 @@ class ExchangeEngine(
             scope.launch {
                 seen[endpointId] = remoteName
                 val code = gestureCode ?: return@launch
-                if (Pairing.matches(code, remoteName) && endpointId !in tried) onMatch(endpointId, remoteName)
-                else updateOthers()
+                if (Pairing.matches(code, remoteName) && endpointId !in tried) {
+                    onMatch(endpointId, remoteName)
+                } else {
+                    updateOthers()
+                }
             }
         }
 
@@ -184,7 +210,10 @@ class ExchangeEngine(
         transport.onConnectionInitiated = { endpointId, remoteName ->
             scope.launch {
                 val code = gestureCode
-                if (code != null && !stopped && Pairing.matches(code, remoteName) && endpointId !in tried &&
+                if (code != null &&
+                    !stopped &&
+                    Pairing.matches(code, remoteName) &&
+                    endpointId !in tried &&
                     connectedEndpoint in listOf(null, endpointId)
                 ) {
                     initiated += endpointId
@@ -203,12 +232,18 @@ class ExchangeEngine(
         transport.onDisconnected = { endpointId -> scope.launch { onDisconnected(endpointId) } }
     }
 
-    private fun onConnected(endpointId: String, remoteName: String) {
+    private fun onConnected(
+        endpointId: String,
+        remoteName: String,
+    ) {
         val code = gestureCode
         if (code != null && !stopped && connectedEndpoint == null && Pairing.matches(code, remoteName)) {
             connectedEndpoint = endpointId
             requested = null
-            cardSent = false; peerDone = false; doneSent = false; linkGone = false
+            cardSent = false
+            peerDone = false
+            doneSent = false
+            linkGone = false
             markConnecting()
             transport.stopAdvertising()
             transport.stopDiscovery()
@@ -232,7 +267,10 @@ class ExchangeEngine(
             return
         }
         when {
-            saving || localDone -> { linkGone = true; maybeFinish() }
+            saving || localDone -> {
+                linkGone = true
+                maybeFinish()
+            }
             attempt?.verified == true -> {
                 update { it.copy(state = State.ERROR) }
                 shutdown()
@@ -254,8 +292,15 @@ class ExchangeEngine(
         }
     }
 
-    private fun onMatch(endpointId: String, remoteName: String) {
+    private fun onMatch(
+        endpointId: String,
+        remoteName: String,
+    ) {
         if (connectedEndpoint != null || stopped) return
+        // The same peer can be announced more than once — a radio that replays discovery, or the
+        // catch-up match in begin() racing the callback that just queued it. Asking twice for the
+        // same link collides with our own first request, so the second match is not a new one.
+        if (requested == endpointId) return
         requested = endpointId
         // The smaller name requests at once; the larger only after a grace with no request from
         // them, so a peer slow to discover us cannot stall the pair and collisions stay rare.
@@ -278,15 +323,24 @@ class ExchangeEngine(
         val code = gestureCode ?: return
         val others = Pairing.othersNearby(code, seen)
         val peer = Pairing.mismatchedPeerVersion(seen)
-        current?.takeIf { it.othersNearby != others || it.peerProtocol != peer }
+        current
+            ?.takeIf { it.othersNearby != others || it.peerProtocol != peer }
             ?.let { publish(it.copy(othersNearby = others, peerProtocol = peer)) }
     }
 
-    private fun handlePayload(endpointId: String, data: ByteArray) {
+    private fun handlePayload(
+        endpointId: String,
+        data: ByteArray,
+    ) {
         if (data.isEmpty() || data.size > MAX_FRAME || stopped) return
         val body = data.copyOfRange(1, data.size)
         if (endpointId != connectedEndpoint) {
-            if (data[0] == TYPE_SHARE && connectedEndpoint == null && endpointId !in tried) earlyShares[endpointId] = body
+            if (data[0] == TYPE_SHARE &&
+                connectedEndpoint == null &&
+                endpointId !in tried
+            ) {
+                earlyShares[endpointId] = body
+            }
             return
         }
         val a = attempt ?: return
@@ -314,22 +368,30 @@ class ExchangeEngine(
         }
     }
 
-    private fun onShare(endpointId: String, share: ByteArray) {
+    private fun onShare(
+        endpointId: String,
+        share: ByteArray,
+    ) {
         val a = attempt ?: return
         if (a.keys != null) return
-        val k = a.onShare(share, linkContext) ?: run { attemptFailed(endpointId); return }
+        val k =
+            a.onShare(share, linkContext) ?: run {
+                attemptFailed(endpointId)
+                return
+            }
         transport.sendBytes(endpointId, frame(TYPE_CONFIRM, k.myTag))
         // Only a phone that derived this key can open the card, and our tag already lets it test
         // a guess, so the card rides with the tag instead of waiting a round trip for theirs.
         scope.launch {
-            val json = runCatching { card.await() }.getOrElse {
-                Timber.e(it, "Could not read our card")
-                if (attempt === a && !stopped) {
-                    update { s -> s.copy(state = State.ERROR) }
-                    shutdown()
+            val json =
+                runCatching { card.await() }.getOrElse {
+                    Timber.e(it, "Could not read our card")
+                    if (attempt === a && !stopped) {
+                        update { s -> s.copy(state = State.ERROR) }
+                        shutdown()
+                    }
+                    return@launch
                 }
-                return@launch
-            }
             val sealed = CryptoUtils.encrypt(k.session, json)
             if (attempt !== a || stopped || linkGone) return@launch
             transport.sendBytes(endpointId, frame(TYPE_CARD, sealed))
@@ -339,9 +401,17 @@ class ExchangeEngine(
         }
     }
 
-    private fun openCard(endpointId: String, a: Pairing.Attempt) {
-        val json = runCatching { a.openCard() }
-            .getOrElse { Timber.e(it, "Card decrypt failed"); attemptFailed(endpointId); return } ?: return
+    private fun openCard(
+        endpointId: String,
+        a: Pairing.Attempt,
+    ) {
+        val json =
+            runCatching { a.openCard() }
+                .getOrElse {
+                    Timber.e(it, "Card decrypt failed")
+                    attemptFailed(endpointId)
+                    return
+                } ?: return
         receive(String(json, Charsets.UTF_8))
     }
 
@@ -358,15 +428,17 @@ class ExchangeEngine(
         saving = true
         scope.launch {
             // The row must land even when the screen closes mid-save, or the peer believes we have it.
-            val ok = withContext(NonCancellable) {
-                runCatching { saveContact(contact) }
-                    .onSuccess { c ->
-                        Timber.i("Saved contact: %s", c.displayName)
-                        update { it.copy(state = State.COMPLETED, receivedContact = c) }
-                    }
-                    .onFailure { Timber.e(it, "Could not save the contact") }
-                    .isSuccess
-            }
+            val ok =
+                withContext(NonCancellable) {
+                    runCatching { saveContact(contact) }
+                        .onSuccess { c ->
+                            Timber.i("Saved contact: %s", c.displayName)
+                            // The person matched, so the phone-wide budget resets.
+                            budget.clear()
+                            update { it.copy(state = State.COMPLETED, receivedContact = c) }
+                        }.onFailure { Timber.e(it, "Could not save the contact") }
+                        .isSuccess
+                }
             if (!ok) {
                 update { it.copy(state = State.ERROR) }
                 shutdown()
@@ -381,15 +453,25 @@ class ExchangeEngine(
     /** Closes once our card is out and the peer said DONE, or after [LINGER_MS] without it. */
     private fun maybeFinish() {
         if (!localDone || stopped) return
-        if (linkGone) { shutdown(); return }
+        if (linkGone) {
+            shutdown()
+            return
+        }
         if (!cardSent) return
         val peer = connectedEndpoint ?: return
         if (saved && !doneSent) {
             doneSent = true
             transport.sendBytes(peer, frame(TYPE_DONE, ByteArray(0)))
         }
-        if (peerDone) shutdown()
-        else if (lingerJob == null) lingerJob = scope.launch { delay(LINGER_MS); shutdown() }
+        if (peerDone) {
+            shutdown()
+        } else if (lingerJob == null) {
+            lingerJob =
+                scope.launch {
+                    delay(LINGER_MS)
+                    shutdown()
+                }
+        }
     }
 
     /** The peer does not hold our gesture, or is guessing: drop it and search on. */
@@ -397,6 +479,7 @@ class ExchangeEngine(
         if (endpointId != connectedEndpoint || stopped) return
         tried += endpointId
         failures++
+        budget.record(System.currentTimeMillis())
         connectedEndpoint = null
         attempt = Pairing.Attempt(generator)
         earlyShares.clear()
@@ -436,22 +519,29 @@ class ExchangeEngine(
         windowJob?.cancel()
         lingerJob?.cancel()
         // A room or rollcall that took the transport since must keep its radios and links.
-        if (transport.onPayloadReceived === payloadCallback) runCatching {
-            transport.stopAdvertising()
-            transport.stopDiscovery()
-            transport.stopAllEndpoints()
+        if (transport.onPayloadReceived === payloadCallback) {
+            runCatching {
+                transport.stopAdvertising()
+                transport.stopDiscovery()
+                transport.stopAllEndpoints()
+            }
         }
         if (notify) onStop()
     }
 
-    private fun frame(type: Byte, body: ByteArray): ByteArray = ByteArray(body.size + 1).also {
-        it[0] = type
-        System.arraycopy(body, 0, it, 1, body.size)
-    }
+    private fun frame(
+        type: Byte,
+        body: ByteArray,
+    ): ByteArray =
+        ByteArray(body.size + 1).also {
+            it[0] = type
+            System.arraycopy(body, 0, it, 1, body.size)
+        }
 
     companion object {
         /** Bumped with the advertisement version so older builds never connect to this one. */
         const val SERVICE_ID = "com.ping.app.swap.v" + Pairing.PROTOCOL_VERSION
+
         /** Pairing window — both people must be searching within this window. */
         const val WINDOW_SECONDS = 30
         private const val WINDOW_MS = WINDOW_SECONDS * 1000L
@@ -461,8 +551,10 @@ class ExchangeEngine(
 
         // ponytail: fixed guess at BLE discovery latency; tune from on-device connect timings
         private const val REQUEST_GRACE_MS = 1500L
+
         /** How long a finished side keeps the link up for the peer's DONE. */
         const val LINGER_MS = 1500L
+
         // ponytail: a card is a few hundred bytes; raise if cards ever carry photos
         private const val MAX_FRAME = 64 * 1024
 

@@ -159,6 +159,26 @@ adb -s SERIAL_A logcat -s Ping:* NearbyExchangeService:* GestureCamera:*
 | Peer authentication | HMAC key-confirmation tags over both shares. A peer without the gesture fails, and a relay in the middle fails because each leg has a different link token. One online guess per connection; a swap gives up after three failed peers, a guest after three failed rooms. |
 | Permissions | No `INTERNET` permission, by design: the manifest removes the one a Play Services dependency injects. Networking code cannot ship in this app. |
 
+**How big is the guess space, really?** A gesture is a pose, not a password: a few hundred codes
+are reachable by a human hand, so the secret is small and Ping does not pretend otherwise. What
+makes that acceptable is that the space cannot be attacked offline. The gesture picks the CPace
+generator, both sides add fresh scalars, and the key binds the link token and the transcript, so a
+recorded handshake is worth **one online guess per connection** — there is no ciphertext to take
+home and grind. Online guessing is budgeted: three peers per swap, five knocks per room, and the
+window closes after 30 seconds. Above that, the human check is the real lock — both phones show the
+partner's name and nothing is written until the person tapping agrees. If you want more than that, a
+two-gesture sequence (`GestureFingerprint.sequenceCode`) squares the space.
+
+**Backups: if the passphrase is lost, the file is lost.** A sealed backup is AES-256-GCM under a
+PBKDF2-HMAC-SHA256 key (310 000 iterations, its own salt per file), and the header carries the
+format version and the KDF parameters so a later Ping can still open it. There is no recovery code,
+no escrow and no reset link, because each of those would be a second way in. A plain (unsealed)
+backup is exactly that — plain — and is written only when you ask for it.
+
+The full analysis, adversary by adversary, is in [docs/threat-model.md](docs/threat-model.md): what
+each attack gets, what stops it, what is left over, and the test that would fail if it stopped.
+
+
 ---
 
 ## 🏗️ Architecture
@@ -251,16 +271,23 @@ Before pushing, the gates CI runs are:
 
 ```bash
 ./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew ktlintCheck   # style, with the rule set fixed in .editorconfig
+./gradlew verifyNoInternet   # no packaged APK may ask for INTERNET
+./gradlew verifyNoNetworkCode   # no HTTP client in the shipped dex, none in our sources
+./gradlew verifyR8Keeps   # the gesture pipeline the release dex must still contain
 ./gradlew verifyCoverage   # per-package coverage floors, only ever raised
 ./gradlew verifyRoborazziDebug # the five main screens, pixel for pixel
 ./gradlew connectedDebugAndroidTest   # needs an emulator or a phone
 scripts/stability.sh 5 testDebugUnitTest   # any test that is not 5/5 is a flake to fix
+scripts/buildtime.sh check                 # 25% slower than the recorded baseline fails
 ```
 
-Adding or upgrading a dependency also needs both lock files refreshed, and that is a reviewed diff:
+Adding or upgrading a dependency also needs both lock files refreshed, and that is a reviewed diff
+(the command is per project because Isolated Projects forbids locking another project's
+configurations):
 
 ```bash
-./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256
+./gradlew resolveAndLockAll :app:resolveAndLockAll --write-locks --write-verification-metadata sha256
 ```
 
 After an intended visual change, re-record the baselines and look at the PNGs before committing:

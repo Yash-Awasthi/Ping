@@ -26,6 +26,7 @@ data class Profile(
 
     companion object {
         const val LOCAL_ID = "local_profile"
+
         /** Every wire key a card can carry. */
         val FIELDS = setOf("name", "phone", "email", "social", "note")
     }

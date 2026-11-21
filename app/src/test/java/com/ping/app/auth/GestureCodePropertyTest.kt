@@ -16,20 +16,30 @@ class GestureCodePropertyTest {
     private val hands = listOf(null, GestureFingerprint.Hand.LEFT, GestureFingerprint.Hand.RIGHT)
     private val motions = GestureFingerprint.Motion.entries
 
-    private fun static(mask: Int, angle: Int, gaps: Int, pinch: Boolean, crossed: Boolean, palm: Int, hand: Int, partner: Int?) =
-        GestureFingerprint(
-            fingerMask = mask,
-            angleBucket = angle,
-            gaps = gaps,
-            pinch = pinch,
-            crossed = crossed,
-            palm = palms[palm],
-            hand = hands[hand],
-            partner = partner,
-        )
+    private fun static(
+        mask: Int,
+        angle: Int,
+        gaps: Int,
+        pinch: Boolean,
+        crossed: Boolean,
+        palm: Int,
+        hand: Int,
+        partner: Int?,
+    ) = GestureFingerprint(
+        fingerMask = mask,
+        angleBucket = angle,
+        gaps = gaps,
+        pinch = pinch,
+        crossed = crossed,
+        palm = palms[palm],
+        hand = hands[hand],
+        partner = partner,
+    )
 
-    private fun <T> collisions(items: List<T>, code: (T) -> String): List<String> =
-        items.groupBy(code).filterValues { it.size > 1 }.map { (c, same) -> "$c <- $same" }
+    private fun <T> collisions(
+        items: List<T>,
+        code: (T) -> String,
+    ): List<String> = items.groupBy(code).filterValues { it.size > 1 }.map { (c, same) -> "$c <- $same" }
 
     @Test
     fun `no two static gestures in the whole mask and angle space share a code`() {
@@ -74,7 +84,16 @@ class GestureCodePropertyTest {
         val rnd = Random(41)
         for (motion in motions) {
             val a = GestureFingerprint(fingerMask = 3, angleBucket = 0, motion = motion)
-            val b = GestureFingerprint(fingerMask = 3, angleBucket = 2, gaps = 7, pinch = true, crossed = true, palm = palms[2], motion = motion)
+            val b =
+                GestureFingerprint(
+                    fingerMask = 3,
+                    angleBucket = 2,
+                    gaps = 7,
+                    pinch = true,
+                    crossed = true,
+                    palm = palms[2],
+                    motion = motion,
+                )
             assertEquals(a.code, b.code, "a motion code must ignore the wobbling fields")
             assertEquals(GestureFingerprint(fingerMask = 3, angleBucket = 1).withMotion(motion).code, a.code)
         }
@@ -83,13 +102,14 @@ class GestureCodePropertyTest {
             for (motion in motions) {
                 for (hand in hands.indices) {
                     for (partner in listOf(null, 0, 5, 31)) {
-                        corpus += GestureFingerprint(
-                            fingerMask = mask,
-                            angleBucket = rnd.nextInt(4),
-                            motion = motion,
-                            hand = hands[hand],
-                            partner = partner,
-                        )
+                        corpus +=
+                            GestureFingerprint(
+                                fingerMask = mask,
+                                angleBucket = rnd.nextInt(4),
+                                motion = motion,
+                                hand = hands[hand],
+                                partner = partner,
+                            )
                     }
                 }
             }
@@ -101,9 +121,19 @@ class GestureCodePropertyTest {
 
     @Test
     fun `a sequence joins without ever colliding`() {
-        val pool = (0..31).map { mask ->
-            static(mask, 1, 0, pinch = mask and 1 == 1, crossed = mask and 2 == 2, palm = 0, hand = 0, partner = null).code
-        }
+        val pool =
+            (0..31).map { mask ->
+                static(
+                    mask,
+                    1,
+                    0,
+                    pinch = mask and 1 == 1,
+                    crossed = mask and 2 == 2,
+                    palm = 0,
+                    hand = 0,
+                    partner = null,
+                ).code
+            }
         val singles = collisions(pool) { it }
         assertTrue(singles.isEmpty(), "the pool itself repeats: $singles")
 

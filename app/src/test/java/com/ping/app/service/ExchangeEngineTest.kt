@@ -28,38 +28,58 @@ class ExchangeEngineTest {
     private val executors = mutableListOf<ExecutorService>()
     private val code = "F3A0"
 
-    private class Peer(val engine: ExchangeEngine, val scope: CoroutineScope) {
+    private class Peer(
+        val engine: ExchangeEngine,
+        val scope: CoroutineScope,
+    ) {
         val saved: MutableList<Contact> = Collections.synchronizedList(mutableListOf())
         val stopped = AtomicBoolean()
         val state get() = engine.session.value?.state
     }
 
-    @AfterEach fun tearDown() { executors.forEach { it.shutdownNow() } }
+    @AfterEach fun tearDown() {
+        executors.forEach { it.shutdownNow() }
+    }
 
     private fun peer(
         id: String,
         card: String = """{"name":"User $id"}""",
         saveDelayMs: Long = 0,
         windowMs: Long = 30_000,
+        budget: AttemptBudget = AttemptBudget.None,
     ): Peer {
         val exec = Executors.newSingleThreadExecutor().also { executors += it }
         val scope = CoroutineScope(SupervisorJob() + exec.asCoroutineDispatcher())
         lateinit var p: Peer
-        val engine = ExchangeEngine(
-            transport = air.endpoint(id),
-            scope = scope,
-            cardProvider = { card.toByteArray() },
-            saveContact = { delay(saveDelayMs); p.saved += it; it },
-            onStop = { p.stopped.set(true) },
-            windowMs = windowMs,
-        )
+        val engine =
+            ExchangeEngine(
+                transport = air.endpoint(id),
+                scope = scope,
+                cardProvider = { card.toByteArray() },
+                saveContact = {
+                    delay(saveDelayMs)
+                    p.saved += it
+                    it
+                },
+                onStop = { p.stopped.set(true) },
+                windowMs = windowMs,
+                budget = budget,
+            )
         p = Peer(engine, scope)
         return p
     }
 
-    private fun Peer.go(gesture: String = code) = apply { engine.scan(); engine.begin(gesture) }
+    private fun Peer.go(gesture: String = code) =
+        apply {
+            engine.scan()
+            engine.begin(gesture)
+        }
 
-    private fun await(what: String, ms: Long = 10_000, cond: () -> Boolean) {
+    private fun await(
+        what: String,
+        ms: Long = 10_000,
+        cond: () -> Boolean,
+    ) {
         val end = System.currentTimeMillis() + ms
         while (!cond()) {
             if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for $what")
@@ -78,12 +98,17 @@ class ExchangeEngineTest {
     }
 
     /** Gestures that advertise in the same bucket as [code] but are not it: each is one guess. */
-    private fun guesses(n: Int): List<String> = (0 until 500).map { "F${it}A1" }
-        .filter { it != code && Pairing.token(it) == Pairing.token(code) }
-        .take(n)
+    private fun guesses(n: Int): List<String> =
+        (0 until 500)
+            .map { "F${it}A1" }
+            .filter { it != code && Pairing.token(it) == Pairing.token(code) }
+            .take(n)
 
     /** [a] spends [n] failed attempts on strangers, returning once the counter says so. */
-    private fun Peer.spend(n: Int, from: Int = 0) {
+    private fun Peer.spend(
+        n: Int,
+        from: Int = 0,
+    ) {
         guesses(from + n).drop(from).forEachIndexed { i, gesture ->
             val p = peer("w${from + i}").go(gesture)
             await("attempt ${from + i + 1} failed") { engine.failures == from + i + 1 }
@@ -97,7 +122,11 @@ class ExchangeEngineTest {
         val a = peer("a").go()
         a.spend(ExchangeEngine.MAX_ATTEMPTS)
         await("no match") { a.state == State.NO_MATCH }
-        assertEquals(Reason.GESTURE_MISMATCH, a.engine.session.value?.reason)
+        assertEquals(
+            Reason.GESTURE_MISMATCH,
+            a.engine.session.value
+                ?.reason,
+        )
         assertTrue(a.saved.isEmpty())
         await("a stopped") { a.stopped.get() }
     }
@@ -144,6 +173,53 @@ class ExchangeEngineTest {
     }
 
     @Test
+    fun `a budget spent before the process died is not handed out again`() {
+        // The in-memory counter alone is not a budget: force-stop and restart used to mean three
+        // fresh guesses. With a store, the new engine starts spent and refuses without searching.
+        val store = countedBudget()
+        val first = peer("a", budget = store).go()
+        first.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("first search gave up") { first.state == State.NO_MATCH }
+        assertEquals(ExchangeEngine.MAX_ATTEMPTS, store.failures(now()))
+
+        // Process death: a brand new engine, the same store.
+        val again = peer("a", budget = store)
+        again.engine.scan()
+        again.engine.begin(code)
+        await("refused without searching") { again.state == State.NO_MATCH }
+        assertEquals(ExchangeEngine.MAX_ATTEMPTS, again.engine.failures)
+        assertTrue(again.stopped.get(), "it must not keep the radio open")
+    }
+
+    @Test
+    fun `a completed swap gives the budget back`() {
+        val store = countedBudget()
+        val a = peer("a", budget = store).go()
+        a.spend(1)
+        val b = peer("b", budget = store).go()
+        await("the swap completes") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+        assertEquals(0, store.failures(now()), "a real match resets the phone-wide budget")
+    }
+
+    /** An [AttemptBudget] double with a settable clock, standing in for the prefs-backed one. */
+    private fun countedBudget(): AttemptBudget =
+        object : AttemptBudget {
+            var count = 0
+
+            override fun failures(nowMs: Long) = count
+
+            override fun record(nowMs: Long) {
+                count++
+            }
+
+            override fun clear() {
+                count = 0
+            }
+        }
+
+    private fun now() = System.currentTimeMillis()
+
+    @Test
     fun `a share that beats our onConnected is still used`() {
         val a = peer("a")
         air.lateConnect("a", 300)
@@ -168,7 +244,11 @@ class ExchangeEngineTest {
         val a = peer("a").go()
         val b = peer("b", card = "{}").go()
         await("a errored, b completed") { a.state == State.ERROR && b.state == State.COMPLETED }
-        assertEquals(R.string.exchange_peer_empty_card, a.engine.session.value?.errorRes)
+        assertEquals(
+            R.string.exchange_peer_empty_card,
+            a.engine.session.value
+                ?.errorRes,
+        )
         assertTrue(a.saved.isEmpty())
         await("both stopped") { a.stopped.get() && b.stopped.get() }
     }
@@ -212,11 +292,19 @@ class ExchangeEngineTest {
         await("searching") { a.state == State.SEARCHING }
         // Same gesture bucket, different protocol version: it must never be dialled.
         air.endpoint("old").startAdvertising("1:${Pairing.token(code)}|nonce", ExchangeEngine.SERVICE_ID)
-        await("outdated phone named") { a.engine.session.value?.peerProtocol == 1 }
+        await("outdated phone named") {
+            a.engine.session.value
+                ?.peerProtocol == 1
+        }
         Thread.sleep(1_000)
         assertTrue(air.types("a", "old").isEmpty(), "frames went to a phone this build cannot talk to")
         assertTrue(a.saved.isEmpty(), "a card crossed the version gap")
-        assertEquals(0, a.engine.session.value?.othersNearby ?: -1, "an outdated phone is not a different gesture")
+        assertEquals(
+            0,
+            a.engine.session.value
+                ?.othersNearby ?: -1,
+            "an outdated phone is not a different gesture",
+        )
     }
 
     @Test
@@ -227,7 +315,11 @@ class ExchangeEngineTest {
         b.go()
         await("a connecting") { a.state == State.CONNECTING }
         await("a timed out") { a.state == State.NO_MATCH }
-        assertEquals(Reason.TIMEOUT, a.engine.session.value?.reason)
+        assertEquals(
+            Reason.TIMEOUT,
+            a.engine.session.value
+                ?.reason,
+        )
         await("a stopped") { a.stopped.get() }
     }
 
@@ -247,7 +339,8 @@ class ExchangeEngineTest {
         val b = peer("b")
         air.failRequests("a", 1)
         air.failRequests("b", 1)
-        a.go(); b.go()
+        a.go()
+        b.go()
         await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
     }
 
@@ -258,6 +351,19 @@ class ExchangeEngineTest {
         await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
         // Whichever name sorted first dialled; the other never added a second link.
         assertEquals(1, air.dials("a", "b").size + air.dials("b", "a").size, "one link per pair")
+    }
+
+    @Test
+    fun `a peer announced twice is only dialled once`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        // Sorts above ours, so we are the dialler; the radio then announces it a second time.
+        val name = air.node("a").advertised!! + "00"
+        air.endpoint("big").startAdvertising(name, ExchangeEngine.SERVICE_ID)
+        await("we dialled") { air.dials("a", "big").isNotEmpty() }
+        air.endpoint("big").startAdvertising(name, ExchangeEngine.SERVICE_ID)
+        Thread.sleep(500)
+        assertEquals(1, air.dials("a", "big").size, "one request per peer, however often it is seen")
     }
 
     @Test

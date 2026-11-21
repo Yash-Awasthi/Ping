@@ -10,10 +10,17 @@ package com.ping.app.auth
 internal object FrameGeometry {
 
     /** A frame size. */
-    data class Size(val width: Int, val height: Int)
+    data class Size(
+        val width: Int,
+        val height: Int,
+    )
 
     /** Size of the frame once [rotationDegrees], a multiple of 90, is applied. */
-    fun uprightSize(width: Int, height: Int, rotationDegrees: Int): Size {
+    fun uprightSize(
+        width: Int,
+        height: Int,
+        rotationDegrees: Int,
+    ): Size {
         val quarter = ((rotationDegrees % 360) + 360) % 360
         return if (quarter == 90 || quarter == 270) Size(height, width) else Size(width, height)
     }
@@ -23,15 +30,24 @@ internal object FrameGeometry {
      * Only when both sides match exactly: a reused buffer of the wrong size is how a stale edge of
      * the previous frame ends up in the next one.
      */
-    fun reusable(currentWidth: Int?, currentHeight: Int?, width: Int, height: Int): Boolean =
-        currentWidth == width && currentHeight == height
+    fun reusable(
+        currentWidth: Int?,
+        currentHeight: Int?,
+        width: Int,
+        height: Int,
+    ): Boolean = currentWidth == width && currentHeight == height
 
     /**
      * The affine transform as 3x3 row-major floats, for `Matrix.setValues`: mirror about the vertical
      * axis after rotating by [rotationDegrees] clockwise, then move the result to a 0-based box of
      * [uprightSize]. Matches what the preview shows, so a mirrored gesture reads the same everywhere.
      */
-    fun transform(width: Int, height: Int, rotationDegrees: Int, mirror: Boolean = true): FloatArray {
+    fun transform(
+        width: Int,
+        height: Int,
+        rotationDegrees: Int,
+        mirror: Boolean = true,
+    ): FloatArray {
         val rad = Math.toRadians((((rotationDegrees % 360) + 360) % 360).toDouble())
         // Android's y axis points down, so these are the standard cos/sin terms seen as clockwise.
         val cos = Math.round(Math.cos(rad) * 1_000_000) / 1_000_000.0
@@ -51,9 +67,15 @@ internal object FrameGeometry {
             }
         }
         return floatArrayOf(
-            a.toFloat(), b.toFloat(), (-minX).toFloat(),
-            c.toFloat(), d.toFloat(), (-minY).toFloat(),
-            0f, 0f, 1f,
+            a.toFloat(),
+            b.toFloat(),
+            (-minX).toFloat(),
+            c.toFloat(),
+            d.toFloat(),
+            (-minY).toFloat(),
+            0f,
+            0f,
+            1f,
         )
     }
 }

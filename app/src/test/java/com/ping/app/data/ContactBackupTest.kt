@@ -9,10 +9,18 @@ import org.junit.jupiter.api.assertThrows
 
 class ContactBackupTest {
 
-    private val ada = Contact(
-        id = "a", displayName = "Ada", phone = "+1 555-0100", email = "ada@x.io", social = "@ada",
-        note = "hi; there,\nfriend", receivedAt = 10, isFavorite = true, memo = "met at PyCon",
-    )
+    private val ada =
+        Contact(
+            id = "a",
+            displayName = "Ada",
+            phone = "+1 555-0100",
+            email = "ada@x.io",
+            social = "@ada",
+            note = "hi; there,\nfriend",
+            receivedAt = 10,
+            isFavorite = true,
+            memo = "met at PyCon",
+        )
 
     @Test
     fun `round trip keeps every field including memo, star and timestamp`() {
@@ -63,7 +71,11 @@ class ContactBackupTest {
         assertThrows<IllegalArgumentException> { decodeBackup("not json".toByteArray()) }
         assertThrows<IllegalArgumentException> { decodeBackup("""{"contacts":[]}""".toByteArray()) }
         assertThrows<IllegalArgumentException> { decodeBackup("""{"version":99,"contacts":[]}""".toByteArray()) }
-        assertThrows<IllegalArgumentException> { decodeBackup("""{"version":1,"contacts":[{"phone":5}]}""".toByteArray()) }
+        assertThrows<IllegalArgumentException> {
+            decodeBackup(
+                """{"version":1,"contacts":[{"phone":5}]}""".toByteArray(),
+            )
+        }
         assertThrows<IllegalArgumentException> { decodeBackup("[]".toByteArray()) }
     }
 

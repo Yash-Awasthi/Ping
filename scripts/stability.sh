@@ -24,7 +24,7 @@ fi
 failed_runs=0
 for i in $(seq 1 "$runs"); do
     echo "== run $i/$runs: $task"
-    if ./gradlew "$task" --rerun --no-daemon > "$out/run-$i.log" 2>&1; then
+    if ./gradlew "$task" --rerun --no-daemon --configuration-cache > "$out/run-$i.log" 2>&1; then
         echo "   pass"
     else
         echo "   FAILED (see $out/run-$i.log)"

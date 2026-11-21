@@ -1,5 +1,6 @@
 package com.ping.app.ui.home
 
+import android.content.Context
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -30,32 +31,31 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.edit
-import android.content.Context
-import com.ping.app.ui.components.PingCard
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.ui.components.ModeTile
+import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SectionLabel
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
@@ -76,17 +76,19 @@ fun HomeScreen(
     val canShare = profile?.toShareableMap()?.isNotEmpty() == true
 
     val greeting = profile?.displayName?.takeIf { it.isNotBlank() }
-    val greetingText = if (greeting != null) {
-        stringResource(R.string.home_greeting, greeting)
-    } else {
-        stringResource(R.string.home_greeting_no_profile)
-    }
+    val greetingText =
+        if (greeting != null) {
+            stringResource(R.string.home_greeting, greeting)
+        } else {
+            stringResource(R.string.home_greeting_no_profile)
+        }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
@@ -99,17 +101,19 @@ fun HomeScreen(
             text = stringResource(R.string.home_tagline),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 4.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
         )
         Text(
             text = pluralStringResource(R.plurals.home_contact_count, contactCount, contactCount),
             style = MaterialTheme.typography.labelMedium,
             color = PingCyan,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
         )
 
         OnboardingCard(onPracticeClick)
@@ -122,9 +126,10 @@ fun HomeScreen(
         }
 
         Text(
-            text = stringResource(
-                if (canShare) R.string.home_share_hint else R.string.home_share_needs_profile,
-            ),
+            text =
+                stringResource(
+                    if (canShare) R.string.home_share_hint else R.string.home_share_needs_profile,
+                ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -172,6 +177,7 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
     val prefs = remember { context.getSharedPreferences(ONBOARDING_PREFS, Context.MODE_PRIVATE) }
     var seen by remember { mutableStateOf(prefs.getBoolean(KEY_SEEN, false)) }
     if (seen) return
+
     fun dismiss() {
         prefs.edit { putBoolean(KEY_SEEN, true) }
         seen = true
@@ -192,7 +198,10 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
                 )
             }
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth()) {
-            TextButton(onClick = { dismiss(); onPracticeClick() }) {
+            TextButton(onClick = {
+                dismiss()
+                onPracticeClick()
+            }) {
                 Text(stringResource(R.string.onboarding_practice), color = PingCyan)
             }
             TextButton(onClick = ::dismiss) { Text(stringResource(R.string.onboarding_dismiss)) }
@@ -203,40 +212,45 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
 /** Three rings pulsing outward; the phase is read only while drawing, so they never recompose. */
 @Composable
 private fun SonarRings() {
-    val phase = rememberInfiniteTransition(label = "sonar").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
-        label = "phase",
-    )
+    val phase =
+        rememberInfiniteTransition(label = "sonar").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(2800, easing = LinearEasing), RepeatMode.Restart),
+            label = "phase",
+        )
     repeat(3) { i ->
         Box(
-            modifier = Modifier
-                .size(210.dp)
-                .graphicsLayer {
-                    val p = (phase.value + i / 3f) % 1f
-                    scaleX = 1f + p * 0.45f
-                    scaleY = scaleX
-                    alpha = (1f - p) * 0.55f
-                }
-                .border(2.dp, PingCyan, CircleShape),
+            modifier =
+                Modifier
+                    .size(210.dp)
+                    .graphicsLayer {
+                        val p = (phase.value + i / 3f) % 1f
+                        scaleX = 1f + p * 0.45f
+                        scaleY = scaleX
+                        alpha = (1f - p) * 0.55f
+                    }.border(2.dp, PingCyan, CircleShape),
         )
     }
 }
 
 /** The big Share button, with sonar rings that pulse outward while it is available. */
 @Composable
-private fun ShareOrb(enabled: Boolean, onClick: () -> Unit) {
+private fun ShareOrb(
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val disabledFill = MaterialTheme.colorScheme.surfaceVariant
     val onFill = if (enabled) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
     Box(contentAlignment = Alignment.Center, modifier = Modifier.size(300.dp)) {
         if (enabled) SonarRings()
         Box(
-            modifier = Modifier
-                .size(210.dp)
-                .clip(CircleShape)
-                .background(if (enabled) BrandBrush else SolidColor(disabledFill))
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            modifier =
+                Modifier
+                    .size(210.dp)
+                    .clip(CircleShape)
+                    .background(if (enabled) BrandBrush else SolidColor(disabledFill))
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

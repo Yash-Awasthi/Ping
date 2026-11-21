@@ -16,7 +16,8 @@ class RoomProtocolTest {
 
     private fun decodeMetas(array: String) = RoomProtocol.decodeMetaPage("""{"files":$array}""")?.files.orEmpty()
 
-    private fun decodeManifest(text: String) = RoomProtocol.decodeManifestPage(text)?.let { Manifest(it.files, it.members) }
+    private fun decodeManifest(text: String) =
+        RoomProtocol.decodeManifestPage(text)?.let { Manifest(it.files, it.members) }
 
     @Test
     fun `a note survives a round trip and its author is cleaned`() {
@@ -28,7 +29,18 @@ class RoomProtocolTest {
     @Test
     fun `blank, oversized and malformed notes are refused`() {
         assertNull(RoomProtocol.decodeNote(RoomProtocol.encodeNote(RoomProtocol.Note("A", "  "))))
-        assertNull(RoomProtocol.decodeNote(RoomProtocol.encodeNote(RoomProtocol.Note("A", "x".repeat(RoomProtocol.MAX_NOTE + 1)))))
+        assertNull(
+            RoomProtocol.decodeNote(
+                RoomProtocol.encodeNote(
+                    RoomProtocol.Note(
+                        "A",
+                        "x".repeat(
+                            RoomProtocol.MAX_NOTE + 1,
+                        ),
+                    ),
+                ),
+            ),
+        )
         assertNull(RoomProtocol.decodeNote("""{"from":"A"}"""))
         assertNull(RoomProtocol.decodeNote("not json"))
         assertTrue(RoomProtocol.noteFits("x".repeat(RoomProtocol.MAX_NOTE)))
@@ -46,11 +58,12 @@ class RoomProtocolTest {
 
     @Test
     fun `merge namespaces ids per owner and lists members`() {
-        val m = RoomProtocol.merge(
-            "Host",
-            listOf(FileMeta("f1", "a.txt", 3)),
-            listOf(GuestShare("ep9", "Ada", listOf(FileMeta("f1", "b.txt", 5)))),
-        )
+        val m =
+            RoomProtocol.merge(
+                "Host",
+                listOf(FileMeta("f1", "a.txt", 3)),
+                listOf(GuestShare("ep9", "Ada", listOf(FileMeta("f1", "b.txt", 5)))),
+            )
         assertEquals(listOf("host:f1", "ep9:f1"), m.files.map { it.id })
         assertEquals(listOf("Host", "Ada"), m.members)
         assertEquals("ep9", RoomProtocol.ownerOf("ep9:f1"))
@@ -67,15 +80,24 @@ class RoomProtocolTest {
     fun `a full room's listing splits into pages that each fit a frame and reassemble`() {
         val long = "名".repeat(70) + ".txt"
         val path = (1..RoomProtocol.MAX_DEPTH).joinToString("/") { "文件夹$it" }
-        val guests = (1..RoomProtocol.MAX_GUESTS).map { g ->
-            GuestShare("ep$g", "Guest$g", (1..RoomProtocol.MAX_FILES_PER_MEMBER).map { FileMeta("f$it", long, 1L shl 40, path) })
-        }
+        val guests =
+            (1..RoomProtocol.MAX_GUESTS).map { g ->
+                GuestShare(
+                    "ep$g",
+                    "Guest$g",
+                    (1..RoomProtocol.MAX_FILES_PER_MEMBER).map { FileMeta("f$it", long, 1L shl 40, path) },
+                )
+            }
         val m = RoomProtocol.merge("Host", guests[0].files, guests)
         assertEquals(RoomProtocol.MAX_ROOM_FILES, m.files.size)
 
         val pages = RoomProtocol.manifestPages(m, 5)
         assertTrue(pages.size > 1)
-        pages.forEach { assertTrue(RoomProtocol.frameText(RoomProtocol.T_MANIFEST_DOWN, it).size <= RoomProtocol.MAX_FRAME) }
+        pages.forEach {
+            assertTrue(
+                RoomProtocol.frameText(RoomProtocol.T_MANIFEST_DOWN, it).size <= RoomProtocol.MAX_FRAME,
+            )
+        }
         val set = RoomProtocol.PageSet<RoomProtocol.RoomFile>()
         // Arrives shuffled, with a stale page from an older listing mixed in first.
         set.add(RoomProtocol.decodeManifestPage(RoomProtocol.manifestPages(m, 4)[1])!!)
@@ -103,13 +125,15 @@ class RoomProtocolTest {
 
     @Test
     fun `decoded metas drop bad ids and negative sizes and clean names`() {
-        val json = """[{"id":"a:b","name":"x","size":1},{"id":"ok","name":"../../etc/passwd","size":2},{"id":"neg","name":"n","size":-1}]"""
+        val json =
+            """[{"id":"a:b","name":"x","size":1},{"id":"ok","name":"../../etc/passwd","size":2},{"id":"neg","name":"n","size":-1}]"""
         assertEquals(listOf(FileMeta("ok", "passwd", 2)), decodeMetas(json))
     }
 
     @Test
     fun `a manifest with missing fields drops those files instead of crashing later`() {
-        val json = """{"files":[{"id":"h:1","name":"a","size":1},{"id":"h:2","name":"b","size":1,"ownerKey":"h","ownerName":"Hana"}],"members":[null,"Hana"]}"""
+        val json =
+            """{"files":[{"id":"h:1","name":"a","size":1},{"id":"h:2","name":"b","size":1,"ownerKey":"h","ownerName":"Hana"}],"members":[null,"Hana"]}"""
         val m = decodeManifest(json)!!
         assertEquals(listOf("h:2"), m.files.map { it.id })
         assertEquals(listOf("Hana"), m.members)
@@ -124,7 +148,8 @@ class RoomProtocolTest {
     @Test
     fun `header is read back and the file bytes follow it`() {
         val body = "hello".toByteArray()
-        val stream = SequenceInputStream(ByteArrayInputStream(RoomProtocol.header("host:f1")), ByteArrayInputStream(body))
+        val stream =
+            SequenceInputStream(ByteArrayInputStream(RoomProtocol.header("host:f1")), ByteArrayInputStream(body))
         assertEquals("host:f1", RoomProtocol.readHeader(stream))
         assertEquals("hello", String(stream.readBytes()))
     }
@@ -150,9 +175,22 @@ class RoomProtocolTest {
     fun `folder paths stay relative and bounded`() {
         assertEquals("Photos/2024", RoomProtocol.safePath("Photos/2024"))
         listOf(
-            "../etc", "Photos/../../x", "./a", "/abs/dir", "\\\\server\\share", "C:/Windows", "C:", "a\\b",
-            "a//b", "a/", ".hidden/x", "a/b\u0000c", "a/b.", "x/".repeat(RoomProtocol.MAX_DEPTH) + "x",
-            "a".repeat(RoomProtocol.MAX_PATH + 1), null,
+            "../etc",
+            "Photos/../../x",
+            "./a",
+            "/abs/dir",
+            "\\\\server\\share",
+            "C:/Windows",
+            "C:",
+            "a\\b",
+            "a//b",
+            "a/",
+            ".hidden/x",
+            "a/b\u0000c",
+            "a/b.",
+            "x/".repeat(RoomProtocol.MAX_DEPTH) + "x",
+            "a".repeat(RoomProtocol.MAX_PATH + 1),
+            null,
         ).forEach { assertEquals("", RoomProtocol.safePath(it), "path $it") }
         val deep = (1..RoomProtocol.MAX_DEPTH).joinToString("/") { "d$it" }
         assertEquals(deep, RoomProtocol.safePath(deep))
@@ -168,9 +206,11 @@ class RoomProtocolTest {
 
     @Test
     fun `decoded listings flatten malicious paths`() {
-        val metas = """[{"id":"a","name":"x","size":1,"path":"../../data"},{"id":"b","name":"y","size":1,"path":"Docs/work"}]"""
+        val metas =
+            """[{"id":"a","name":"x","size":1,"path":"../../data"},{"id":"b","name":"y","size":1,"path":"Docs/work"}]"""
         assertEquals(listOf("", "Docs/work"), decodeMetas(metas).map { it.path })
-        val manifest = """{"files":[{"id":"h:1","name":"a","size":1,"ownerKey":"h","ownerName":"H","path":"/sdcard/x"}],"members":[]}"""
+        val manifest =
+            """{"files":[{"id":"h:1","name":"a","size":1,"ownerKey":"h","ownerName":"H","path":"/sdcard/x"}],"members":[]}"""
         assertEquals("", decodeManifest(manifest)!!.files.single().path)
     }
 
@@ -206,13 +246,18 @@ class RoomProtocolTest {
         val body = "hello resumed room".toByteArray()
         val sent = RoomProtocol.withDigest(ByteArrayInputStream(body), 6).readBytes()
         assertEquals("resumed room", String(sent, 0, body.size - 6))
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(body)
+        val digest =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(body)
         assertTrue(RoomProtocol.trailerMatches(ByteArrayInputStream(sent, body.size - 6, 32), digest))
     }
 
     @Test
     fun `ids with spaces or that are too long are dropped`() {
-        val json = """[{"id":"a b","name":"x","size":1},{"id":"${"z".repeat(41)}","name":"y","size":1},{"id":"ok","name":"z","size":1}]"""
+        val json = """[{"id":"a b","name":"x","size":1},{"id":"${"z".repeat(
+            41,
+        )}","name":"y","size":1},{"id":"ok","name":"z","size":1}]"""
         assertEquals(listOf("ok"), decodeMetas(json).map { it.id })
     }
 
@@ -221,7 +266,10 @@ class RoomProtocolTest {
         val body = "hello room".toByteArray()
         val sent = RoomProtocol.withDigest(ByteArrayInputStream(body)).readBytes()
         assertEquals(body.size + 32, sent.size)
-        val digest = java.security.MessageDigest.getInstance("SHA-256").digest(body)
+        val digest =
+            java.security.MessageDigest
+                .getInstance("SHA-256")
+                .digest(body)
         assertTrue(RoomProtocol.trailerMatches(ByteArrayInputStream(sent, body.size, 32), digest))
         sent[body.size] = (sent[body.size] + 1).toByte()
         assertFalse(RoomProtocol.trailerMatches(ByteArrayInputStream(sent, body.size, 32), digest))

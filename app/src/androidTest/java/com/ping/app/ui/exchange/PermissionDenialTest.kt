@@ -18,9 +18,9 @@ import com.ping.app.R
 import com.ping.app.ui.MainActivity
 import com.ping.app.ui.QuickLaunch
 import com.ping.app.utils.RequiredPermissions
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assume
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -77,10 +77,15 @@ class PermissionDenialTest {
 
     @Test
     fun aDeniedPermissionShowsTheRationaleAndDoesNotCrash() {
-        // On a fresh install at least the camera is denied; the screen is the same for any of them.
-        assertTrue(
-            "nothing is denied, so there is no denial screen to check",
-            RequiredPermissions.missing(context).isNotEmpty(),
+        // The screen is the same for any permission, and a fresh install has at least the camera
+        // denied. A device where something already granted every permission (SmokeTest grants up
+        // front, and a rerun starts from that state) cannot show a denial at all, so the check is
+        // skipped rather than failed: the state, not the code, decides. Revoking is not an option,
+        // because revoking a runtime permission kills this test's own process.
+        val missing = RequiredPermissions.missing(context)
+        Assume.assumeTrue(
+            "this device already granted every permission, so there is no denial screen to read",
+            missing.isNotEmpty(),
         )
 
         // Explicit component with the quick-launch extra: no action, so ActivityScenario can resolve it.
@@ -114,20 +119,21 @@ class PermissionDenialTest {
 
     private companion object {
         /** Every manifest permission the user can refuse, at this API level. */
-        val DANGEROUS = buildList {
-            add(Manifest.permission.CAMERA)
-            add(Manifest.permission.POST_NOTIFICATIONS)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-                add(Manifest.permission.BLUETOOTH_ADVERTISE)
-                add(Manifest.permission.BLUETOOTH_CONNECT)
+        val DANGEROUS =
+            buildList {
+                add(Manifest.permission.CAMERA)
+                add(Manifest.permission.POST_NOTIFICATIONS)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(Manifest.permission.BLUETOOTH_SCAN)
+                    add(Manifest.permission.BLUETOOTH_ADVERTISE)
+                    add(Manifest.permission.BLUETOOTH_CONNECT)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    add(Manifest.permission.NEARBY_WIFI_DEVICES)
+                } else {
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                }
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                add(Manifest.permission.NEARBY_WIFI_DEVICES)
-            } else {
-                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            }
-        }
     }
 }

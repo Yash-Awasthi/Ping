@@ -183,6 +183,7 @@
     <string name="gesture_no_hand">Aucune main détectée — orientez la caméra vers votre main</string>
     <string name="gesture_detecting">%1$s — stable à %2$d %%</string>
     <string name="gesture_model_error">Le modèle de la caméra n\'a pas pu être chargé — redémarrez l\'application.</string>
+    <string name="gesture_permission_lost">L\'accès à la caméra est désactivé. Réactivez-le pour montrer le geste.</string>
     <string name="gesture_camera_preview_desc">Aperçu de la caméra pour la détection des gestes</string>
 
     <!-- Profile -->

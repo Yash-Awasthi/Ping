@@ -7,10 +7,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -61,11 +61,16 @@ fun GestureGuideButton(modifier: Modifier = Modifier) {
                     items(GestureNames.guide) { entry ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp),
                         ) {
-                            Text(entry.emoji, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(96.dp))
+                            Text(
+                                entry.emoji,
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.width(96.dp),
+                            )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(stringResource(entry.name), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -81,11 +86,18 @@ fun GestureGuideButton(modifier: Modifier = Modifier) {
 
 /** The user's saved gestures as chips; tapping one hands its code to [onPick]. Shows nothing when none are saved. */
 @Composable
-fun SavedGestureChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SavedGestureChips(
+    onPick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val saved = remember { CustomGesture.load(context) }
     if (saved.isEmpty()) return
-    Text(stringResource(R.string.custom_gestures_pick), style = MaterialTheme.typography.labelMedium, modifier = modifier)
+    Text(
+        stringResource(R.string.custom_gestures_pick),
+        style = MaterialTheme.typography.labelMedium,
+        modifier = modifier,
+    )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(saved) { gesture -> SuggestionChip(onClick = { onPick(gesture.code) }, label = { Text(gesture.name) }) }
     }
@@ -93,7 +105,10 @@ fun SavedGestureChips(onPick: (String) -> Unit, modifier: Modifier = Modifier) {
 
 /** Front-camera feed shown while a gesture is read; blank until CameraX asks for a surface. */
 @Composable
-fun GesturePreview(surfaceRequest: SurfaceRequest?, modifier: Modifier = Modifier) {
+fun GesturePreview(
+    surfaceRequest: SurfaceRequest?,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier
             .fillMaxWidth()
