@@ -81,7 +81,9 @@ built twice from one commit is byte-identical.
   - verified-here: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → failed before the comments (6 offenders listed) → BUILD SUCCESSFUL after
 - [x] Promote `kotlinx-serialization` `1.12.0-RC` → `1.12.0`: found while writing the rule above — its blocker was already gone, so an RC was riding in the release path for no reason. `[C]`
   - verified-here: `gradle/libs.versions.toml` `serialization = "1.12.0"` → `./gradlew assembleDebug lintDebug testDebugUnitTest` BUILD SUCCESSFUL, 0 failures
-- [ ] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
+- [x] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
+  - verified-here (unsigned release, this commit `73bd4ac`): `./gradlew clean assembleRelease` twice → `diff` of `sha256sum app/build/outputs/apk/release/*.apk` is empty; `arm64-v8a 09a6c72e…`, `universal c6cccc06…`, `armeabi-v7a d343d258…` identical across both builds. So R8, resource shrinking and packaging are deterministic on this toolchain.
+  - needs-verify: the *signed* APK. No `keystore.properties` exists here and the release key is a CI secret, so signing determinism (and any timestamp in the signing block) is unmeasured. Adding `--timestamp` to `apksigner` would make signed builds non-reproducible by design; keep it out of `release.yml`.
 
 ### M1.2 Instrumented tests never run
 
@@ -504,3 +506,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.1.2 [x] CameraX 1.7.0-alpha03 → 1.7.0 stable, gesture suite re-run (57 tests, 0 fail) | proof: `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` → BUILD SUCCESSFUL | next: m1.1.3
 - 2026-11-24 m1.1.3 [x] prerelease entries must name a blocker and an exit; enforced by BuildVersionRuleTest, all 6 offenders documented | proof: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → red before (6 offenders) → BUILD SUCCESSFUL | next: m1.1.4
 - 2026-11-24 m1.1.4 [x] kotlinx-serialization 1.12.0-RC → 1.12.0 final (exit already met, found by m1.1.3) | proof: `./gradlew assembleDebug lintDebug testDebugUnitTest` → BUILD SUCCESSFUL, 0 failures | next: m1.1.5
+- 2026-11-24 m1.1.5 [x] release APKs are byte-identical across two clean builds of one commit | proof: `./gradlew clean assembleRelease` ×2 then `diff` of `sha256sum app/build/outputs/apk/release/*.apk` → empty (3/3 APKs equal) | BLOCKED: signed-APK determinism needs the CI key | next: m1.2.1
