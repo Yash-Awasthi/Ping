@@ -19,9 +19,8 @@ room3 = "3.1.0-alpha01"
 hilt = "2.60.1"
 hiltCompose = "1.4.0"
 coroutines = "1.11.0"
-# Blocker: none left — kotlinx-serialization-json 1.12.0 final is on Maven Central; promotion is m1.1.4.
-# Exit: promote to 1.12.0 (newest stable on 2026-11-24 is 1.13.0).
-serialization = "1.12.0-RC"
+# 1.12.0 final; the RC this project pinned had already been superseded (m1.1.4).
+serialization = "1.12.0"
 nearby = "19.5.1"
 # Stable, newest: 1.7.0 is the current stable release of CameraX (checked against
 # dl.google.com/dl/android/maven2/androidx/camera/camera-core/maven-metadata.xml on 2026-11-24).
