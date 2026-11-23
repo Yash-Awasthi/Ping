@@ -79,6 +79,8 @@ built twice from one commit is byte-identical.
 - [x] Add a `versions.toml` rule: any `-alpha`, `-beta`, `-rc` entry needs a comment with the blocker and the exit condition. `[P]`
   - Done as `app/src/test/java/com/ping/app/build/BuildVersionRuleTest.kt`, not a comment convention: `testDebugUnitTest` fails the build when a prerelease entry has no adjacent `Blocker:`/`Exit:` comment, and the failure lists every offending line. Each existing prerelease (lifecycle, nav3, room3, serialization, activityCompose, compose-bom) now names its blocker and exit, checked against Google Maven and Maven Central on 2026-11-24.
   - verified-here: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → failed before the comments (6 offenders listed) → BUILD SUCCESSFUL after
+- [x] Promote `kotlinx-serialization` `1.12.0-RC` → `1.12.0`: found while writing the rule above — its blocker was already gone, so an RC was riding in the release path for no reason. `[C]`
+  - verified-here: `gradle/libs.versions.toml` `serialization = "1.12.0"` → `./gradlew assembleDebug lintDebug testDebugUnitTest` BUILD SUCCESSFUL, 0 failures
 - [ ] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
 
 ### M1.2 Instrumented tests never run
@@ -501,3 +503,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.1.1 [x] AGP 9.5.0-alpha09 → 9.5.2 stable, reason recorded in the toml | proof: `./gradlew assembleDebug lintDebug assembleRelease testDebugUnitTest` → BUILD SUCCESSFUL, 246 tests 0 failed | next: m1.1.2
 - 2026-11-24 m1.1.2 [x] CameraX 1.7.0-alpha03 → 1.7.0 stable, gesture suite re-run (57 tests, 0 fail) | proof: `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` → BUILD SUCCESSFUL | next: m1.1.3
 - 2026-11-24 m1.1.3 [x] prerelease entries must name a blocker and an exit; enforced by BuildVersionRuleTest, all 6 offenders documented | proof: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → red before (6 offenders) → BUILD SUCCESSFUL | next: m1.1.4
+- 2026-11-24 m1.1.4 [x] kotlinx-serialization 1.12.0-RC → 1.12.0 final (exit already met, found by m1.1.3) | proof: `./gradlew assembleDebug lintDebug testDebugUnitTest` → BUILD SUCCESSFUL, 0 failures | next: m1.1.5
