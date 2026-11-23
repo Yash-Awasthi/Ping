@@ -1,0 +1,496 @@
+# plan.md — Ping
+
+Consolidated engineering plan. Absorbs the former `PING_PLAN.md` and `betterstack.md` (roadmap sections 1–5,
+the field-test list and the "not planned" list, now Appendix A and the invariants below)
+and the plan-like parts of `CHANGELOG.md` and `README.md`.
+
+Generated 2026-11-24. Evidence base: `README.md`, the absorbed roadmap,
+`CHANGELOG.md`, `CONTRIBUTING.md`, `app/build.gradle.kts`,
+`gradle/libs.versions.toml`, `app/src/main/AndroidManifest.xml`, both workflows,
+92 Kotlin files (13,956 lines), 252 `@Test` cases across 23 files, and the
+instrumented-test and migration schemas.
+
+**Order:** corrective → preventive → perfective → widening → depth → enterprise.
+
+**Hierarchy:** Phase → Major → Minor → Subtask. One subtask = one PR = one
+
+**Done tasks stay.** A finished subtask becomes `- [x]` in place with one evidence line under it (`verified-here: <command> → <result>`). Nothing is ever removed from this list.
+command that proves it.
+
+**Tag (exactly one):** `[C]` corrective · `[P]` preventive · `[F]` perfective ·
+`[W]` widening · `[D]` depth · `[E]` enterprise.
+
+**Method anchors:** `mobile-apps` §4 lifecycle/§5 permissions, `engineering-craft`
+(reproduce first, behaviour is the contract), `security-operations` §5 (crypto
+proof, threat model), `design-ux` §1/§5, `devops-cloud` §8 release gate,
+`writing-docs` §1.
+
+---
+
+## 0. Verified ground truth
+
+| Fact | Measured | Claimed | Source |
+|---|---|---|---|
+| Platform | Android, `minSdk 26`, `targetSdk 37`, `compileSdk 37 minorApiLevel 2` | "Android 8.0+" | `app/build.gradle.kts:19-27` |
+| Version | `versionCode 8`, `versionName 0.7.0` | 0.7.0 | same |
+| Language / JVM | Kotlin 2.4.21, `JvmTarget.JVM_21`, JDK 25 in CI | — | `libs.versions.toml`, workflows |
+| Build tools | AGP `9.5.0-alpha09`, CameraX `1.7.0-alpha03`, Nearby `19.5.1` | — | `libs.versions.toml` |
+| Code size | 92 Kotlin files, 13,956 lines | — | `find` + `wc` |
+| Unit tests | 247 `@Test` in 23 files; 246 executed per run (1 is `@Tag("bench")`, excluded unless `-Pbench`) | "252" was a miscount | `grep -rho @Test`, `grep -rn @Tag` |
+| Local build | JDK 21 runs the daemon; Gradle auto-provisions JDK 25 at `~/.gradle/jdks` for `jvmToolchain(25)` | "JDK 25" | `./gradlew -q javaToolchains` |
+| Instrumented tests | compiled only (`assembleDebugAndroidTest`); never executed in CI | — | `build.yml` |
+| Migration tests | `MigrationTest` exists, requires a device | "run on a device" | absorbed roadmap |
+| Lint | `lintDebug` runs, no baseline file committed | — | `build.yml` |
+| Permissions | BLE scan/advertise/connect, Wi-Fi state, fine+coarse location, `NEARBY_WIFI_DEVICES`, camera, vibrate, FGS ×2, notifications; **`INTERNET` removed with `tools:node="remove"`** | "100% on-device" | `AndroidManifest.xml:41` |
+| Release signing | keystore from CI secrets; local `keystore.properties` (gitignored) | — | `release.yml:26`, `build.gradle.kts:32` |
+| R8 | minify + shrink on release, MediaPipe kept whole | — | `app/build.gradle.kts`, `proguard-rules.pro` |
+| TODOs in source | 0 | — | `grep TODO/FIXME/HACK` |
+| Roadmap state | field testing, 100-phone roll call, room resume, iOS companion, shrunk-build smoke | open | absorbed roadmap (Appendix A) |
+
+Invariants:
+
+1. **No `INTERNET` permission.** Anything that needs a network is out of scope by
+   construction; the manifest removes it. A PR that adds networking is rejected.
+2. **The gesture is the only shared secret.** It is the PAKE password; three failed
+   attempts per swap; no visible code, no QR fallback.
+3. **Nothing leaves the device** except over the local radio link during an
+   explicit swap, room transfer or roll call.
+4. **Protocol version is explicit.** 0.7.0 cannot interoperate with pre-0.7.0; the
+   app must say so rather than fail obscurely.
+5. **Rear camera frame data is never written to disk.**
+
+---
+
+## Phase 1 — Corrective: make CI prove what the README claims
+
+### M1.1 The alpha toolchain is in the release path
+
+**Why:** AGP `9.5.0-alpha09` and CameraX `1.7.0-alpha03` build the artifact users
+install. An alpha build tool can change R8 and resource shrinking behaviour
+between two builds of the same commit — that is a reproducibility defect, not a
+style preference.
+**Done when:** release builds use a stable AGP and a stable CameraX, and the APK
+built twice from one commit is byte-identical.
+
+- [ ] Pin AGP to the newest **stable** line that supports `compileSdk 37 minorApiLevel 2`; record the reason in `gradle/libs.versions.toml`. `[C]`
+- [ ] Pin CameraX to the newest stable; re-run the camera and gesture suites after the change. `[C]`
+- [ ] Add a `versions.toml` rule: any `-alpha`, `-beta`, `-rc` entry needs a comment with the blocker and the exit condition. `[P]`
+- [ ] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
+
+### M1.2 Instrumented tests never run
+
+**Why:** `assembleDebugAndroidTest` compiles the tests and proves nothing about
+behaviour. The migration test, the service lifecycle and the permission flows —
+the parts that break on real Android versions — are untested in CI.
+**Done when:** an emulator job runs the instrumented suite on two API levels.
+
+- [ ] CI job with `reactivecircus/android-emulator-runner`: API 26 (min) and API 37 (target), `connectedDebugAndroidTest`, release-blocking. `[C]`
+- [ ] Move `MigrationTest` into that job and assert schemas 1→2→3 with row fixtures, not just a schema hash. `[C]`
+- [ ] Add instrumented tests for both foreground services: start, survive backgrounding for 60 s, stop cleanly. `[C]`
+- [ ] Add an instrumented permission-denied test per dangerous permission (camera, location, nearby devices, notifications) — the app must explain and not crash. `[C]`
+
+### M1.3 Protocol-version mismatch is silent
+
+- [ ] Define `PROTOCOL_VERSION` in one place, advertise it, and on mismatch show a message naming both versions and the fix ("update both phones"). `[C]`
+- [ ] Unit test: a peer advertising an older version is refused with that message, and no card bytes are exchanged. `[C]`
+- [ ] Document the compatibility matrix in `CHANGELOG.md` (0.7.x ↔ 0.7.x only, until a compat layer exists). `[C]`
+
+### M1.4 Fix the conditions the code documents but does not test
+
+- [ ] Three-attempt limit: prove the counter is per-swap, resets on a new gesture, and survives a process restart in the same session. Test both directions. `[C]`
+- [ ] BLE tie-break when two phones discover each other simultaneously: extract the rule into a pure function and unit-test it (device test stays in M4.1). `[C]`
+- [ ] 1.5 s swap grace before the larger advertisement request: unit-test the state machine so it neither double-connects nor stalls. `[C]`
+- [ ] Camera bitmap reuse: assert no stale frame after a rotation or resolution change by hashing frames in a unit-level harness around the frame source. `[C]`
+
+### M1.5 Release integrity
+
+- [ ] `release.yml` publishes APKs with no checksums and no provenance: add `SHA256SUMS`, an SBOM, and a signed tag assertion. `[C]`
+- [ ] Split APKs per ABI are built but not verified: assert each contains only its ABI and that the universal build is absent. `[C]`
+- [ ] `CHANGELOG.md` is hand-kept; generate the version section from Conventional Commits and fail the release when it is missing. `[C]`
+
+### M1.6 The gates were red before any change
+
+**Why:** the first full `testDebugUnitTest` run of this repo failed twice in a row. Two unit
+tests were timing-dependent, so every later "proof" would have been measured against a red
+baseline. Nothing here needed a product change: both failures were test defects.
+**Done when:** two consecutive full-suite runs are green.
+
+- [x] `RoomHubTest` "a room that misses the gesture window once is knocked on again" asserted two knocks but cleared a permanent `T_SHARE` drop right after the first knock, so a fast connect let the first share through: expected 2, was 1. Give `FakeAir` a one-shot `dropOnce` so the lost share is a fact, not a race. `[C]`
+  - verified-here: `./gradlew testDebugUnitTest --rerun-tasks` ×2 → both `BUILD SUCCESSFUL`, 246 tests, 0 failed; before the fix 2/2 full runs failed with `expected: <2> but was: <1>` at `RoomHubTest.kt:665`
+- [x] `BleLinkTest` "two interleaved streams reassemble byte for byte" collected both streams before reading either; a full 256 KiB pipe blocks the link's inbound control (the `receiveChunk` ponytail note), so the second stream never arrived (`NullPointerException` after the 5 s poll). Read each stream while awaiting the next. `[C]`
+  - verified-here: same two runs → green; before, 1/2 full runs failed with `NullPointerException at BleLinkTest.kt:37`
+
+---
+
+## Phase 2 — Preventive: stop regressions before a phone is involved
+
+### M2.1 Test depth
+
+- [ ] Coverage on `testDebugUnitTest` with a per-package floor (gesture, crypto, room, rollcall, vcard); ratchet only up. `[P]`
+- [ ] Property tests on the gesture encoder: two distinct pose sequences must not produce the same PAKE input; run over a generated corpus and report collisions. `[P]`
+- [ ] Golden-file tests for vCard 2.1/3.0/4.0 import and export, plus a round-trip test; include names with commas, semicolons and non-Latin scripts. `[P]`
+- [ ] Flag any test that is not 5/5 stable across five local runs; quarantine before it hides a real failure. `[P]`
+- [ ] Roborazzi (or Paparazzi) screenshot tests for the five main screens, so a layout regression fails in CI. `[P]`
+
+### M2.2 Build hygiene
+
+- [ ] Gradle dependency verification (checksums) and dependency locking; a changed checksum fails the build. `[P]`
+- [ ] `lint` with `abortOnError`, zero warnings, and a committed baseline that only shrinks. `[P]`
+- [ ] Configuration cache and isolated-projects mode enabled, with the build time recorded; fail on a 25% regression. `[P]`
+- [ ] Android SDK and JDK versions pinned by exact string in CI, not a floating setup action default. `[P]`
+- [ ] Add `detekt` (or `ktlint`) with a fixed rule set; format check blocking. `[P]`
+
+### M2.3 Behaviour that must never regress
+
+- [ ] A manifest test asserting `INTERNET` is absent from the merged manifest of both debug and release. `[P]`
+- [ ] A test asserting no `java.net`, `okhttp`, `ktor` or socket class is reachable in the release DEX (string scan of `classes.dex`). `[P]`
+- [ ] A test asserting no file is written outside app-private storage during a swap and a room transfer. `[P]`
+- [ ] Backup/restore: wrong passphrase fails closed, corrupted file fails with a message, restore merges without duplicates. `[P]`
+- [ ] Room resume: interrupted transfer leaves `.part` files that a rejoin can continue from; test the state machine. `[P]`
+
+### M2.4 Device matrix and soak
+
+- [ ] Document the supported matrix (API 26–37, arm64 + arm32, at least two OEMs) and add one cheap emulator smoke per level. `[P]`
+- [ ] Soak script: 30-minute continuous scan and 10 swaps in a loop on one emulator; assert no leak in memory and no stuck service. `[P]`
+- [ ] Battery measurement protocol (screen on, scan 10 min, room 10 min) with results recorded per release. `[P]`
+
+---
+
+## Phase 3 — Perfective: current, faster, smaller
+
+### M3.1 Toolchain off alphas
+
+**Why:** AGP `9.5.0-alpha09` and CameraX `1.7.0-alpha03` sit in the release path
+(`libs.versions.toml`), so a store build depends on an alpha that can change
+behaviour without notice.
+**Done when:** every release-path dependency is a stable version.
+
+- **m3.1.1 Android toolchain**
+  - [ ] AGP → current stable with the Gradle wrapper upgraded in the same PR; record build-time delta. `[F]`
+  - [ ] Kotlin → current stable; remove any opt-ins that are now default. `[F]`
+  - [ ] CameraX → current stable; re-run the five screenshot tests. `[F]`
+- **m3.1.2 Media and Compose**
+  - [ ] Compose BOM → current; verify the five screenshot tests still match. `[F]`
+  - [ ] MediaPipe tasks-vision → current; the gesture classifier is the product, so pin the model file hash and test the pose pipeline. `[F]`
+
+### M3.2 Performance with numbers
+
+**Why:** cold start and swap-screen first frame are the two moments a user judges;
+neither is measured today.
+**Done when:** both are measured before and after, on a named device.
+
+- **m3.2.1 Measurement infrastructure**
+  - [ ] Add a Macrobenchmark module: cold start, swap screen first frame, room list scroll jank. `[F]`
+- **m3.2.2 Optimisation**
+  - [ ] Add Baseline Profiles (`baseline-prof.txt` generated by the Macrobenchmark module) and measure cold start before/after. `[F]`
+
+### M3.3 Code and build hygiene
+
+**Why:** R8 rules are undocumented, the largest files mix responsibilities, and the
+build carries dead resources.
+**Done when:** a reader can defend each R8 rule and each large file has one job.
+
+- **m3.3.1 Build**
+  - [ ] R8: consolidate `proguard-rules.pro` to the minimum that keeps MediaPipe and JNI entry points, with a comment per rule naming what it protects. `[F]`
+  - [ ] Remove dead resources and unused strings; assert `lint --check UnusedResources` is clean. `[F]`
+- **m3.3.2 Code shape**
+  - [ ] Split the largest files (>600 lines) by responsibility; `Practice` and `Room` screens are the usual candidates. `[F]`
+
+
+---
+
+### M3.4 The absorbed upgrade list's remaining items
+
+**Why:** `betterstack.md` (now deleted) verified every target version against Google
+Maven, Maven Central and the Gradle Plugin Portal on 2026-10-12. Four of its items are
+not in M3.1–M3.3: the CI actions are four majors behind, the hand-rolled HKDF could be
+Tink, the configuration cache is not enabled, and the legacy Bluetooth permissions were
+never re-checked against `minSdk 26`.
+**Done when:** each line below is either done with a green build or recorded as
+deliberately kept.
+
+- **m3.4.1 CI actions and build flags**
+  - [ ] Bump the workflow actions in one PR: `actions/checkout` v5 → v7, `actions/setup-java` v5 (JDK 17) → v6 (JDK 25), `gradle/actions/setup-gradle` v4 → v6, `actions/upload-artifact` v4 → v7; keep `./gradlew test assembleDebug lint` green. `[F]`
+  - [ ] Enable Gradle configuration cache and add `--configuration-cache` to the CI steps once it holds. `[F]`
+- **m3.4.2 Crypto and manifest hygiene**
+  - [ ] Decide `CryptoUtils.kt`'s hand-rolled HKDF: adopt Tink (`com.google.crypto.tink:tink-android`) for HKDF and AES-GCM, or keep the implementation and add test vectors that pin it. `[P]`
+  - [ ] Re-check the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` and location permissions against `minSdk 26`: still needed, or removable? `[P]`
+
+
+## Phase 4 — Widening: more of what works offline
+
+No item here needs the internet, an account or a server. That is the whole
+design constraint.
+
+### M4.1 Gesture and pairing
+
+- [ ] Room for more than two: three-plus simultaneous swaps in one scan, with a per-peer progress row. `[W]`
+- [ ] Two-gesture passwords become first-class: choose, save, share the recipe as two named poses (spoken, not shown as a code). `[W]`
+- [ ] Gesture library: browse all ~40 named poses with a one-frame demo, filter by one-hand/two-hand/motion. `[W]`
+- [ ] Practice mode score: today it shows raw numbers; add "hold steady" feedback and a per-gesture pass/fail before a real swap. `[W]`
+- [ ] Accessibility route to pairing that does not require a precise hand pose (long-press confirm on both phones) with the same PAKE, clearly labelled weaker. `[W]`
+
+### M4.2 Contacts
+
+- [ ] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
+- [ ] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
+- [ ] Merge duplicates after an import with a review screen, not silently. `[W]`
+- [ ] Search and filter across contacts, memos and swap times. `[W]`
+
+### M4.3 Roll call
+
+- [ ] Late/absent marking from the seat grid with one tap, exported in the same CSV. `[W]`
+- [ ] Session comparison: attendance trend across sessions per student and per class. `[W]`
+- [ ] Seating plan import (rows × columns or a named layout) so the grid matches the room. `[W]`
+- [ ] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`
+- [ ] Roll call export to a printable PDF and a `.vcf`-independent CSV with a documented schema. `[W]`
+
+### M4.4 File room
+
+- [ ] Multiple files in one room with a queue, per-file progress and a total. `[W]`
+- [ ] Resume across a rejoin: keep `.part` files keyed by file hash and continue from the last acknowledged block. `[W]`
+- [ ] Integrity: per-file sha256 shown before and after the transfer, with a mismatch warning. `[W]`
+- [ ] Guest-to-guest relay: measure the current path and make the relay order visible to the host. `[W]`
+- [ ] Room limit handling: at 16 guests the host shows a "full" state instead of failing silently. `[W]`
+
+### M4.5 Platform reach
+
+- [ ] Foldable and tablet layouts for the grid, roll call and room screens. `[W]`
+- [ ] Localisation scaffolding (English only today) with all strings in resources; add one language end to end as proof. `[W]`
+- [ ] Wear OS companion limited to "check in" for roll call over BLE; no new permissions beyond BLE. `[W]`
+- [ ] Home-screen widget or quick-settings tile that opens the swap screen or starts a roll-call session. `[W]`
+
+---
+
+## Phase 5 — Depth
+
+### M5.1 Gesture recognition accuracy
+
+- [ ] Build a labelled capture set from ≥5 people, ≥3 skin tones, two lighting conditions, both hands; store only landmark sequences, never images. `[D]`
+- [ ] Report false-accept and false-reject per gesture at the current thresholds; publish the table in `docs/`. `[D]`
+- [ ] Tune `SHAPE_MIN`, `COMMIT_FRAMES`, `WINDOW_SECONDS` against that set and record before/after. `[D]`
+- [ ] Add a confusion matrix view in Practice so a user can see which gestures they confuse. `[D]`
+- [ ] Fallback when confidence is low: ask for the gesture again once, then fail closed. `[D]`
+
+### M5.2 Security depth
+
+- [ ] Written threat model: passive eavesdropper, active relay, offline guess, shoulder-surf, malicious peer in a room, stolen phone with a backup file. `[D]`
+- [ ] Quantify the PAKE search space honestly (one gesture ≈ a few hundred values) and state the mitigation (three attempts, local-only, optional two-gesture password) in `README`. `[D]`
+- [ ] Attempt counter persistence across process death; test that a kill mid-swap does not reset the budget. `[D]`
+- [ ] Replay protection: prove an old handshake cannot be replayed; add a nonce test. `[D]`
+- [ ] Backup file format: versioned header, KDF parameters stored, and a documented recovery story if the passphrase is lost (there is none — say so). `[D]`
+
+### M5.3 Radio and lifecycle
+
+- [ ] Measure BLE connect, discover and swap time on three phone models; publish medians. `[D]`
+- [ ] Wi-Fi Direct vs BLE selection: document the rule and test the fallback when Wi-Fi Direct is unavailable. `[D]`
+- [ ] Foreground-service notification content and stop paths; assert no orphaned service after a swap or room ends. `[D]`
+- [ ] Doze and battery-saver behaviour during a 10-minute roll call; assert the scan survives. `[D]`
+- [ ] Recovery when the camera is revoked mid-swap: state, message, and a clean retry. `[D]`
+
+### M5.4 Interface craft
+
+Method: `design-ux` §1/§5 — screenshot each screen at 360/412/768 dp, measure,
+three candidate fixes per problem, score, implement, re-shoot.
+
+- [ ] Baseline screenshots for the five main screens into `docs/screenshots/before/`. `[D]`
+- [ ] One Compose theme with tokens (spacing, type, colour, radius, motion); no raw `Color(0x…)` outside it. `[D]`
+- [ ] Every screen has loading, empty, error and permission-denied states. `[D]`
+- [ ] Connection status has one source of truth and one animation, reduced-motion aware. `[D]`
+- [ ] TalkBack pass over every screen: labels on every icon button, content descriptions on the status and progress, focus order sane. `[D]`
+- [ ] Contrast ≥ 4.5:1 in both themes; dynamic colour supported without breaking the brand. `[D]`
+- [ ] Touch targets ≥ 48 dp, one-handed reach for primary actions, no critical action inside a scrollable edge. `[D]`
+
+---
+
+## Phase 6 — Enterprise readiness
+
+### M6.1 Release and supply chain
+
+**Why:** a release is currently a signed APK with no verifiable provenance.
+**Done when:** a third party can verify the artefact and the version rule is written.
+
+- **m6.1.1 Release policy**
+  - [ ] Semver, protocol versioning, an upgrade note per release, and the "both phones must match" rule stated in the app. `[E]`
+- **m6.1.2 Provenance**
+  - [ ] Dependency verification on, SBOM per release, `SHA256SUMS`, signed tag, and a documented key-rotation step for the release keystore. `[E]`
+
+### M6.2 Compliance and accessibility
+
+**Why:** the manifest is the privacy statement, and the app has no accessibility claim.
+**Done when:** both claims are written down and checked.
+
+- **m6.2.1 Privacy**
+  - [ ] Privacy statement that matches the manifest: no internet, no analytics, no crash upload; plus the data-safety answers ready for store submission. `[E]`
+- **m6.2.2 Accessibility and localisation**
+  - [ ] Accessibility conformance statement (WCAG 2.2 AA where applicable to a native app, TalkBack path documented). `[E]`
+  - [ ] Localisation governance: one source language, translation file format, a check that no user-facing string is hardcoded. `[E]`
+
+### M6.3 Support and distribution
+
+**Why:** pairing and crypto failures arrive as "it does not work" with no path to a
+report.
+**Done when:** a receiving path exists and a runbook says what to check first.
+
+- **m6.3.1 Disclosure**
+  - [ ] Security disclosure path (`SECURITY.md`): how to report a pairing or crypto issue, response time, and a supported-version window. `[E]`
+- **m6.3.2 Support**
+  - [ ] Support runbook: how a user exports a diagnostic log (local only), what it contains, and what to check first. `[E]`
+- **m6.3.3 Distribution**
+  - [ ] F-Droid readiness: reproducible builds, no proprietary blobs in the APK, licence headers on every source file. `[E]`
+
+---
+
+## 7. Execution model: waves, effort, exit gates
+
+Effort: **S** ≤ 1 day, **M** 2–3 days, **L** 1–2 weeks (mostly device time).
+
+| Wave | Days | Objective | Majors | Effort | Gate |
+|---|---|---|---|---|---|
+| **W0** | 3–4 | Take alphas out of the release path; run the instrumented tests | M1.1–M1.5 | M+M+M+M+M | `libs.versions.toml` has no `-alpha`/`-beta` on a release-path dependency; a connected-device job runs `MigrationTest` at least once per release; a protocol mismatch shows an explicit screen |
+| **W1** | 4–5 | Prevent regressions: test depth, build hygiene, device matrix | M2.1–M2.4 | M+M+M+L | the never-regress list has a test per row; `lintDebug` clean; a soak runs on two named devices |
+| **W2** | 6–7 | Toolchain, performance numbers, code shape | M3.1–M3.3 | M+M+S | cold start and swap first-frame measured before/after on a named device |
+| **W3** | 8–10 | Widening within the offline constraint | M4.1–M4.5 | L×4 | each new surface works with the radio as the only transport |
+| **W4** | 11–13 | Gesture accuracy, security depth, radio lifecycle | M5.1–M5.4 | L+M+M+M | gesture FAR/FRR measured on n ≥ 5 users and 3 devices |
+| **W5** | quarter | Release policy, provenance, compliance, support | M6.1–M6.3 | M | a third party can verify a release artefact; `SECURITY.md` exists |
+
+Wave rules: nothing in W0 requires a phone except the instrumented-test job, which
+is why M1.2 is a CI change first and a device run second. W2 changes versions and
+performance in the same wave because the measurement is the only proof the upgrade
+helped.
+
+---
+
+## 8. Dependencies and the critical path
+
+```
+M1.1 (alphas)            → M3.1 (stable toolchain) → M3.2 (perf numbers)
+M1.2 (instrumented run)  → M2.1 (test depth)       → M5.1 (gesture accuracy)
+M1.4 (documented conds)  → M2.3 (never-regress list)
+M1.5 (release integrity) → M6.1 (provenance)
+M2.4 (device matrix)     → W5 claims
+M5.2 (security depth)    → M6.3 (disclosure)
+```
+
+Critical path: **M1.1 → M3.1 → M3.2**. Alpha build tools in the release path are the
+single fact that makes every other measurement provisional.
+
+Do not start: M3.1 before M1.1 (they are the same change); M5.1 without M1.2
+(gesture accuracy needs a device run); M4.x before M2.3 (widening without a
+never-regress list loses behaviour silently).
+
+---
+
+## 9. Verification harness (commands that exist today)
+
+| Purpose | Command | Status |
+|---|---|---|
+| Unit tests | `./gradlew testDebugUnitTest` (247 `@Test` in 23 files, 246 run) | exists (`build.yml:24`), green since M1.6 |
+| Compile instrumented tests | `./gradlew assembleDebugAndroidTest` | exists (`build.yml:27`) — **never executed** |
+| Lint | `./gradlew lintDebug` (no baseline committed) | exists (`build.yml:30`) |
+| Debug build | `./gradlew assembleDebug` | exists (`build.yml:33`) |
+| Release build | `./gradlew assembleRelease` | exists (`build.yml:36`) |
+| Release signing | CI secrets + local `keystore.properties` | exists (`release.yml:26`) |
+| **Instrumented execution** | `./gradlew connectedDebugAndroidTest` | **missing** (M1.2) |
+| **Macrobenchmark** | — | **missing** (M3.2) |
+| **Gesture accuracy measurement** | — | **missing** (M5.1) |
+| **Dependency verification / SBOM** | — | **missing** (M6.1) |
+
+---
+
+## 10. Risk register
+
+| # | Risk | Prob | Impact | Detection | Mitigation |
+|---|---|---|---|---|---|
+| R1 | AGP `9.5.0-alpha09` / CameraX `1.7.0-alpha03` change behaviour between builds | High | Broken release | `libs.versions.toml` | M1.1 |
+| R2 | Instrumented tests never run, so pairing and migration break silently | High | Data loss on upgrade | `build.yml:27` only compiles | M1.2 |
+| R3 | Protocol mismatch fails obscurely between 0.6 and 0.7 builds | High | User sees "does not work" | absent screen | M1.3 |
+| R4 | Gesture FAR/FRR unknown | High | Wrong person pairs | no measurement | M5.1 |
+| R5 | BLE/Nearby behaviour differs per OEM | Med | Pairing fails on some phones | one-device testing | M2.4 |
+| R6 | Release keystore loss | Low | Cannot update the app | secrets only | M6.1 rotation step |
+| R7 | `INTERNET` sneaks back in through a dependency manifest | Low | Privacy claim false | manifest `tools:node="remove"` | check in CI (M2.2) |
+| R8 | Frame data written to disk by a debug path | Low | Privacy | no write path today | assertion test (M2.3) |
+| R9 | Room resume loses the session on process death | Med | Frustration | roadmap item | M5.3 |
+| R10 | No batch benchmark means jank regressions are invisible | Med | Perceived quality | no numbers | M3.2 |
+
+---
+
+## 11. PR batching and rollback
+
+| Batch | Contents | Rollback |
+|---|---|---|
+| B1 | AGP/Kotlin/CameraX stable + Gradle wrapper | revert `libs.versions.toml` + wrapper together |
+| B2 | connected-device CI job + one test | revert workflow step |
+| B3 | protocol-mismatch screen + test | revert |
+| B4 | Macrobenchmark module + baseline profile | revert module |
+| B5 | gesture measurement harness + report | revert |
+
+Rollback rules: the app has no remote config, so a revert is a new release; the
+protocol version can only move forward with a note in the app.
+
+---
+
+## 12. Progress metrics
+
+| Metric | Now (measured) | W1 | W3 | How measured |
+|---|---|---|---|---|
+| Kotlin files / lines | 92 / 13,956 | same | same, split | `find`+`wc` |
+| Unit tests | 247 in 23 files (246 run) | rising | rising | `grep -rho @Test` |
+| Instrumented tests executed in CI | 0 | ≥1 per release | full suite | CI log |
+| Release-path alpha/beta deps | 2 (AGP, CameraX) | 0 | 0 | `libs.versions.toml` |
+| Cold start (ms) | unmeasured | measured | improved | Macrobenchmark |
+| Devices in the matrix | 1 (assumed) | 2 | 3+ | CI matrix |
+| TODO/FIXME in Kotlin | 0 (verified with word boundaries) | 0 | 0 | `grep -rnE '(^|[^A-Za-z])(TODO|FIXME|HACK)([^A-Za-z]|$)'` |
+
+---
+
+## Appendix A — Blocked on the owner (needs physical phones)
+
+Carried from the absorbed roadmap; no agent can do these:
+
+- Field-test pairing, file rooms and roll call on two or more real phones with Play Services.
+  - Pair by gesture end to end, including a wrong gesture **in the same bucket** failing the check.
+  - A file room with a host and two guests: gesture check, approval, download, guest-to-guest relay.
+  - Sixteen guests in one room, then walk out of range mid-download and resume.
+  - BLE tie-break: two L2CAP phones that discover each other at once settle on one link, and the
+    1.5 s swap grace neither stalls a swap nor double-connects on slow phones.
+  - Camera bitmap reuse: frames never show a stale or torn image when rotation or resolution
+    changes mid-session.
+- Tune pinch/gap/thumb/motion thresholds and confirm the hand-shape sign on hardware (a right
+  hand reads a negative `shape` in Practice).
+- Soak the foreground services while backgrounded on real devices.
+- 100+ phone roll-call measurement.
+- Shrunk release build walked through the gesture and room flows.
+- Room resume after the host link drops (design is in M4.4; verification needs two phones).
+- iOS companion: separate product decision, out of scope here.
+
+## Appendix B — Definition of done
+
+1. A failing test (unit or instrumented) exists before the fix.
+2. `./gradlew testDebugUnitTest lintDebug assembleRelease` green, plus the emulator job when the change touches services, permissions or storage.
+3. No `INTERNET` permission, no network class in the release DEX, no data written outside app-private storage.
+4. Protocol change: version bumped, compatibility note in `CHANGELOG.md`, mismatch message tested.
+5. `README.md` claims re-checked against the code; a claim that cannot be verified is removed.
+
+## Appendix C — Evidence ledger
+
+| Claim | Command | Result | Status |
+|---|---|---|---|
+| `minSdk 26`, `targetSdk 37`, `compileSdk 37` | `grep -nE 'minSdk\|targetSdk' app/build.gradle.kts` | 26 / 37 / 37 | verified-here |
+| `versionCode 8`, `versionName 0.7.0` | same file | 8 / "0.7.0" | verified-here |
+| 92 Kotlin files, 13,956 lines | `find . -name '*.kt' \| wc -l`, `cat … \| wc -l` | 92 / 13,956 | verified-here |
+| 247 `@Test`, 246 executed | `grep -rho '@Test' app/src/test --include=*.kt \| wc -l`; `./gradlew testDebugUnitTest` | 247 / "246 tests completed" | verified-here |
+| `INTERNET` removed | `grep -c 'tools:node="remove"' app/src/main/AndroidManifest.xml` | 1 | verified-here |
+| 0 TODO/FIXME | `grep -rnE '(^\|[^A-Za-z])(TODO\|FIXME\|HACK)([^A-Za-z]\|$)' --include=*.kt .` | none (a case-insensitive grep false-positives on `toDouble`) | verified-here |
+| CI compiles but never runs instrumented tests | `grep -nE 'run: ' .github/workflows/build.yml` | `assembleDebugAndroidTest` only | verified-here |
+| Two workflows | `ls .github/workflows` | build.yml, release.yml | verified-here |
+| AGP/Kotlin/CameraX versions | `libs.versions.toml` | AGP 9.5.0-alpha09, Kotlin 2.4.21, CameraX 1.7.0-alpha03 | verified-here |
+| Field testing / 100-phone roll call status | absorbed roadmap | roadmap claim | needs-verify (owner) |
+| Gesture accuracy | no test exists | unknown | needs-verify |
+| Full unit suite green on arrival | `./gradlew testDebugUnitTest --rerun-tasks` | failed 2/2 (RoomHubTest, BleLinkTest) until M1.6 | verified-here |
+
+---
+
+## Journal
+
+- 2026-11-24 m1.6.1+m1.6.2 [x] two timing-dependent unit tests made deterministic (one commit, both checks) | proof: `./gradlew testDebugUnitTest --rerun-tasks` ×2 → BUILD SUCCESSFUL, 246 tests, 0 failed (before: 2/2 runs red) | next: m1.1.1
