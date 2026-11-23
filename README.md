@@ -214,7 +214,7 @@ Ping/
 │   └── utils/          # Pake (gesture-keyed PAKE), CryptoUtils (HKDF + AES-256-GCM)
 ├── app/schemas/        # Exported Room schemas for migration tests
 ├── CHANGELOG.md
-├── PING_PLAN.md        # Roadmap
+├── plan.md             # The plan: phases, tasks, proof commands
 └── README.md
 ```
 
@@ -245,7 +245,7 @@ Ping/
 
 ## 🤝 Contributing
 
-Contributions welcome! Open an issue or PR. See [`PING_PLAN.md`](PING_PLAN.md) for the full roadmap.
+Contributions welcome! Open an issue or PR. See [`plan.md`](plan.md) for the full plan.
 
 ---
 

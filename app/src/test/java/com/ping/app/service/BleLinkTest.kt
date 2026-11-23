@@ -98,8 +98,11 @@ class BleLinkTest {
         val two = Random(2).nextBytes(500_000)
         thread { e.a.sendStream(ByteArrayInputStream(one)) }
         thread { e.a.sendStream(ByteArrayInputStream(two)) }
-        val got = List(2) { e.hb.nextStream() }.map { s -> CompletableFuture.supplyAsync { s.readBytes() } }
-            .map { it.get(30, TimeUnit.SECONDS) }
+        // A stream whose reader is not draining stalls the link's inbound control (see receiveChunk),
+        // so each stream must be read while the next one is awaited.
+        val got = List(2) {
+            CompletableFuture.supplyAsync { e.hb.nextStream().readBytes() }
+        }.map { it.get(30, TimeUnit.SECONDS) }
             .sortedByDescending { it.size }
         assertArrayEquals(one, got[0])
         assertArrayEquals(two, got[1])
