@@ -1,5 +1,9 @@
 [versions]
-agp = "9.5.0-alpha09"
+# Stable, newest: 9.5.2 is the current stable of the 9.5 line (checked against
+# dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml on
+# 2026-11-24). Kept in the 9.5 line because it is the line proven to build
+# compileSdk 37 with minorApiLevel 2; a move to 9.6 needs its own build check.
+agp = "9.5.2"
 kotlin = "2.4.21"
 ksp = "2.3.12"
 coreKtx = "1.19.1"
