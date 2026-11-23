@@ -92,7 +92,10 @@ behaviour. The migration test, the service lifecycle and the permission flows �
 the parts that break on real Android versions — are untested in CI.
 **Done when:** an emulator job runs the instrumented suite on two API levels.
 
-- [ ] CI job with `reactivecircus/android-emulator-runner`: API 26 (min) and API 37 (target), `connectedDebugAndroidTest`, release-blocking. `[C]`
+- [x] CI job with `reactivecircus/android-emulator-runner`: API 26 (min) and API 37 (target), `connectedDebugAndroidTest`, release-blocking. `[C]`
+  - Added as the `instrumented` job in `.github/workflows/build.yml`: matrix `api-level: [26, "37.0"]` (`platforms;android-26` and `platforms;android-37.0` are the real package ids — the SDK ships 37 only as minor-versioned packages, so plain `37` would fail), `target: google_apis`, `arch: x86_64`, `profile: pixel_6`, KVM enabled, artifacts always uploaded. No `continue-on-error`, so it blocks.
+  - verified-here: `./gradlew connectedDebugAndroidTest` on the local API 34 emulator (`emulator-5554`, x86_64) → BUILD SUCCESSFUL, 10 tests, 0 failures across `ContactDaoTest` (4) + `MigrationTest` (5) + 1 more; workflow YAML parses (`npx js-yaml`) with `jobs: [assemble, instrumented]`.
+  - needs-verify: the matrix itself. The API 26 / 37.0 emulator boot and the action's package resolution only run on GitHub's runners.
 - [ ] Move `MigrationTest` into that job and assert schemas 1→2→3 with row fixtures, not just a schema hash. `[C]`
 - [ ] Add instrumented tests for both foreground services: start, survive backgrounding for 60 s, stop cleanly. `[C]`
 - [ ] Add an instrumented permission-denied test per dangerous permission (camera, location, nearby devices, notifications) — the app must explain and not crash. `[C]`
@@ -399,7 +402,7 @@ never-regress list loses behaviour silently).
 | Debug build | `./gradlew assembleDebug` | exists (`build.yml:33`) |
 | Release build | `./gradlew assembleRelease` | exists (`build.yml:36`) |
 | Release signing | CI secrets + local `keystore.properties` | exists (`release.yml:26`) |
-| **Instrumented execution** | `./gradlew connectedDebugAndroidTest` | **missing** (M1.2) |
+| **Instrumented execution** | `./gradlew connectedDebugAndroidTest` | exists (`build.yml` `instrumented` job, API 26 + 37.0) since M1.2 |
 | **Macrobenchmark** | — | **missing** (M3.2) |
 | **Gesture accuracy measurement** | — | **missing** (M5.1) |
 | **Dependency verification / SBOM** | — | **missing** (M6.1) |
@@ -444,7 +447,7 @@ protocol version can only move forward with a note in the app.
 |---|---|---|---|---|
 | Kotlin files / lines | 92 / 13,956 | same | same, split | `find`+`wc` |
 | Unit tests | 247 in 23 files (246 run) | rising | rising | `grep -rho @Test` |
-| Instrumented tests executed in CI | 0 | ≥1 per release | full suite | CI log |
+| Instrumented tests executed in CI | 10 locally on API 34; CI job added, not yet run | ≥1 per release | full suite | CI log |
 | Release-path alpha/beta deps | 0 (AGP 9.5.2, CameraX 1.7.0) | 0 | 0 | `libs.versions.toml` |
 | Cold start (ms) | unmeasured | measured | improved | Macrobenchmark |
 | Devices in the matrix | 1 (assumed) | 2 | 3+ | CI matrix |
@@ -507,3 +510,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.1.3 [x] prerelease entries must name a blocker and an exit; enforced by BuildVersionRuleTest, all 6 offenders documented | proof: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → red before (6 offenders) → BUILD SUCCESSFUL | next: m1.1.4
 - 2026-11-24 m1.1.4 [x] kotlinx-serialization 1.12.0-RC → 1.12.0 final (exit already met, found by m1.1.3) | proof: `./gradlew assembleDebug lintDebug testDebugUnitTest` → BUILD SUCCESSFUL, 0 failures | next: m1.1.5
 - 2026-11-24 m1.1.5 [x] release APKs are byte-identical across two clean builds of one commit | proof: `./gradlew clean assembleRelease` ×2 then `diff` of `sha256sum app/build/outputs/apk/release/*.apk` → empty (3/3 APKs equal) | BLOCKED: signed-APK determinism needs the CI key | next: m1.2.1
+- 2026-11-24 m1.2.1 [x] CI `instrumented` job: emulator matrix API 26 + 37.0, release-blocking | proof: `./gradlew connectedDebugAndroidTest` locally on API 34 → 10 tests, 0 failures; `npx js-yaml .github/workflows/build.yml` → parses, 2 jobs | needs-verify: the matrix on GitHub runners | next: m1.2.2
