@@ -76,7 +76,9 @@ built twice from one commit is byte-identical.
   - verified-here: `gradle/libs.versions.toml` `agp = "9.5.2"` (newest stable in the 9.5 line per `dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml`) → `./gradlew assembleDebug lintDebug assembleRelease testDebugUnitTest` BUILD SUCCESSFUL, 246 tests 0 failed
 - [x] Pin CameraX to the newest stable; re-run the camera and gesture suites after the change. `[C]`
   - verified-here: `camerax = "1.7.0"` (newest stable in `androidx/camera/camera-core/maven-metadata.xml`) → `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` BUILD SUCCESSFUL; gesture suite 57 tests across 5 classes, 0 failures. Camera capture itself has no test — device run stays in Appendix A.
-- [ ] Add a `versions.toml` rule: any `-alpha`, `-beta`, `-rc` entry needs a comment with the blocker and the exit condition. `[P]`
+- [x] Add a `versions.toml` rule: any `-alpha`, `-beta`, `-rc` entry needs a comment with the blocker and the exit condition. `[P]`
+  - Done as `app/src/test/java/com/ping/app/build/BuildVersionRuleTest.kt`, not a comment convention: `testDebugUnitTest` fails the build when a prerelease entry has no adjacent `Blocker:`/`Exit:` comment, and the failure lists every offending line. Each existing prerelease (lifecycle, nav3, room3, serialization, activityCompose, compose-bom) now names its blocker and exit, checked against Google Maven and Maven Central on 2026-11-24.
+  - verified-here: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → failed before the comments (6 offenders listed) → BUILD SUCCESSFUL after
 - [ ] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
 
 ### M1.2 Instrumented tests never run
@@ -498,3 +500,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.6.1+m1.6.2 [x] two timing-dependent unit tests made deterministic (one commit, both checks) | proof: `./gradlew testDebugUnitTest --rerun-tasks` ×2 → BUILD SUCCESSFUL, 246 tests, 0 failed (before: 2/2 runs red) | next: m1.1.1
 - 2026-11-24 m1.1.1 [x] AGP 9.5.0-alpha09 → 9.5.2 stable, reason recorded in the toml | proof: `./gradlew assembleDebug lintDebug assembleRelease testDebugUnitTest` → BUILD SUCCESSFUL, 246 tests 0 failed | next: m1.1.2
 - 2026-11-24 m1.1.2 [x] CameraX 1.7.0-alpha03 → 1.7.0 stable, gesture suite re-run (57 tests, 0 fail) | proof: `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` → BUILD SUCCESSFUL | next: m1.1.3
+- 2026-11-24 m1.1.3 [x] prerelease entries must name a blocker and an exit; enforced by BuildVersionRuleTest, all 6 offenders documented | proof: `./gradlew testDebugUnitTest --tests "com.ping.app.build.BuildVersionRuleTest"` → red before (6 offenders) → BUILD SUCCESSFUL | next: m1.1.4
