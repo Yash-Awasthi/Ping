@@ -34,7 +34,7 @@ proof, threat model), `design-ux` §1/§5, `devops-cloud` §8 release gate,
 | Platform | Android, `minSdk 26`, `targetSdk 37`, `compileSdk 37 minorApiLevel 2` | "Android 8.0+" | `app/build.gradle.kts:19-27` |
 | Version | `versionCode 8`, `versionName 0.7.0` | 0.7.0 | same |
 | Language / JVM | Kotlin 2.4.21, `JvmTarget.JVM_21`, JDK 25 in CI | — | `libs.versions.toml`, workflows |
-| Build tools | AGP `9.5.2` (stable since M1.1), CameraX `1.7.0-alpha03`, Nearby `19.5.1` | — | `libs.versions.toml` |
+| Build tools | AGP `9.5.2`, CameraX `1.7.0` (both stable since M1.1), Nearby `19.5.1` | — | `libs.versions.toml` |
 | Code size | 92 Kotlin files, 13,956 lines | — | `find` + `wc` |
 | Unit tests | 247 `@Test` in 23 files; 246 executed per run (1 is `@Tag("bench")`, excluded unless `-Pbench`) | "252" was a miscount | `grep -rho @Test`, `grep -rn @Tag` |
 | Local build | JDK 21 runs the daemon; Gradle auto-provisions JDK 25 at `~/.gradle/jdks` for `jvmToolchain(25)` | "JDK 25" | `./gradlew -q javaToolchains` |
@@ -74,7 +74,8 @@ built twice from one commit is byte-identical.
 
 - [x] Pin AGP to the newest **stable** line that supports `compileSdk 37 minorApiLevel 2`; record the reason in `gradle/libs.versions.toml`. `[C]`
   - verified-here: `gradle/libs.versions.toml` `agp = "9.5.2"` (newest stable in the 9.5 line per `dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml`) → `./gradlew assembleDebug lintDebug assembleRelease testDebugUnitTest` BUILD SUCCESSFUL, 246 tests 0 failed
-- [ ] Pin CameraX to the newest stable; re-run the camera and gesture suites after the change. `[C]`
+- [x] Pin CameraX to the newest stable; re-run the camera and gesture suites after the change. `[C]`
+  - verified-here: `camerax = "1.7.0"` (newest stable in `androidx/camera/camera-core/maven-metadata.xml`) → `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` BUILD SUCCESSFUL; gesture suite 57 tests across 5 classes, 0 failures. Camera capture itself has no test — device run stays in Appendix A.
 - [ ] Add a `versions.toml` rule: any `-alpha`, `-beta`, `-rc` entry needs a comment with the blocker and the exit condition. `[P]`
 - [ ] Verify reproducible release: build the same commit twice with the same keystore, `sha256sum` both APKs, expect equality (or document the non-deterministic input). `[C]`
 
@@ -438,7 +439,7 @@ protocol version can only move forward with a note in the app.
 | Kotlin files / lines | 92 / 13,956 | same | same, split | `find`+`wc` |
 | Unit tests | 247 in 23 files (246 run) | rising | rising | `grep -rho @Test` |
 | Instrumented tests executed in CI | 0 | ≥1 per release | full suite | CI log |
-| Release-path alpha/beta deps | 1 (CameraX) | 0 | 0 | `libs.versions.toml` |
+| Release-path alpha/beta deps | 0 (AGP 9.5.2, CameraX 1.7.0) | 0 | 0 | `libs.versions.toml` |
 | Cold start (ms) | unmeasured | measured | improved | Macrobenchmark |
 | Devices in the matrix | 1 (assumed) | 2 | 3+ | CI matrix |
 | TODO/FIXME in Kotlin | 0 (verified with word boundaries) | 0 | 0 | `grep -rnE '(^|[^A-Za-z])(TODO|FIXME|HACK)([^A-Za-z]|$)'` |
@@ -485,7 +486,7 @@ Carried from the absorbed roadmap; no agent can do these:
 | 0 TODO/FIXME | `grep -rnE '(^\|[^A-Za-z])(TODO\|FIXME\|HACK)([^A-Za-z]\|$)' --include=*.kt .` | none (a case-insensitive grep false-positives on `toDouble`) | verified-here |
 | CI compiles but never runs instrumented tests | `grep -nE 'run: ' .github/workflows/build.yml` | `assembleDebugAndroidTest` only | verified-here |
 | Two workflows | `ls .github/workflows` | build.yml, release.yml | verified-here |
-| AGP/Kotlin/CameraX versions | `libs.versions.toml` | AGP 9.5.2 (stable, M1.1), Kotlin 2.4.21, CameraX 1.7.0-alpha03 | verified-here |
+| AGP/Kotlin/CameraX versions | `libs.versions.toml` | AGP 9.5.2, Kotlin 2.4.21, CameraX 1.7.0 (all stable, M1.1) | verified-here |
 | Field testing / 100-phone roll call status | absorbed roadmap | roadmap claim | needs-verify (owner) |
 | Gesture accuracy | no test exists | unknown | needs-verify |
 | Full unit suite green on arrival | `./gradlew testDebugUnitTest --rerun-tasks` | failed 2/2 (RoomHubTest, BleLinkTest) until M1.6 | verified-here |
@@ -496,3 +497,4 @@ Carried from the absorbed roadmap; no agent can do these:
 
 - 2026-11-24 m1.6.1+m1.6.2 [x] two timing-dependent unit tests made deterministic (one commit, both checks) | proof: `./gradlew testDebugUnitTest --rerun-tasks` ×2 → BUILD SUCCESSFUL, 246 tests, 0 failed (before: 2/2 runs red) | next: m1.1.1
 - 2026-11-24 m1.1.1 [x] AGP 9.5.0-alpha09 → 9.5.2 stable, reason recorded in the toml | proof: `./gradlew assembleDebug lintDebug assembleRelease testDebugUnitTest` → BUILD SUCCESSFUL, 246 tests 0 failed | next: m1.1.2
+- 2026-11-24 m1.1.2 [x] CameraX 1.7.0-alpha03 → 1.7.0 stable, gesture suite re-run (57 tests, 0 fail) | proof: `./gradlew assembleDebug assembleDebugAndroidTest lintDebug testDebugUnitTest --tests "com.ping.app.auth.*"` → BUILD SUCCESSFUL | next: m1.1.3
