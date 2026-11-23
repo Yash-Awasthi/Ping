@@ -15,7 +15,9 @@ hiltCompose = "1.4.0"
 coroutines = "1.11.0"
 serialization = "1.12.0-RC"
 nearby = "19.5.1"
-camerax = "1.7.0-alpha03"
+# Stable, newest: 1.7.0 is the current stable release of CameraX (checked against
+# dl.google.com/dl/android/maven2/androidx/camera/camera-core/maven-metadata.xml on 2026-11-24).
+camerax = "1.7.0"
 mediapipe = "1.1.0"
 timber = "5.0.1"
 composeBom = "2026.10.00"
