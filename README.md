@@ -247,6 +247,14 @@ Ping/
 
 Contributions welcome! Open an issue or PR. See [`plan.md`](plan.md) for the full plan.
 
+Before pushing, the gates CI runs are:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
+./gradlew verifyCoverage   # per-package coverage floors, only ever raised
+./gradlew connectedDebugAndroidTest   # needs an emulator or a phone
+```
+
 ---
 
 ## 📄 License
