@@ -58,10 +58,12 @@ class RoomHubTest {
         return RoomHub(context, radio, ProfileRepository(dao)).also { hubs += it }
     }
 
-    private fun await(what: String, ms: Long = 5_000, cond: () -> Boolean) {
+    private fun await(what: String, ms: Long = 5_000, detail: (() -> String)? = null, cond: () -> Boolean) {
         val end = System.currentTimeMillis() + ms
         while (!cond()) {
-            if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for $what")
+            if (System.currentTimeMillis() > end) {
+                throw AssertionError("timed out waiting for $what" + (detail?.let { ": ${it()}" } ?: ""))
+            }
             Thread.sleep(10)
         }
     }
@@ -656,6 +658,10 @@ class RoomHubTest {
         val host = newHub("h", "Hana")
         val guest = newHub("g", "Gus")
         guest.verifyMs = 200
+        // Only the guest's window may close this link. With both ends on 200 ms the two timers
+        // raced: one end's hang-up could land between the other's retry dial and its handshake,
+        // and the retry was lost (1 failure in 5 full-suite runs, 0 in 15 solo runs).
+        host.verifyMs = 60_000
         hostOpen(host, "FBB7")
         // Only the first share is lost: clearing a permanent drop after the knock raced the connect,
         // so the first link sometimes got its share and the guest never knocked twice.
@@ -663,7 +669,14 @@ class RoomHubTest {
         guest.join("FBB7")
         await("first knock") { "h" in air.knocks("g") }
         // The retry waits for an in-process 200 ms timer; a loaded machine can starve it for seconds.
-        await("guest waits at the room", ms = 30_000) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
+        await(
+            "guest waits at the room",
+            ms = 30_000,
+            detail = {
+                "guest=${guest.state.value} host=${host.state.value} " +
+                    "knocks=${air.knocks("g")} types=${air.types("g", "h")}"
+            },
+        ) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
         assertEquals(2, air.knocks("g").count { it == "h" })
     }
 
@@ -941,6 +954,11 @@ private class FakeAir {
 
     /** [id]'s streams fail to start, as a link that just dropped would. */
     fun knocks(id: String): List<String> = nodes.getValue(id).knocked.toList()
+
+    /** Types of the frames [from] sent [to], in order — what a stall looked like on the wire. */
+    fun types(from: String, to: String): List<Byte> = synchronized(frames) {
+        frames.filter { it.first == from && it.second == to }.mapNotNull { it.third.firstOrNull() }
+    }
 
     fun failStreams(id: String) { nodes.getValue(id).streamsFail = true }
 

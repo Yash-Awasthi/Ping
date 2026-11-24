@@ -39,7 +39,7 @@ class ForegroundServiceTest {
 
     @Test
     fun swapServiceHoldsThroughItsPairingWindowInTheBackgroundThenEndsItself() {
-        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+        withScreen { screen ->
             NearbyExchangeService.start(context, SWAP_GESTURE)
             await("swap service running") { running(NearbyExchangeService::class.java) }
             await("swap notification shown") { notified(SWAP_NOTIFICATION) }
@@ -67,7 +67,7 @@ class ForegroundServiceTest {
 
     @Test
     fun roomServiceSurvivesSixtySecondsInTheBackgroundAndStopsCleanly() {
-        ActivityScenario.launch(MainActivity::class.java).use { screen ->
+        withScreen { screen ->
             RoomHubService.start(context)
             await("room service running") { running(RoomHubService::class.java) }
             await("room notification shown") { notified(ROOM_NOTIFICATION) }
@@ -84,10 +84,28 @@ class ForegroundServiceTest {
         }
     }
 
+    /**
+     * Launches the screen, runs [block], and closes the activity whatever happens.
+     *
+     * [ActivityScenario.close] itself throws `Current state was null unexpectedly` when the
+     * activity is mid-transition — a system-driven recreation, not a fact about the services this
+     * test proves — so the close is retried and never allowed to mask a passed assertion.
+     */
+    private fun withScreen(block: (ActivityScenario<MainActivity>) -> Unit) {
+        val screen = ActivityScenario.launch(MainActivity::class.java)
+        try {
+            block(screen)
+        } finally {
+            repeat(5) { attempt ->
+                if (runCatching { screen.close() }.isSuccess) return@withScreen
+                Thread.sleep(250L * (attempt + 1))
+            }
+        }
+    }
+
     /** Only the caller's own services are reported on API 26+, which is exactly what this checks. */
     @Suppress("DEPRECATION")
-    private fun running(cls: Class<*>): Boolean =
-        context.getSystemService(ActivityManager::class.java)
+    private fun running(cls: Class<*>): Boolean =        context.getSystemService(ActivityManager::class.java)
             .getRunningServices(Int.MAX_VALUE)
             .any { it.service.className == cls.name }
 
