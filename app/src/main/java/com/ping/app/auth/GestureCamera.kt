@@ -2,10 +2,6 @@ package com.ping.app.auth
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.RectF
 import android.os.SystemClock
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -14,7 +10,6 @@ import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.createBitmap
 import androidx.lifecycle.LifecycleOwner
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -29,7 +24,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 
 /**
  * Front-camera hand pipeline for Ping.
@@ -191,39 +185,21 @@ class GestureCamera @Inject constructor(
         }
     }
 
-    private var rawFrame: Bitmap? = null
-    private var uprightFrame: Bitmap? = null
-    private val framePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val copier = FrameCopier()
 
     /**
      * The frame turned upright and mirrored like the preview, so "up" and "right" mean what the
-     * user sees on any phone. Both bitmaps are reused: detectAsync copies the pixels before returning.
+     * user sees on any phone. The bitmaps are reused: detectAsync copies the pixels before returning.
      */
     private fun upright(proxy: ImageProxy): Bitmap {
         val plane = proxy.planes[0]
         val raw = if (plane.pixelStride == 4 && plane.rowStride == proxy.width * 4) {
-            reuse(rawFrame, proxy.width, proxy.height).also {
-                rawFrame = it
+            copier.rawBuffer(proxy.width, proxy.height).also {
                 it.copyPixelsFromBuffer(plane.buffer.rewind())
             }
         } else proxy.toBitmap()
-        val matrix = Matrix().apply {
-            postRotate(proxy.imageInfo.rotationDegrees.toFloat())
-            postScale(-1f, 1f)
-        }
-        val bounds = RectF(0f, 0f, raw.width.toFloat(), raw.height.toFloat()).also(matrix::mapRect)
-        matrix.postTranslate(-bounds.left, -bounds.top)
-        val out = reuse(uprightFrame, bounds.width().roundToInt(), bounds.height().roundToInt())
-        uprightFrame = out
-        // ponytail: one CPU rotate+mirror copy per frame; hand MediaPipe the plane with a rotation option
-        // and mirror the landmarks instead if profiling shows it, after checking both phones still agree.
-        Canvas(out).drawBitmap(raw, matrix, framePaint)
-        return out
+        return copier.upright(raw, proxy.imageInfo.rotationDegrees)
     }
-
-    private fun reuse(bitmap: Bitmap?, width: Int, height: Int): Bitmap =
-        bitmap?.takeIf { it.width == width && it.height == height }
-            ?: createBitmap(width, height)
 
     private fun onResult(result: HandLandmarkerResult, @Suppress("UNUSED_PARAMETER") image: com.google.mediapipe.framework.image.MPImage) {
         synchronized(streak) { if (result.timestampMs() >= acceptFrom) analyse(result) }
