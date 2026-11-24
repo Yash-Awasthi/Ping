@@ -5,17 +5,39 @@ on:
     branches: [master, fresh, "feature/**", "gesture-*"]
   pull_request:
 
+# Exact strings, not floating defaults: setup-java's bare `25` resolves to whatever 25.x exists on
+# the day it runs, and the runner image's SDK changes with the image. The build compiles against
+# `compileSdk 37 minorApiLevel 2`, which AGP resolves to platform android-37.2 and build-tools
+# 36.0.0 (read from app/build/intermediates/…/module.xml), so those are the package ids installed
+# here. A missing package fails loudly instead of quietly building against another one.
+env:
+  JAVA_VERSION: "25.0.4.1+1"
+  ANDROID_PLATFORM_ID: "android-37.2"
+  ANDROID_BUILD_TOOLS_ID: "36.0.0"
+
 jobs:
   assemble:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - name: set up jdk 25
+      - name: set up jdk ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6.0.1
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: install the pinned android sdk packages
+        run: |
+          sdkmanager --install "platforms;${ANDROID_PLATFORM_ID}" "build-tools;${ANDROID_BUILD_TOOLS_ID}"
+          test -d "$ANDROID_HOME/platforms/${ANDROID_PLATFORM_ID}"
+          test -d "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_ID}"
+          java -version
+          # jvmToolchain(25) in the build script is satisfied by this JVM, so the compiler is the
+          # pinned one too instead of whatever foojay would provision. If that ever stops holding,
+          # the last line here is where to look.
+          java -version 2>&1 | head -1 | grep -q "${JAVA_VERSION%%+*}" \
+            || { echo "::error::gradle is not running on the pinned JDK $JAVA_VERSION"; exit 1; }
 
       - name: set up gradle
         uses: gradle/actions/setup-gradle@v6.4.0
@@ -77,11 +99,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
 
-      - name: set up jdk 25
+      - name: set up jdk ${{ env.JAVA_VERSION }}
         uses: actions/setup-java@v6.0.1
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: ${{ env.JAVA_VERSION }}
 
       - name: set up gradle
         uses: gradle/actions/setup-gradle@v6.4.0
