@@ -45,6 +45,31 @@ class PairingTest {
     }
 
     @Test
+    fun `the initiator is picked by the session nonce, fairly and exactly once`() {
+        val rnd = java.util.Random(7)
+        fun nonce() = (1..8).map { "0123456789abcdef"[rnd.nextInt(16)] }.joinToString("")
+        var first = 0
+        repeat(400) {
+            val a = Pairing.advertisement("F3A0", nonce())
+            val b = Pairing.advertisement("F3A0", nonce())
+            // Both phones hold the same gesture, so the nonce alone decides; exactly one dials.
+            assertTrue(Pairing.shouldInitiate(a, b) != Pairing.shouldInitiate(b, a))
+            if (Pairing.shouldInitiate(a, b)) first++
+        }
+        // A fair coin, not a rule an attacker can hold: neither side wins nearly always.
+        assertTrue(first in 120..280, "one side initiated $first of 400 times")
+    }
+
+    @Test
+    fun `two identical advertisements start no request, so the grace has to cover them`() {
+        // Both sides re-randomise their nonce each session, so this needs a 32-bit collision; the
+        // 1.5 s grace in ExchangeEngine.onMatch is what stops that pair from stalling.
+        val same = Pairing.advertisement("F3A0", "abcd1234")
+        assertFalse(Pairing.shouldInitiate(same, same))
+        assertFalse(Pairing.shouldInitiate(same, String(same.toCharArray())))
+    }
+
+    @Test
     fun `garbage advertisement is rejected`() {
         assertFalse(Pairing.matches("F3A0", "no-delimiter"))
         assertFalse(Pairing.matches("F3A0", ""))
