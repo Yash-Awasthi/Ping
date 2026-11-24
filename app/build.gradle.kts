@@ -62,6 +62,9 @@ android {
             isDebuggable = true
             isMinifyEnabled = false
             buildConfigField("boolean", "ENABLE_LOGGING", "true")
+            // JaCoCo instrumentation for the unit-test variant only: the floors in verifyCoverage
+            // are read from this report, and no shipped APK is instrumented.
+            enableUnitTestCoverage = true
         }
         release {
             // MediaPipe is kept whole in proguard-rules.pro; R8 once stripped its JNI-reached classes.
@@ -310,4 +313,50 @@ val verifySplits by tasks.registering {
             println("${apk.name}: lib/ for $abis")
         }
         if (!universalSeen) throw GradleException("no universal APK in $dir: the release ships one for phones whose ABI is unclear")    }
+}
+
+// Coverage floors per package, measured on 2026-11-24 (275 unit tests) and only ever raised: a
+// change that lowers one of these numbers has removed tests, and the release path must not drift.
+val verifyCoverage by tasks.registering {
+    description = "Fails when a package's unit-test line coverage drops below its floor."
+    val report = layout.buildDirectory.file("reports/coverage/test/debug/report.xml")
+    dependsOn("createDebugUnitTestCoverageReport")
+    outputs.upToDateWhen { false }
+    doLast {
+        // Inline so the task carries no script objects: the build runs with --configuration-cache.
+        val coverageFloors = mapOf(
+            "com/ping/app/auth" to 58,      // measured 59.7
+            "com/ping/app/utils" to 68,     // measured 69.8 — PAKE and crypto helpers
+            "com/ping/app/room" to 62,      // measured 63.8
+            "com/ping/app/rollcall" to 16,  // measured 16.8, mostly UI
+            "com/ping/app/model" to 100,    // measured 100.0 — the vCard reader/writer
+        )
+        val xml = report.get().asFile
+        if (!xml.isFile) throw GradleException("no coverage report at $xml — run createDebugUnitTestCoverageReport")
+        val text = xml.readText()
+        val lines = Regex("<package name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toSet()
+        fun pct(pkg: String): Double? {
+            val start = text.indexOf("<package name=\"$pkg\"")
+            if (start < 0) return null
+            val end = text.indexOf("</package>", start)
+            if (end < 0) return null
+            val counter = Regex("<counter type=\"LINE\" missed=\"([0-9]+)\" covered=\"([0-9]+)\"/>")
+                .findAll(text.substring(start, end)).lastOrNull() ?: return null
+            val missed = counter.groupValues[1].toDouble()
+            val covered = counter.groupValues[2].toDouble()
+            if (missed + covered == 0.0) return null
+            return 100.0 * covered / (missed + covered)
+        }
+        val violations = coverageFloors.mapNotNull { (pkg, floor) ->
+            val pct = pct(pkg) ?: return@mapNotNull "$pkg is missing from the report"
+            println("%-24s %5.1f%% (floor %d%%)".format(pkg, pct, floor))
+            if (pct + 0.05 < floor) "$pkg at %.1f%%, floor %d%%".format(pct, floor) else null
+        }
+        // A package that fell out of the report entirely is also a regression.
+        if (lines.isEmpty()) throw GradleException("coverage report $xml lists no packages")
+        if (violations.isNotEmpty()) throw GradleException(
+            "coverage fell below the floors:\n" + violations.joinToString("\n") { "  $it" } +
+                "\nAdd tests; raise a floor only with a measured reason in plan.md."
+        )
+    }
 }

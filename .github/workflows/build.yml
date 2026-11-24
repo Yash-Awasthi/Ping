@@ -23,6 +23,11 @@ jobs:
       - name: unit tests
         run: ./gradlew testDebugUnitTest --no-daemon --configuration-cache
 
+      # Per-package line-coverage floors (app/build.gradle.kts, verifyCoverage): a change that
+      # deletes tests instead of fixing them fails here.
+      - name: coverage floors
+        run: ./gradlew verifyCoverage --no-daemon --configuration-cache
+
       - name: compile instrumented tests
         run: ./gradlew assembleDebugAndroidTest --no-daemon --configuration-cache
 
