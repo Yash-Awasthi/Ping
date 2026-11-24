@@ -69,12 +69,34 @@ class PairingTest {
     @Test
     fun `adverts carry the protocol version and older phones only count as outdated`() {
         val mine = "F3A0"
-        assertTrue(Pairing.advertisement(mine, "n").startsWith("2:"))
+        assertTrue(Pairing.advertisement(mine, "n").startsWith("${Pairing.PROTOCOL_VERSION}:"))
         val legacy = "${Pairing.token(mine)}|oldnonce"
         assertFalse(Pairing.matches(mine, legacy))
         val seen = mapOf("e1" to legacy, "e2" to Pairing.advertisement(mine, "n2"))
         assertEquals(1, Pairing.legacyNearby(seen))
         assertEquals(0, Pairing.othersNearby(mine, seen))
+    }
+
+    @Test
+    fun `a phone speaking another protocol version is named, not mistaken for another gesture`() {
+        val mine = "F3A0"
+        val legacy = "${Pairing.token(mine)}|oldnonce"
+        val older = "1:${Pairing.token(mine)}|oldnonce"
+        val same = Pairing.advertisement(mine, "n")
+
+        assertEquals(Pairing.PROTOCOL_VERSION, Pairing.versionOf(same))
+        assertEquals("com.ping.app.swap.v${Pairing.PROTOCOL_VERSION}", ExchangeEngine.SERVICE_ID)
+        assertEquals(1, Pairing.versionOf(older))
+        assertNull(Pairing.versionOf(legacy))
+        assertNull(Pairing.versionOf("not a ping advert"))
+
+        // A peer on another version is refused, and is not counted as "doing a different gesture".
+        assertFalse(Pairing.matches(mine, older))
+        assertEquals(1, Pairing.mismatchedPeerVersion(mapOf("e1" to older)))
+        assertEquals(1, Pairing.mismatchedPeerVersion(mapOf("e1" to legacy)))
+        assertEquals(0, Pairing.othersNearby(mine, mapOf("e1" to older)))
+        assertNull(Pairing.mismatchedPeerVersion(mapOf("e1" to same)))
+        assertNull(Pairing.mismatchedPeerVersion(emptyMap()))
     }
 
     @Test

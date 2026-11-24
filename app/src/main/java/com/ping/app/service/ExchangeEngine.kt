@@ -277,9 +277,9 @@ class ExchangeEngine(
     private fun updateOthers() {
         val code = gestureCode ?: return
         val others = Pairing.othersNearby(code, seen)
-        val legacy = Pairing.legacyNearby(seen)
-        current?.takeIf { it.othersNearby != others || it.legacyNearby != legacy }
-            ?.let { publish(it.copy(othersNearby = others, legacyNearby = legacy)) }
+        val peer = Pairing.mismatchedPeerVersion(seen)
+        current?.takeIf { it.othersNearby != others || it.peerProtocol != peer }
+            ?.let { publish(it.copy(othersNearby = others, peerProtocol = peer)) }
     }
 
     private fun handlePayload(endpointId: String, data: ByteArray) {
@@ -451,7 +451,7 @@ class ExchangeEngine(
 
     companion object {
         /** Bumped with the advertisement version so older builds never connect to this one. */
-        const val SERVICE_ID = "com.ping.app.swap.v2"
+        const val SERVICE_ID = "com.ping.app.swap.v" + Pairing.PROTOCOL_VERSION
         /** Pairing window — both people must be searching within this window. */
         const val WINDOW_SECONDS = 30
         private const val WINDOW_MS = WINDOW_SECONDS * 1000L

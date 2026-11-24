@@ -160,6 +160,19 @@ class ExchangeEngineTest {
     }
 
     @Test
+    fun `a phone on another protocol version is refused and no card is exchanged`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        // Same gesture bucket, different protocol version: it must never be dialled.
+        air.endpoint("old").startAdvertising("1:${Pairing.token(code)}|nonce", ExchangeEngine.SERVICE_ID)
+        await("outdated phone named") { a.engine.session.value?.peerProtocol == 1 }
+        Thread.sleep(1_000)
+        assertTrue(air.types("a", "old").isEmpty(), "frames went to a phone this build cannot talk to")
+        assertTrue(a.saved.isEmpty(), "a card crossed the version gap")
+        assertEquals(0, a.engine.session.value?.othersNearby ?: -1, "an outdated phone is not a different gesture")
+    }
+
+    @Test
     fun `a link stuck connecting times out`() {
         val a = peer("a", windowMs = 1_000).go()
         val b = peer("b")
