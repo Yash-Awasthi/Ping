@@ -30,7 +30,9 @@ import javax.inject.Inject
 class NearbyExchangeService : Service() {
 
     @Inject lateinit var transport: NearbyTransport
+
     @Inject lateinit var profileRepo: ProfileRepository
+
     @Inject lateinit var contactRepo: ContactRepository
 
     // Main is single-threaded, which the engine's state confinement relies on.
@@ -46,7 +48,11 @@ class NearbyExchangeService : Service() {
         NotificationChannels.ensureChannels(this)
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    override fun onStartCommand(
+        intent: Intent?,
+        flags: Int,
+        startId: Int,
+    ): Int {
         startForeground(NOTIF_ID, buildNotification(getString(R.string.notif_starting)))
         val code = intent?.getStringExtra(EXTRA_GESTURE_CODE)
         // An engine is bound to one gesture; a new one gets a fresh engine, not the old search.
@@ -55,17 +61,18 @@ class NearbyExchangeService : Service() {
             engine = null
             engineCode = null
         }
-        val e = engine ?: ExchangeEngine(
-            transport = transport,
-            scope = scope,
-            cardProvider = { Json.encodeToString(profileRepo.getOrCreate().toShareableMap(fields)).toByteArray() },
-            saveContact = contactRepo::saveReceived,
-            onStop = {
-                stopForeground(STOP_FOREGROUND_REMOVE)
-                stopSelf()
-            },
-            session = _session,
-        ).also { engine = it }
+        val e =
+            engine ?: ExchangeEngine(
+                transport = transport,
+                scope = scope,
+                cardProvider = { Json.encodeToString(profileRepo.getOrCreate().toShareableMap(fields)).toByteArray() },
+                saveContact = contactRepo::saveReceived,
+                onStop = {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                },
+                session = _session,
+            ).also { engine = it }
         e.scan()
         if (code != null) {
             intent.getStringArrayExtra(EXTRA_FIELDS)?.let { fields = it.toSet() }
@@ -82,7 +89,8 @@ class NearbyExchangeService : Service() {
     }
 
     private fun buildNotification(text: String) =
-        NotificationCompat.Builder(this, NotificationChannels.CHANNEL_EXCHANGE)
+        NotificationCompat
+            .Builder(this, NotificationChannels.CHANNEL_EXCHANGE)
             .setContentTitle(getString(R.string.notif_title))
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notification)
@@ -96,6 +104,7 @@ class NearbyExchangeService : Service() {
         const val WINDOW_SECONDS = ExchangeEngine.WINDOW_SECONDS
 
         private val _session = MutableStateFlow<ExchangeSession?>(null)
+
         /** Latest session state, observed by the Exchange screen. */
         val session: StateFlow<ExchangeSession?> = _session
 
@@ -105,10 +114,15 @@ class NearbyExchangeService : Service() {
         }
 
         /** Start a swap keyed to the locked [gestureCode], sharing only the card [fields]. */
-        fun start(context: Context, gestureCode: String, fields: Set<String> = Profile.FIELDS) {
-            val intent = Intent(context, NearbyExchangeService::class.java)
-                .putExtra(EXTRA_GESTURE_CODE, gestureCode)
-                .putExtra(EXTRA_FIELDS, fields.toTypedArray())
+        fun start(
+            context: Context,
+            gestureCode: String,
+            fields: Set<String> = Profile.FIELDS,
+        ) {
+            val intent =
+                Intent(context, NearbyExchangeService::class.java)
+                    .putExtra(EXTRA_GESTURE_CODE, gestureCode)
+                    .putExtra(EXTRA_FIELDS, fields.toTypedArray())
             context.startForegroundService(intent)
         }
 
@@ -118,6 +132,8 @@ class NearbyExchangeService : Service() {
         }
 
         /** Reset the shared session state (e.g. when leaving the exchange screen). */
-        fun clearSession() { _session.value = null }
+        fun clearSession() {
+            _session.value = null
+        }
     }
 }

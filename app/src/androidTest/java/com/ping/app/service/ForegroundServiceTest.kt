@@ -32,8 +32,11 @@ class ForegroundServiceTest {
     fun allowNotifications() {
         if (Build.VERSION.SDK_INT < 33) return
         // Without this the service still starts but posts nothing, and the check proves less.
-        val grant = InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
+        val grant =
+            InstrumentationRegistry
+                .getInstrumentation()
+                .uiAutomation
+                .executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         ParcelFileDescriptor.AutoCloseInputStream(grant).use { it.readBytes() }
     }
 
@@ -105,14 +108,20 @@ class ForegroundServiceTest {
 
     /** Only the caller's own services are reported on API 26+, which is exactly what this checks. */
     @Suppress("DEPRECATION")
-    private fun running(cls: Class<*>): Boolean =        context.getSystemService(ActivityManager::class.java)
+    private fun running(cls: Class<*>): Boolean =
+        context
+            .getSystemService(ActivityManager::class.java)
             .getRunningServices(Int.MAX_VALUE)
             .any { it.service.className == cls.name }
 
     private fun notified(id: Int): Boolean =
         context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
 
-    private fun await(what: String, ms: Long = 10_000, cond: () -> Boolean) {
+    private fun await(
+        what: String,
+        ms: Long = 10_000,
+        cond: () -> Boolean,
+    ) {
         val end = System.currentTimeMillis() + ms
         while (!cond()) {
             if (System.currentTimeMillis() > end) throw AssertionError("timed out waiting for $what")

@@ -24,7 +24,9 @@ object TransportModule {
 
     @Provides
     @Singleton
-    fun provideNearbyTransport(@ApplicationContext context: Context): NearbyTransport =
+    fun provideNearbyTransport(
+        @ApplicationContext context: Context,
+    ): NearbyTransport =
         // L2CAP channels need API 29, so older phones without Play Services have no transport.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || hasPlayServices(context)) {
             NearbyConnectionsTransport(context)

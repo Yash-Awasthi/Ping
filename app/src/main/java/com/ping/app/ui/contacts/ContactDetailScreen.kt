@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import androidx.core.net.toUri
 import android.provider.ContactsContract
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -33,11 +32,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,11 +47,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
@@ -77,7 +76,10 @@ fun ContactDetailScreen(
         if (editing) {
             EditContactDialog(
                 contact = c,
-                onSave = { viewModel.save(it); editing = false },
+                onSave = {
+                    viewModel.save(it)
+                    editing = false
+                },
                 onDismiss = { editing = false },
             )
         }
@@ -88,7 +90,10 @@ fun ContactDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
@@ -99,10 +104,11 @@ fun ContactDetailScreen(
             )
 
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(24.dp)
+                        .verticalScroll(rememberScrollState()),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -116,13 +122,16 @@ fun ContactDetailScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
-                        text = stringResource(
-                            R.string.contact_swapped_on,
-                            DateUtils.formatDateTime(
-                                context, c.receivedAt,
-                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME,
+                        text =
+                            stringResource(
+                                R.string.contact_swapped_on,
+                                DateUtils.formatDateTime(
+                                    context,
+                                    c.receivedAt,
+                                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or
+                                        DateUtils.FORMAT_SHOW_TIME,
+                                ),
                             ),
-                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -130,13 +139,14 @@ fun ContactDetailScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                val details = buildList {
-                    if (c.phone.isNotBlank()) add(stringResource(R.string.contact_label_phone) to c.phone)
-                    if (c.email.isNotBlank()) add(stringResource(R.string.contact_label_email) to c.email)
-                    if (c.social.isNotBlank()) add(stringResource(R.string.contact_label_social) to c.social)
-                    if (c.note.isNotBlank()) add(stringResource(R.string.contact_label_note) to c.note)
-                    if (c.memo.isNotBlank()) add(stringResource(R.string.contact_label_memo) to c.memo)
-                }
+                val details =
+                    buildList {
+                        if (c.phone.isNotBlank()) add(stringResource(R.string.contact_label_phone) to c.phone)
+                        if (c.email.isNotBlank()) add(stringResource(R.string.contact_label_email) to c.email)
+                        if (c.social.isNotBlank()) add(stringResource(R.string.contact_label_social) to c.social)
+                        if (c.note.isNotBlank()) add(stringResource(R.string.contact_label_note) to c.note)
+                        if (c.memo.isNotBlank()) add(stringResource(R.string.contact_label_memo) to c.memo)
+                    }
                 PingCard {
                     details.forEachIndexed { i, (label, value) ->
                         if (i > 0) Spacer(modifier = Modifier.height(12.dp))
@@ -185,8 +195,10 @@ fun ContactDetailScreen(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = {
-                            val text = listOf(c.displayName, c.phone, c.email, c.social, c.note)
-                                .filter { it.isNotBlank() }.joinToString("\n")
+                            val text =
+                                listOf(c.displayName, c.phone, c.email, c.social, c.note)
+                                    .filter { it.isNotBlank() }
+                                    .joinToString("\n")
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cm.setPrimaryClip(ClipData.newPlainText("Contact", text))
                             Toast.makeText(context, R.string.contact_copied, Toast.LENGTH_SHORT).show()
@@ -203,11 +215,16 @@ fun ContactDetailScreen(
                     ) {
                         Icon(
                             if (c.isFavorite) Icons.Default.Star else StarOutline,
-                            contentDescription = stringResource(
-                                if (c.isFavorite) R.string.favourite_remove else R.string.favourite_add,
-                            ),
-                            tint = if (c.isFavorite) MaterialTheme.colorScheme.primary
-                                   else MaterialTheme.colorScheme.onSurfaceVariant,
+                            contentDescription =
+                                stringResource(
+                                    if (c.isFavorite) R.string.favourite_remove else R.string.favourite_add,
+                                ),
+                            tint =
+                                if (c.isFavorite) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
                         )
                     }
                 }
@@ -217,13 +234,14 @@ fun ContactDetailScreen(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(
                         onClick = {
-                            val insert = Intent(ContactsContract.Intents.Insert.ACTION).apply {
-                                type = ContactsContract.RawContacts.CONTENT_TYPE
-                                putExtra(ContactsContract.Intents.Insert.NAME, c.displayName)
-                                putExtra(ContactsContract.Intents.Insert.PHONE, c.phone)
-                                putExtra(ContactsContract.Intents.Insert.EMAIL, c.email)
-                                putExtra(ContactsContract.Intents.Insert.NOTES, c.note)
-                            }
+                            val insert =
+                                Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                                    type = ContactsContract.RawContacts.CONTENT_TYPE
+                                    putExtra(ContactsContract.Intents.Insert.NAME, c.displayName)
+                                    putExtra(ContactsContract.Intents.Insert.PHONE, c.phone)
+                                    putExtra(ContactsContract.Intents.Insert.EMAIL, c.email)
+                                    putExtra(ContactsContract.Intents.Insert.NOTES, c.note)
+                                }
                             runCatching { context.startActivity(insert) }
                         },
                         modifier = Modifier.weight(1f),
@@ -233,10 +251,11 @@ fun ContactDetailScreen(
                     Spacer(modifier = Modifier.weight(0.1f))
                     OutlinedButton(
                         onClick = {
-                            val send = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/x-vcard"
-                                putExtra(Intent.EXTRA_TEXT, c.toVCard())
-                            }
+                            val send =
+                                Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/x-vcard"
+                                    putExtra(Intent.EXTRA_TEXT, c.toVCard())
+                                }
                             runCatching { context.startActivity(Intent.createChooser(send, null)) }
                         },
                         modifier = Modifier.weight(1f),
@@ -252,9 +271,10 @@ fun ContactDetailScreen(
                         viewModel.deleteContact(c)
                         onBack()
                     },
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
+                    colors =
+                        ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Icon(Icons.Default.Delete, contentDescription = null)
@@ -266,29 +286,39 @@ fun ContactDetailScreen(
 }
 
 // Material's star_border; the core icon set only ships the filled star.
-private val StarOutline: ImageVector = ImageVector.Builder("StarOutline", 24.dp, 24.dp, 24f, 24f)
-    .addPath(
-        addPathNodes(
-            "M22,9.24l-7.19,-0.62L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21 12,17.27 18.18,21l-1.63,-7.03L22,9.24z" +
-                "M12,15.4l-3.76,2.27 1,-4.28 -3.32,-2.88 4.38,-0.38L12,6.1l1.71,4.04 4.38,0.38 -3.32,2.88 1,4.28L12,15.4z",
-        ),
-        fill = SolidColor(Color.Black),
-    )
-    .build()
+private val StarOutline: ImageVector =
+    ImageVector
+        .Builder("StarOutline", 24.dp, 24.dp, 24f, 24f)
+        .addPath(
+            addPathNodes(
+                "M22,9.24l-7.19,-0.62L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21 12,17.27 18.18,21l-1.63,-7.03L22,9.24z" +
+                    "M12,15.4l-3.76,2.27 1,-4.28 -3.32,-2.88 4.38,-0.38L12,6.1l1.71,4.04 4.38,0.38 -3.32,2.88 1,4.28L12,15.4z",
+            ),
+            fill = SolidColor(Color.Black),
+        ).build()
 
 /** Edits every card field plus the private memo; blank cards cannot be saved. */
 @Composable
-private fun EditContactDialog(contact: Contact, onSave: (Contact) -> Unit, onDismiss: () -> Unit) {
+private fun EditContactDialog(
+    contact: Contact,
+    onSave: (Contact) -> Unit,
+    onDismiss: () -> Unit,
+) {
     var name by remember { mutableStateOf(contact.displayName) }
     var phone by remember { mutableStateOf(contact.phone) }
     var email by remember { mutableStateOf(contact.email) }
     var social by remember { mutableStateOf(contact.social) }
     var note by remember { mutableStateOf(contact.note) }
     var memo by remember { mutableStateOf(contact.memo) }
-    val updated = contact.copy(
-        displayName = name.trim(), phone = phone.trim(), email = email.trim(),
-        social = social.trim(), note = note.trim(), memo = memo.trim(),
-    )
+    val updated =
+        contact.copy(
+            displayName = name.trim(),
+            phone = phone.trim(),
+            email = email.trim(),
+            social = social.trim(),
+            note = note.trim(),
+            memo = memo.trim(),
+        )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.contact_edit_title)) },

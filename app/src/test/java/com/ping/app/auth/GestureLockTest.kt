@@ -13,7 +13,10 @@ class GestureLockTest {
     private val peace = GestureFingerprint(fingerMask = 0b00110, angleBucket = 0, gaps = 1)
 
     /** Frame (1-based) the lock fires on and the code it locks, holding [peace] with the side settling at [settleAt]. */
-    private fun hold(settleAt: Int?, hand: Hand = Hand.RIGHT): Pair<Int, String> {
+    private fun hold(
+        settleAt: Int?,
+        hand: Hand = Hand.RIGHT,
+    ): Pair<Int, String> {
         val lock = GestureLock()
         for (frame in 1..40) {
             val fp = peace.copy(hand = if (settleAt != null && frame >= settleAt) hand else null)
@@ -46,7 +49,10 @@ class GestureLockTest {
         var locked: Pair<Int, String>? = null
         for (frame in 1..20) {
             val fp = peace.copy(hand = side.update(true, true))
-            lock.update(fp, null, still = true)?.let { locked = frame to it.code; break }
+            lock.update(fp, null, still = true)?.let {
+                locked = frame to it.code
+                break
+            }
         }
         assertEquals(GestureLock.COMMIT_FRAMES to peace.copy(hand = Hand.RIGHT).code, locked)
     }
@@ -55,7 +61,9 @@ class GestureLockTest {
     fun `a hand flipping sides restarts the count`() {
         val lock = GestureLock()
         repeat(4) { assertNull(lock.update(peace.copy(hand = Hand.RIGHT), null, still = true)) }
-        repeat(GestureLock.COMMIT_FRAMES - 1) { assertNull(lock.update(peace.copy(hand = Hand.LEFT), null, still = true)) }
+        repeat(
+            GestureLock.COMMIT_FRAMES - 1,
+        ) { assertNull(lock.update(peace.copy(hand = Hand.LEFT), null, still = true)) }
         assertEquals(peace.copy(hand = Hand.LEFT), lock.update(peace.copy(hand = Hand.LEFT), null, still = true))
     }
 

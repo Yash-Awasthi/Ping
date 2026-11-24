@@ -4,30 +4,30 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +51,10 @@ fun PingCard(
 
 /** Small uppercase heading above a group. */
 @Composable
-fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
     Text(
         text = text.uppercase(),
         style = MaterialTheme.typography.labelMedium,
@@ -62,12 +65,17 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Gradient circle with the first letters of [name]. */
 @Composable
-fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 44.dp) {
+fun Avatar(
+    name: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+) {
     Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(BrandBrush),
+        modifier =
+            modifier
+                .size(size)
+                .clip(CircleShape)
+                .background(BrandBrush),
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -106,9 +114,10 @@ fun ModeTile(
         border = BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
     ) {
         Column(
-            modifier = Modifier
-                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent)))
-                .padding(14.dp),
+            modifier =
+                Modifier
+                    .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), Color.Transparent)))
+                    .padding(14.dp),
         ) {
             Box(
                 modifier = Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.22f)),
@@ -131,13 +140,19 @@ fun ModeTile(
 
 /** Brand-gradient banner that opens a screen: a title and a short line under it. */
 @Composable
-fun HeroBanner(title: String, subtitle: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
+fun HeroBanner(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
     Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.large)
-            .background(BrandBrush)
-            .padding(16.dp),
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(BrandBrush)
+                .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White)
@@ -148,16 +163,25 @@ fun HeroBanner(title: String, subtitle: String, modifier: Modifier = Modifier, c
 
 /** Rounded square with a file's extension, coloured by kind, so a list is scannable by type. */
 @Composable
-fun FileBadge(name: String, modifier: Modifier = Modifier) {
-    val ext = name.substringAfterLast('.', "").take(4).uppercase().ifEmpty { "FILE" }
-    val color = when (ext) {
-        "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> Color(0xFF34D399)
-        "MP4", "MOV", "MKV", "WEBM" -> Color(0xFFF472B6)
-        "MP3", "M4A", "WAV", "FLAC", "OGG" -> Color(0xFFFBBF24)
-        "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> Color(0xFF60A5FA)
-        "ZIP", "RAR", "7Z", "APK" -> Color(0xFFA78BFA)
-        else -> Color(0xFF94A3B8)
-    }
+fun FileBadge(
+    name: String,
+    modifier: Modifier = Modifier,
+) {
+    val ext =
+        name
+            .substringAfterLast('.', "")
+            .take(4)
+            .uppercase()
+            .ifEmpty { "FILE" }
+    val color =
+        when (ext) {
+            "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> Color(0xFF34D399)
+            "MP4", "MOV", "MKV", "WEBM" -> Color(0xFFF472B6)
+            "MP3", "M4A", "WAV", "FLAC", "OGG" -> Color(0xFFFBBF24)
+            "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> Color(0xFF60A5FA)
+            "ZIP", "RAR", "7Z", "APK" -> Color(0xFFA78BFA)
+            else -> Color(0xFF94A3B8)
+        }
     Box(
         modifier = modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(color.copy(alpha = 0.2f)),
         contentAlignment = Alignment.Center,
@@ -165,4 +189,3 @@ fun FileBadge(name: String, modifier: Modifier = Modifier) {
         Text(ext, color = color, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
     }
 }
-

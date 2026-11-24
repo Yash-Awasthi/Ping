@@ -17,7 +17,11 @@ class CryptoUtilsTest {
     private val key = SecretKeySpec(ByteArray(32) { it.toByte() }, "AES")
 
     private fun hex(s: String) = s.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-    private fun range(from: Int, to: Int) = (from..to).map { it.toByte() }.toByteArray()
+
+    private fun range(
+        from: Int,
+        to: Int,
+    ) = (from..to).map { it.toByte() }.toByteArray()
 
     // RFC 5869 appendix A.1 and A.2; only the first 32 bytes, since the key uses one block.
     @Test

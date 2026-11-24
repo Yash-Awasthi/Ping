@@ -44,8 +44,14 @@ data class Contact(
 
     /** vCard 3.0 text for sharing; values are escaped per RFC 2426 so a card cannot inject fields. */
     fun toVCard(): String {
-        fun esc(v: String) = v.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,")
-            .replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
+        fun esc(v: String) =
+            v
+                .replace("\\", "\\\\")
+                .replace(";", "\\;")
+                .replace(",", "\\,")
+                .replace("\r\n", "\\n")
+                .replace("\n", "\\n")
+                .replace("\r", "\\n")
         return buildString {
             append("BEGIN:VCARD\r\nVERSION:3.0\r\n")
             val fn = displayName.ifBlank { email.ifBlank { phone.ifBlank { social } } }
@@ -68,15 +74,24 @@ data class Contact(
          */
         fun fromVCards(text: String): List<Contact> {
             // Folded lines continue with a leading space or tab.
-            val folded = text.replace("\r\n", "\n").replace("\r", "\n")
-                .replace(Regex("\n[ \t]"), "").split('\n')
+            val folded =
+                text
+                    .replace("\r\n", "\n")
+                    .replace("\r", "\n")
+                    .replace(Regex("\n[ \t]"), "")
+                    .split('\n')
             // vCard 2.1 quoted-printable values wrap with a soft '=' at the line end.
             val lines = mutableListOf<String>()
             for (line in folded) {
                 val prev = lines.lastOrNull()
-                if (prev != null && prev.endsWith('=') && prev.substringBefore(':').contains("QUOTED-PRINTABLE", true)) {
+                if (prev != null &&
+                    prev.endsWith('=') &&
+                    prev.substringBefore(':').contains("QUOTED-PRINTABLE", true)
+                ) {
                     lines[lines.size - 1] = prev.dropLast(1) + line
-                } else lines += line
+                } else {
+                    lines += line
+                }
             }
             val cards = mutableListOf<Contact>()
             var fields: MutableMap<String, String>? = null
@@ -89,16 +104,23 @@ data class Contact(
                     key == "BEGIN" && raw.equals("VCARD", true) -> fields = mutableMapOf()
                     key == "END" && raw.equals("VCARD", true) -> {
                         fields?.let { f ->
-                            val name = f["FN"] ?: f["N"]?.split(';')?.let { n ->
-                                listOf(n.getOrNull(1), n.getOrNull(0)).filterNot { it.isNullOrBlank() }.joinToString(" ")
-                            }.orEmpty()
-                            val c = Contact(
-                                displayName = name.trim(),
-                                phone = f["TEL"].orEmpty().removePrefix("tel:").trim(),
-                                email = f["EMAIL"].orEmpty().trim(),
-                                social = f["URL"].orEmpty().trim(),
-                                note = f["NOTE"].orEmpty().trim(),
-                            )
+                            val name =
+                                f["FN"] ?: f["N"]
+                                    ?.split(';')
+                                    ?.let { n ->
+                                        listOf(
+                                            n.getOrNull(1),
+                                            n.getOrNull(0),
+                                        ).filterNot { it.isNullOrBlank() }.joinToString(" ")
+                                    }.orEmpty()
+                            val c =
+                                Contact(
+                                    displayName = name.trim(),
+                                    phone = f["TEL"].orEmpty().removePrefix("tel:").trim(),
+                                    email = f["EMAIL"].orEmpty().trim(),
+                                    social = f["URL"].orEmpty().trim(),
+                                    note = f["NOTE"].orEmpty().trim(),
+                                )
                             if (!c.isEmptyCard) cards += c
                         }
                         fields = null
@@ -107,7 +129,11 @@ data class Contact(
                     else -> {
                         val f = fields ?: continue
                         if (key !in setOf("FN", "N", "TEL", "EMAIL", "URL", "NOTE") || key in f) continue
-                        val qp = params.any { it.equals("ENCODING=QUOTED-PRINTABLE", true) || it.equals("QUOTED-PRINTABLE", true) }
+                        val qp =
+                            params.any {
+                                it.equals("ENCODING=QUOTED-PRINTABLE", true) ||
+                                    it.equals("QUOTED-PRINTABLE", true)
+                            }
                         val value = if (qp) decodeQuotedPrintable(raw) else raw
                         f[key] = if (key == "N") value else unescape(value)
                     }
@@ -116,26 +142,34 @@ data class Contact(
             return cards
         }
 
-        private fun unescape(v: String): String = buildString {
-            var i = 0
-            while (i < v.length) {
-                val ch = v[i]
-                if (ch == '\\' && i + 1 < v.length) {
-                    val next = v[i + 1]
-                    append(if (next == 'n' || next == 'N') '\n' else next)
-                    i += 2
-                } else {
-                    append(ch); i++
+        private fun unescape(v: String): String =
+            buildString {
+                var i = 0
+                while (i < v.length) {
+                    val ch = v[i]
+                    if (ch == '\\' && i + 1 < v.length) {
+                        val next = v[i + 1]
+                        append(if (next == 'n' || next == 'N') '\n' else next)
+                        i += 2
+                    } else {
+                        append(ch)
+                        i++
+                    }
                 }
             }
-        }
 
         private fun decodeQuotedPrintable(v: String): String {
             val out = java.io.ByteArrayOutputStream()
             var i = 0
             while (i < v.length) {
                 val hex = if (v[i] == '=' && i + 2 < v.length) v.substring(i + 1, i + 3).toIntOrNull(16) else null
-                if (hex != null) { out.write(hex); i += 3 } else { out.write(v[i].toString().toByteArray()); i++ }
+                if (hex != null) {
+                    out.write(hex)
+                    i += 3
+                } else {
+                    out.write(v[i].toString().toByteArray())
+                    i++
+                }
             }
             return out.toString(Charsets.UTF_8.name())
         }

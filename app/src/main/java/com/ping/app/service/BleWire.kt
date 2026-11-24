@@ -30,11 +30,13 @@ internal object BleWire {
     const val T_BYTES: Byte = 4
     const val T_CHUNK: Byte = 5
     const val T_END: Byte = 6
+
     /** Ends a stream the sender could not finish; the reader sees an IOException, not EOF. */
     const val T_ABORT: Byte = 7
 
     const val MAX_BYTES = 1 shl 20
     private const val MAX_BLOB = MAX_BYTES + 64
+
     /** Caps what an unauthenticated peer can make us buffer: a P-256 key is 91 bytes, a hello at most 81. */
     const val HANDSHAKE_BLOB = 256
     const val MAX_NAME_BYTES = 64
@@ -44,7 +46,10 @@ internal object BleWire {
 
     fun serviceUuid(serviceId: String): UUID = UUID.nameUUIDFromBytes(serviceId.toByteArray(Charsets.UTF_8))
 
-    fun packAdvert(psm: Int, name: String): ByteArray {
+    fun packAdvert(
+        psm: Int,
+        name: String,
+    ): ByteArray {
         require(psm in 1..0xFFFF) { "psm out of range: $psm" }
         return byteArrayOf((psm shr 8).toByte(), psm.toByte()) + name.toByteArray(Charsets.UTF_8)
     }
@@ -60,31 +65,46 @@ internal object BleWire {
     fun fitsLegacy(advert: ByteArray): Boolean = advert.size <= LEGACY_ROOM
 
     /** Unflushed writes let a buffered stream coalesce the length and its blob into one L2CAP SDU. */
-    fun writeBlob(out: DataOutputStream, blob: ByteArray, flush: Boolean = true) {
+    fun writeBlob(
+        out: DataOutputStream,
+        blob: ByteArray,
+        flush: Boolean = true,
+    ) {
         out.writeInt(blob.size)
         out.write(blob)
         if (flush) out.flush()
     }
 
-    fun readBlob(input: DataInputStream, max: Int = MAX_BLOB): ByteArray {
+    fun readBlob(
+        input: DataInputStream,
+        max: Int = MAX_BLOB,
+    ): ByteArray {
         val n = input.readInt()
         if (n !in 1..max) throw IOException("bad frame length $n")
         return ByteArray(n).also(input::readFully)
     }
 
-    class Session(val cipher: LinkCipher, val token: ByteArray)
+    class Session(
+        val cipher: LinkCipher,
+        val token: ByteArray,
+    )
 
     /** Unauthenticated ECDH; [Session.token] is what both phones bind their app-layer check to. */
-    fun handshake(input: DataInputStream, out: DataOutputStream, initiator: Boolean): Session {
+    fun handshake(
+        input: DataInputStream,
+        out: DataOutputStream,
+        initiator: Boolean,
+    ): Session {
         val keys = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
         val mine = keys.public.encoded
         writeBlob(out, mine)
         val theirs = readBlob(input, HANDSHAKE_BLOB)
-        val shared = KeyAgreement.getInstance("ECDH").run {
-            init(keys.private)
-            doPhase(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(theirs)), true)
-            generateSecret()
-        }
+        val shared =
+            KeyAgreement.getInstance("ECDH").run {
+                init(keys.private)
+                doPhase(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(theirs)), true)
+                generateSecret()
+            }
         val token = MessageDigest.getInstance("SHA-256").digest(if (initiator) mine + theirs else theirs + mine)
         val i2r = CryptoUtils.hkdfSha256(shared, token, "ping-l2cap-i2r".toByteArray())
         val r2i = CryptoUtils.hkdfSha256(shared, token, "ping-l2cap-r2i".toByteArray())
@@ -92,14 +112,36 @@ internal object BleWire {
         return Session(if (initiator) LinkCipher(i2r, r2i) else LinkCipher(r2i, i2r), token)
     }
 
-    fun message(type: Byte, body: ByteArray = ByteArray(0)): ByteArray = byteArrayOf(type) + body
+    fun message(
+        type: Byte,
+        body: ByteArray = ByteArray(0),
+    ): ByteArray = byteArrayOf(type) + body
 
-    fun chunk(streamId: Int, data: ByteArray, len: Int): ByteArray =
-        ByteBuffer.allocate(5 + len).put(T_CHUNK).putInt(streamId).put(data, 0, len).array()
+    fun chunk(
+        streamId: Int,
+        data: ByteArray,
+        len: Int,
+    ): ByteArray =
+        ByteBuffer
+            .allocate(5 + len)
+            .put(T_CHUNK)
+            .putInt(streamId)
+            .put(data, 0, len)
+            .array()
 
-    fun end(streamId: Int): ByteArray = ByteBuffer.allocate(5).put(T_END).putInt(streamId).array()
+    fun end(streamId: Int): ByteArray =
+        ByteBuffer
+            .allocate(5)
+            .put(T_END)
+            .putInt(streamId)
+            .array()
 
-    fun abort(streamId: Int): ByteArray = ByteBuffer.allocate(5).put(T_ABORT).putInt(streamId).array()
+    fun abort(streamId: Int): ByteArray =
+        ByteBuffer
+            .allocate(5)
+            .put(T_ABORT)
+            .putInt(streamId)
+            .array()
 
     /** Stream id of a chunk, end or abort frame. */
     fun streamId(msg: ByteArray): Int {
@@ -121,9 +163,13 @@ internal object BleWire {
  * AES-256-GCM with implicit counter nonces. The channel is reliable and ordered, so a
  * replayed, dropped or reordered blob fails authentication instead of being accepted.
  */
-internal class LinkCipher(sendKey: ByteArray, recvKey: ByteArray) {
+internal class LinkCipher(
+    sendKey: ByteArray,
+    recvKey: ByteArray,
+) {
     private val send = SecretKeySpec(sendKey, "AES")
     private val recv = SecretKeySpec(recvKey, "AES")
+
     // One instance per direction, re-initialised per frame: every init gets the next counter nonce.
     private val sealer = Cipher.getInstance(GCM)
     private val opener = Cipher.getInstance(GCM)
@@ -131,11 +177,19 @@ internal class LinkCipher(sendKey: ByteArray, recvKey: ByteArray) {
     private var received = 0L
 
     @Synchronized
-    fun seal(plain: ByteArray): ByteArray = sealer.run { init(Cipher.ENCRYPT_MODE, send, nonce(sent++)); doFinal(plain) }
+    fun seal(plain: ByteArray): ByteArray =
+        sealer.run {
+            init(Cipher.ENCRYPT_MODE, send, nonce(sent++))
+            doFinal(plain)
+        }
 
     @Synchronized
     fun open(blob: ByteArray): ByteArray =
-        opener.run { init(Cipher.DECRYPT_MODE, recv, nonce(received)); doFinal(blob) }.also { received++ }
+        opener
+            .run {
+                init(Cipher.DECRYPT_MODE, recv, nonce(received))
+                doFinal(blob)
+            }.also { received++ }
 
     private fun nonce(counter: Long) = GCMParameterSpec(128, ByteBuffer.allocate(12).putLong(4, counter).array())
 

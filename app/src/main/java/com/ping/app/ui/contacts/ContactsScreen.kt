@@ -6,16 +6,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
-import com.ping.app.ui.components.SectionLabel
-import com.ping.app.ui.theme.BrandBrush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,18 +13,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,20 +43,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.launch
 import com.ping.app.R
 import com.ping.app.model.Contact
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.PingCard
+import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
+import kotlinx.coroutines.launch
 
 @Composable
 fun ContactsScreen(
@@ -73,18 +73,22 @@ fun ContactsScreen(
     val contacts by viewModel.contacts.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(viewModel::importVCards)
-    }
-    val backupWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let(viewModel::backUp)
-    }
-    val sealedWriter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
-        if (uri != null) viewModel.backUpSealed(uri) else viewModel.setBackupPassphrase(null)
-    }
-    val backupReader = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let(viewModel::restore)
-    }
+    val importer =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let(viewModel::importVCards)
+        }
+    val backupWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            uri?.let(viewModel::backUp)
+        }
+    val sealedWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+            if (uri != null) viewModel.backUpSealed(uri) else viewModel.setBackupPassphrase(null)
+        }
+    val backupReader =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            uri?.let(viewModel::restore)
+        }
     var menuOpen by remember { mutableStateOf(false) }
     var askBackupPassphrase by remember { mutableStateOf(false) }
     var lockedBackup by remember { mutableStateOf<Pair<android.net.Uri, Boolean>?>(null) }
@@ -94,8 +98,13 @@ fun ContactsScreen(
         launch { viewModel.locked.collect { lockedBackup = it } }
         launch {
             viewModel.imported.collect { n ->
-                toast(if (n < 0) resources.getString(R.string.contacts_import_failed)
-                else resources.getQuantityString(R.plurals.contacts_imported, n, n))
+                toast(
+                    if (n < 0) {
+                        resources.getString(R.string.contacts_import_failed)
+                    } else {
+                        resources.getQuantityString(R.plurals.contacts_imported, n, n)
+                    },
+                )
             }
         }
         launch {
@@ -104,8 +113,13 @@ fun ContactsScreen(
             }
         }
         viewModel.restored.collect { n ->
-            toast(if (n < 0) resources.getString(R.string.contacts_restore_failed)
-            else resources.getQuantityString(R.plurals.contacts_restored, n, n))
+            toast(
+                if (n < 0) {
+                    resources.getString(R.string.contacts_restore_failed)
+                } else {
+                    resources.getQuantityString(R.plurals.contacts_restored, n, n)
+                },
+            )
         }
     }
 
@@ -117,14 +131,16 @@ fun ContactsScreen(
             shape = MaterialTheme.shapes.extraLarge,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             placeholder = { Text(stringResource(R.string.contacts_search_hint)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 12.dp),
         )
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -138,7 +154,10 @@ fun ContactsScreen(
             }
             if (contacts.isNotEmpty()) {
                 TextButton(onClick = { shareVCards(context, contacts) }) {
-                    Text(pluralStringResource(R.plurals.contacts_export_all, contacts.size, contacts.size), color = PingCyan)
+                    Text(
+                        pluralStringResource(R.plurals.contacts_export_all, contacts.size, contacts.size),
+                        color = PingCyan,
+                    )
                 }
             }
             Box {
@@ -148,11 +167,17 @@ fun ContactsScreen(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.contacts_backup)) },
-                        onClick = { menuOpen = false; askBackupPassphrase = true },
+                        onClick = {
+                            menuOpen = false
+                            askBackupPassphrase = true
+                        },
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.contacts_restore)) },
-                        onClick = { menuOpen = false; backupReader.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) },
+                        onClick = {
+                            menuOpen = false
+                            backupReader.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                        },
                     )
                 }
             }
@@ -168,7 +193,13 @@ fun ContactsScreen(
             onConfirm = { pass ->
                 askBackupPassphrase = false
                 viewModel.setBackupPassphrase(pass.takeIf { it.isNotEmpty() })
-                if (pass.isEmpty()) backupWriter.launch("Ping-backup.json") else sealedWriter.launch("Ping-backup.pingseal")
+                if (pass.isEmpty()) {
+                    backupWriter.launch(
+                        "Ping-backup.json",
+                    )
+                } else {
+                    sealedWriter.launch("Ping-backup.pingseal")
+                }
             },
             onDismiss = { askBackupPassphrase = false },
         )
@@ -178,7 +209,10 @@ fun ContactsScreen(
             title = R.string.restore_passphrase_title,
             message = R.string.restore_passphrase_message,
             wrong = wrong,
-            onConfirm = { pass -> lockedBackup = null; viewModel.restore(uri, pass) },
+            onConfirm = { pass ->
+                lockedBackup = null
+                viewModel.restore(uri, pass)
+            },
             onDismiss = { lockedBackup = null },
         )
     }
@@ -209,9 +243,12 @@ private fun PassphraseDialog(
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     isError = wrong,
-                    supportingText = if (wrong) {
-                        { Text(stringResource(R.string.restore_passphrase_wrong)) }
-                    } else null,
+                    supportingText =
+                        if (wrong) {
+                            { Text(stringResource(R.string.restore_passphrase_wrong)) }
+                        } else {
+                            null
+                        },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -235,9 +272,10 @@ private fun ContactList(
 ) {
     if (contacts.isEmpty()) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -245,13 +283,19 @@ private fun ContactList(
                     modifier = Modifier.size(72.dp).clip(CircleShape).background(BrandBrush),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Default.Person, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp))
+                    Icon(
+                        Icons.Default.Person,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(36.dp),
+                    )
                 }
                 Spacer(Modifier.height(16.dp))
                 Text(
-                    text = stringResource(
-                        if (query.isBlank()) R.string.empty_contacts else R.string.contacts_no_results,
-                    ),
+                    text =
+                        stringResource(
+                            if (query.isBlank()) R.string.empty_contacts else R.string.contacts_no_results,
+                        ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -263,7 +307,9 @@ private fun ContactList(
         val rest = remember(contacts, query) { if (query.isBlank()) contacts.filterNot { it.isFavorite } else contacts }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            contentPadding =
+                androidx.compose.foundation.layout
+                    .PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (query.isBlank() && favourites.isNotEmpty()) {
@@ -320,9 +366,14 @@ private fun ContactItem(
                     Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
                 }
                 Text(
-                    text = DateUtils.getRelativeTimeSpanString(
-                        contact.receivedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_RELATIVE,
-                    ).toString(),
+                    text =
+                        DateUtils
+                            .getRelativeTimeSpanString(
+                                contact.receivedAt,
+                                System.currentTimeMillis(),
+                                DateUtils.MINUTE_IN_MILLIS,
+                                DateUtils.FORMAT_ABBREV_RELATIVE,
+                            ).toString(),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

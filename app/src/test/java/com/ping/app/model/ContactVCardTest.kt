@@ -28,7 +28,14 @@ class ContactVCardTest {
         note: String = "",
     ) = Contact(displayName = displayName, phone = phone, email = email, social = social, note = note)
 
-    private fun assertCard(c: Contact, displayName: String, phone: String = "", email: String = "", social: String = "", note: String = "") {
+    private fun assertCard(
+        c: Contact,
+        displayName: String,
+        phone: String = "",
+        email: String = "",
+        social: String = "",
+        note: String = "",
+    ) {
         assertEquals(displayName, c.displayName, "display name")
         assertEquals(phone, c.phone, "phone")
         assertEquals(email, c.email, "email")
@@ -119,18 +126,19 @@ class ContactVCardTest {
 
     @Test
     fun `export matches the golden file byte for byte`() {
-        val contacts = listOf(
-            card(
-                displayName = "Aditya Sharma, PhD",
-                phone = "+91 98765 43210",
-                email = "aditya@example.com",
-                social = "https://example.com/aditya",
-                note = "Met at the conference\nSecond line; ok",
-            ),
-            card(displayName = "आदित्य शर्मा"),
-            card(displayName = "", phone = "+1 415 555 0142", email = "x@y.example"),
-            card(displayName = "Semi; colon, comma\\back"),
-        )
+        val contacts =
+            listOf(
+                card(
+                    displayName = "Aditya Sharma, PhD",
+                    phone = "+91 98765 43210",
+                    email = "aditya@example.com",
+                    social = "https://example.com/aditya",
+                    note = "Met at the conference\nSecond line; ok",
+                ),
+                card(displayName = "आदित्य शर्मा"),
+                card(displayName = "", phone = "+1 415 555 0142", email = "x@y.example"),
+                card(displayName = "Semi; colon, comma\\back"),
+            )
         // Normalise the writer's CRLF so the golden file can live in the repo's line endings.
         val written = Contact.toVCards(contacts).replace("\r\n", "\n")
         assertEquals(fixture("export-golden.vcf"), written)

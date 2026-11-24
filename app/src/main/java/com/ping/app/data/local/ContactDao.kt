@@ -1,6 +1,11 @@
 package com.ping.app.data.local
 
-import androidx.room3.*
+import androidx.room3.Dao
+import androidx.room3.Delete
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Update
 import com.ping.app.model.Contact
 import kotlinx.coroutines.flow.Flow
 

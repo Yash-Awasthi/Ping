@@ -13,28 +13,41 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ProfileViewModel @Inject constructor(
-    private val profileRepository: ProfileRepository,
-) : ViewModel() {
+class ProfileViewModel
+    @Inject
+    constructor(
+        private val profileRepository: ProfileRepository,
+    ) : ViewModel() {
 
-    val profile: StateFlow<Profile?> = profileRepository.profile
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val profile: StateFlow<Profile?> =
+            profileRepository.profile
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    /** The saved card exactly as a swap would send it, or null when nothing is filled in yet. */
-    suspend fun myCard(): Contact? =
-        profileRepository.get()?.toShareableMap()?.takeIf { it.isNotEmpty() }?.let(Contact::fromMap)
+        /** The saved card exactly as a swap would send it, or null when nothing is filled in yet. */
+        suspend fun myCard(): Contact? =
+            profileRepository
+                .get()
+                ?.toShareableMap()
+                ?.takeIf { it.isNotEmpty() }
+                ?.let(Contact::fromMap)
 
-    fun save(name: String, phone: String, email: String, social: String, note: String) {
-        viewModelScope.launch {
-            profileRepository.save(
-                Profile(
-                    displayName = name,
-                    phone = phone,
-                    email = email,
-                    social = social,
-                    note = note,
+        fun save(
+            name: String,
+            phone: String,
+            email: String,
+            social: String,
+            note: String,
+        ) {
+            viewModelScope.launch {
+                profileRepository.save(
+                    Profile(
+                        displayName = name,
+                        phone = phone,
+                        email = email,
+                        social = social,
+                        note = note,
+                    ),
                 )
-            )
+            }
         }
     }
-}

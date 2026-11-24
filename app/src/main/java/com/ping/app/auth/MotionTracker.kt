@@ -11,22 +11,35 @@ import kotlin.math.sqrt
  * Watches one point (the pointing fingertip or the palm centre, in 0..1 image coordinates)
  * and says whether the last second of movement was a circle, a wave, a swipe, or none of them.
  */
-class MotionTracker(private val window: Int = WINDOW) {
+class MotionTracker(
+    private val window: Int = WINDOW,
+) {
 
     private val xs = ArrayDeque<Double>()
     private val ys = ArrayDeque<Double>()
 
-    fun add(x: Double, y: Double) {
-        xs.addLast(x); ys.addLast(y)
-        while (xs.size > window) { xs.removeFirst(); ys.removeFirst() }
+    fun add(
+        x: Double,
+        y: Double,
+    ) {
+        xs.addLast(x)
+        ys.addLast(y)
+        while (xs.size > window) {
+            xs.removeFirst()
+            ys.removeFirst()
+        }
     }
 
-    fun clear() { xs.clear(); ys.clear() }
+    fun clear() {
+        xs.clear()
+        ys.clear()
+    }
 
     /** True when the last [frames] samples all stayed within a small box. */
     fun isStill(frames: Int): Boolean {
         if (xs.size < frames) return false
-        val x = xs.toList().takeLast(frames); val y = ys.toList().takeLast(frames)
+        val x = xs.toList().takeLast(frames)
+        val y = ys.toList().takeLast(frames)
         return (x.max() - x.min()) < STILL_EXTENT && (y.max() - y.min()) < STILL_EXTENT
     }
 
@@ -37,8 +50,10 @@ class MotionTracker(private val window: Int = WINDOW) {
     }
 
     private fun circle(): Motion? {
-        val x = xs.toList(); val y = ys.toList()
-        val cx = x.average(); val cy = y.average()
+        val x = xs.toList()
+        val y = ys.toList()
+        val cx = x.average()
+        val cy = y.average()
         val radii = x.indices.map { hypot(x[it] - cx, y[it] - cy) }
         val mean = radii.average()
         if (mean < MIN_RADIUS) return null
@@ -63,7 +78,8 @@ class MotionTracker(private val window: Int = WINDOW) {
     }
 
     private fun wave(): Motion? {
-        val x = xs.toList(); val y = ys.toList()
+        val x = xs.toList()
+        val y = ys.toList()
         val xRange = x.max() - x.min()
         val yRange = y.max() - y.min()
         if (xRange < MIN_WAVE_EXTENT || yRange > xRange * 0.6) return null
@@ -72,7 +88,8 @@ class MotionTracker(private val window: Int = WINDOW) {
 
     /** One sweep along a single axis: wide on that axis, narrow across it, and never turning back. */
     private fun swipe(): Motion? {
-        val x = xs.toList(); val y = ys.toList()
+        val x = xs.toList()
+        val y = ys.toList()
         val horizontal = x.max() - x.min() >= y.max() - y.min()
         val main = if (horizontal) x else y
         val across = if (horizontal) y else x

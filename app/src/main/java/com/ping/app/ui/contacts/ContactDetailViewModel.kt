@@ -13,41 +13,43 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 @HiltViewModel(assistedFactory = ContactDetailViewModel.Factory::class)
-class ContactDetailViewModel @AssistedInject constructor(
-    private val contactRepository: ContactRepository,
-    @Assisted contactId: String,
-) : ViewModel() {
+class ContactDetailViewModel
+    @AssistedInject
+    constructor(
+        private val contactRepository: ContactRepository,
+        @Assisted contactId: String,
+    ) : ViewModel() {
 
-    @AssistedFactory
-    interface Factory {
-        fun create(contactId: String): ContactDetailViewModel
-    }
+        @AssistedFactory
+        interface Factory {
+            fun create(contactId: String): ContactDetailViewModel
+        }
 
-    private val _contact = MutableStateFlow<Contact?>(null)
-    val contact: StateFlow<Contact?> = _contact
+        private val _contact = MutableStateFlow<Contact?>(null)
+        val contact: StateFlow<Contact?> = _contact
 
-    init {
-        if (contactId.isNotBlank()) {
-            viewModelScope.launch { _contact.value = contactRepository.getById(contactId) }
+        init {
+            if (contactId.isNotBlank()) {
+                viewModelScope.launch { _contact.value = contactRepository.getById(contactId) }
+            }
+        }
+
+        fun deleteContact(contact: Contact) {
+            viewModelScope.launch { contactRepository.delete(contact) }
+        }
+
+        fun save(contact: Contact) {
+            viewModelScope.launch {
+                contactRepository.update(contact)
+                _contact.value = contact
+            }
+        }
+
+        fun toggleFavorite(contact: Contact) {
+            viewModelScope.launch {
+                val updated = contact.copy(isFavorite = !contact.isFavorite)
+                contactRepository.update(updated)
+                _contact.value = updated
+            }
         }
     }
-
-    fun deleteContact(contact: Contact) {
-        viewModelScope.launch { contactRepository.delete(contact) }
-    }
-
-    fun save(contact: Contact) {
-        viewModelScope.launch {
-            contactRepository.update(contact)
-            _contact.value = contact
-        }
-    }
-
-    fun toggleFavorite(contact: Contact) {
-        viewModelScope.launch {
-            val updated = contact.copy(isFavorite = !contact.isFavorite)
-            contactRepository.update(updated)
-            _contact.value = updated
-        }
-    }
-}

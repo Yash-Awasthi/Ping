@@ -23,7 +23,10 @@ interface NearbyTransport {
      * via [com.google.android.gms.tasks.Task] failure listeners; the fake
      * delivers synchronously.
      */
-    fun sendBytes(endpointId: String, data: ByteArray)
+    fun sendBytes(
+        endpointId: String,
+        data: ByteArray,
+    )
 
     /**
      * Register a callback invoked when bytes arrive from any connected endpoint.
@@ -51,7 +54,9 @@ interface NearbyTransport {
     /** Callback when a discovered endpoint goes out of range or stops advertising. */
     var onEndpointLost: ((endpointId: String) -> Unit)?
         get() = null
-        @Suppress("UNUSED_PARAMETER") set(value) {}
+
+        @Suppress("UNUSED_PARAMETER")
+        set(value) {}
 
     /**
      * Register a callback invoked when an incoming connection is initiated
@@ -71,16 +76,28 @@ interface NearbyTransport {
      */
     var onAuthToken: ((endpointId: String, token: ByteArray) -> Unit)?
         get() = null
-        @Suppress("UNUSED_PARAMETER") set(value) {}
+
+        @Suppress("UNUSED_PARAMETER")
+        set(value) {}
 
     /** Start advertising under [localName] and [serviceId]; [star] lets one host serve many guests. */
-    fun startAdvertising(localName: String, serviceId: String, star: Boolean = false)
+    fun startAdvertising(
+        localName: String,
+        serviceId: String,
+        star: Boolean = false,
+    )
 
     /** Start discovering endpoints advertising [serviceId]; [star] must match the host's setting. */
-    fun startDiscovery(serviceId: String, star: Boolean = false)
+    fun startDiscovery(
+        serviceId: String,
+        star: Boolean = false,
+    )
 
     /** Request a connection to [endpointId] found via discovery. */
-    fun requestConnection(localName: String, endpointId: String)
+    fun requestConnection(
+        localName: String,
+        endpointId: String,
+    )
 
     /** Accept a pending incoming connection from [endpointId]. */
     fun acceptConnection(endpointId: String)
@@ -132,5 +149,7 @@ interface NearbyTransport {
      */
     var onStreamReceived: ((endpointId: String, stream: java.io.InputStream) -> Unit)?
         get() = null
-        @Suppress("UNUSED_PARAMETER") set(value) {}
+
+        @Suppress("UNUSED_PARAMETER")
+        set(value) {}
 }

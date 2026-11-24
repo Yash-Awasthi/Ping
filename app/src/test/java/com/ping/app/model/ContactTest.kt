@@ -48,20 +48,22 @@ class ContactTest {
 
     @Test
     fun `exported vcards import back to the same cards`() {
-        val cards = listOf(
-            Contact(displayName = "Ada; Lovelace", phone = "+1 555", email = "a@b.c", note = "line one\nline two"),
-            Contact(displayName = "Bob", social = "@bob"),
-        )
+        val cards =
+            listOf(
+                Contact(displayName = "Ada; Lovelace", phone = "+1 555", email = "a@b.c", note = "line one\nline two"),
+                Contact(displayName = "Bob", social = "@bob"),
+            )
         val back = Contact.fromVCards(Contact.toVCards(cards))
         assertEquals(cards.map { it.copy(id = "", receivedAt = 0) }, back.map { it.copy(id = "", receivedAt = 0) })
     }
 
     @Test
     fun `vcard 2_1 with folding, quoted-printable and a photo still imports`() {
-        val vcf = "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Lovelace;Ada;;;\r\n" +
-            "NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:caf=C3=A9 =\r\nnotes\r\n" +
-            "TEL;CELL:555\r\nTEL;HOME:666\r\nPHOTO;ENCODING=BASE64:AAAA==\r\n" +
-            "END:VCARD\r\nBEGIN:VCARD\r\nEND:VCARD\r\n"
+        val vcf =
+            "BEGIN:VCARD\r\nVERSION:2.1\r\nN:Lovelace;Ada;;;\r\n" +
+                "NOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=UTF-8:caf=C3=A9 =\r\nnotes\r\n" +
+                "TEL;CELL:555\r\nTEL;HOME:666\r\nPHOTO;ENCODING=BASE64:AAAA==\r\n" +
+                "END:VCARD\r\nBEGIN:VCARD\r\nEND:VCARD\r\n"
         val c = Contact.fromVCards(vcf).single()
         assertEquals("Ada Lovelace", c.displayName)
         assertEquals("café notes", c.note)
@@ -75,7 +77,14 @@ class ContactTest {
 
     @Test
     fun `my card shared as a vcf reads back as the card peers receive`() {
-        val me = Profile(displayName = "Ada, Countess", phone = "+1 555", email = "ada@x.io", social = "@ada", note = "maths;\nengines")
+        val me =
+            Profile(
+                displayName = "Ada, Countess",
+                phone = "+1 555",
+                email = "ada@x.io",
+                social = "@ada",
+                note = "maths;\nengines",
+            )
         val card = Contact.fromMap(me.toShareableMap())
         val back = Contact.fromVCards(Contact.toVCards(listOf(card))).single()
         assertEquals(card.copy(id = back.id, receivedAt = back.receivedAt), back)
@@ -85,7 +94,10 @@ class ContactTest {
     @Test
     fun `peer fields are clamped to 200 chars`() {
         val long = "x".repeat(5000)
-        val c = Contact.fromMap(mapOf("name" to long, "phone" to long, "email" to long, "social" to long, "note" to long))
+        val c =
+            Contact.fromMap(
+                mapOf("name" to long, "phone" to long, "email" to long, "social" to long, "note" to long),
+            )
         listOf(c.displayName, c.phone, c.email, c.social, c.note).forEach { assertEquals(200, it.length) }
     }
 }

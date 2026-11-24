@@ -12,14 +12,18 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(
-    profileRepository: ProfileRepository,
-    contactRepository: ContactRepository,
-) : ViewModel() {
+class HomeViewModel
+    @Inject
+    constructor(
+        profileRepository: ProfileRepository,
+        contactRepository: ContactRepository,
+    ) : ViewModel() {
 
-    val profile: StateFlow<Profile?> = profileRepository.profile
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+        val profile: StateFlow<Profile?> =
+            profileRepository.profile
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val contactCount: StateFlow<Int> = contactRepository.contactCount
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
-}
+        val contactCount: StateFlow<Int> =
+            contactRepository.contactCount
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    }

@@ -7,7 +7,11 @@ import org.junit.jupiter.api.Test
 
 class HandednessTest {
 
-    private fun Handedness.feed(n: Int, detector: Boolean?, shape: Boolean?): Hand? {
+    private fun Handedness.feed(
+        n: Int,
+        detector: Boolean?,
+        shape: Boolean?,
+    ): Hand? {
         var last: Hand? = null
         repeat(n) { last = update(detector, shape) }
         return last

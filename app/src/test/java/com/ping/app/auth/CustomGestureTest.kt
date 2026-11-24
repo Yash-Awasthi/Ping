@@ -7,9 +7,15 @@ import org.junit.jupiter.api.Test
 class CustomGestureTest {
 
     /** A fist with the given fingers straight up; [dx] shifts and [s] scales it, as two people's hands would differ. */
-    private fun hand(vararg fingers: Int, dx: Float = 0f, s: Float = 1f): FloatArray {
+    private fun hand(
+        vararg fingers: Int,
+        dx: Float = 0f,
+        s: Float = 1f,
+    ): FloatArray {
         val pts = Array(21) { floatArrayOf(0.5f, 0.7f) }
-        pts[2] = floatArrayOf(0.40f, 0.60f); pts[3] = floatArrayOf(0.43f, 0.58f); pts[4] = floatArrayOf(0.47f, 0.56f)
+        pts[2] = floatArrayOf(0.40f, 0.60f)
+        pts[3] = floatArrayOf(0.43f, 0.58f)
+        pts[4] = floatArrayOf(0.47f, 0.56f)
         for ((f, x) in listOf(0.44f, 0.50f, 0.56f, 0.62f).withIndex()) {
             val mcp = 5 + f * 4
             pts[mcp] = floatArrayOf(x, if (f == 1) 0.48f else 0.50f)
@@ -31,7 +37,11 @@ class CustomGestureTest {
     @Test
     fun `two people recording the same poses get the same code`() {
         val mine = CustomGesture("ours", listOf(code(hand(1, 2)), code(hand())))
-        val theirs = CustomGesture("whatever they call it", listOf(code(hand(1, 2, dx = 0.1f, s = 1.3f)), code(hand(dx = -0.1f, s = 0.8f))))
+        val theirs =
+            CustomGesture(
+                "whatever they call it",
+                listOf(code(hand(1, 2, dx = 0.1f, s = 1.3f)), code(hand(dx = -0.1f, s = 0.8f))),
+            )
         assertEquals(mine.code, theirs.code)
     }
 
@@ -44,14 +54,19 @@ class CustomGestureTest {
 
     @Test
     fun `different poses or order give different codes`() {
-        val a = code(hand(1, 2)); val b = code(hand())
+        val a = code(hand(1, 2))
+        val b = code(hand())
         assertTrue(CustomGesture("x", listOf(a, b)).code != CustomGesture("x", listOf(b, a)).code)
         assertTrue(CustomGesture("x", listOf(a)).code != CustomGesture("x", listOf(b)).code)
     }
 
     @Test
     fun `saved gestures survive a round trip and bad data loads as none`() {
-        val list = listOf(CustomGesture("ours", listOf("F6A0", "F0A0"), listOf("✌️", "✊")), CustomGesture("solo", listOf("F31~SR")))
+        val list =
+            listOf(
+                CustomGesture("ours", listOf("F6A0", "F0A0"), listOf("✌️", "✊")),
+                CustomGesture("solo", listOf("F31~SR")),
+            )
         assertEquals(list, CustomGesture.decode(CustomGesture.encode(list)))
         assertEquals(emptyList<CustomGesture>(), CustomGesture.decode("not json"))
         assertEquals(emptyList<CustomGesture>(), CustomGesture.decode(null))
