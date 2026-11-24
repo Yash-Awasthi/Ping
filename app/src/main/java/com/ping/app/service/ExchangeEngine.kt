@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.service
 
 import com.ping.app.R
@@ -36,8 +37,8 @@ import java.util.UUID
  * below is confined to it. If no peer proves the gesture within the window the session is NO_MATCH.
  */
 class ExchangeEngine(
-    private val transport: NearbyTransport,
-    private val scope: CoroutineScope,
+    internal val transport: NearbyTransport,
+    internal val scope: CoroutineScope,
     private val cardProvider: suspend () -> ByteArray,
     private val saveContact: suspend (Contact) -> Contact,
     private val onStop: () -> Unit,
@@ -71,18 +72,24 @@ class ExchangeEngine(
     private lateinit var generator: ECPoint
 
     /** Built ahead of the link so a connection only waits on one scalar multiplication. */
-    private var attempt: Pairing.Attempt? = null
+    internal var attempt: Pairing.Attempt? = null
+
+    /** The route that started this session; it never changes mid-session. */
+    internal var route = ExchangeSession.Route.GESTURE
+
+    /** Hold route only: the gate both holds open, created by beginHold. */
+    internal var hold: HoldRoute? = null
 
     /** Belongs to [connectedEndpoint]. */
     private var linkContext = ByteArray(0)
 
     /** Shares that arrived before our own side of that attempt was set up. */
-    private val earlyShares = HashMap<String, ByteArray>()
+    internal val earlyShares = HashMap<String, ByteArray>()
 
     /** Our card JSON, read at lock so sealing it never waits on the database. */
     private lateinit var card: Deferred<ByteArray>
 
-    private var connectedEndpoint: String? = null
+    internal var connectedEndpoint: String? = null
 
     /** The matched endpoint we requested, or are waiting on, before any link is up. */
     private var requested: String? = null
@@ -130,7 +137,7 @@ class ExchangeEngine(
             }
             gestureCode = code
             // A budget spent before the process died must not hand out three fresh guesses.
-            if (failures >= MAX_ATTEMPTS) {
+            if (route == ExchangeSession.Route.GESTURE && failures >= MAX_ATTEMPTS) {
                 Timber.i("Gesture budget already spent (%d failures); not searching", failures)
                 publish(ExchangeSession(code, State.NO_MATCH, reason = Reason.GESTURE_MISMATCH))
                 shutdown()
@@ -143,7 +150,7 @@ class ExchangeEngine(
             card = scope.async { cardProvider() }
             generator = Pake.generator(code)
             attempt = Pairing.Attempt(generator)
-            publish(ExchangeSession(code, State.SEARCHING))
+            publish(ExchangeSession(code, State.SEARCHING, route = route))
             Timber.i("Ping searching for a matching gesture")
             Pairing.firstMatch(code, seen, tried)?.let { onMatch(it.key, it.value) }
             updateOthers()
@@ -249,9 +256,14 @@ class ExchangeEngine(
             transport.stopDiscovery()
             linkContext = Pake.context(localName, remoteName, linkTokens[endpointId])
             val a = attempt ?: Pairing.Attempt(generator).also { attempt = it }
-            transport.sendBytes(endpointId, frame(TYPE_SHARE, a.pake.share))
-            earlyShares.remove(endpointId)?.let { onShare(endpointId, it) }
-            Timber.i("Connected to %s — sent key share", endpointId)
+            if (route == ExchangeSession.Route.HOLD) {
+                if (hold?.earlyHolds?.remove(endpointId) == true) onHoldFrame()
+                startHold()
+            } else {
+                transport.sendBytes(endpointId, frame(TYPE_SHARE, a.pake.share))
+                earlyShares.remove(endpointId)?.let { onShare(endpointId, it) }
+            }
+            Timber.i("Connected to %s — link up", endpointId)
         } else if (endpointId != connectedEndpoint) {
             transport.disconnect(endpointId)
         }
@@ -320,6 +332,8 @@ class ExchangeEngine(
     }
 
     private fun updateOthers() {
+        // A hold pair looks for no pose, so another gesture is not a mismatch to report.
+        if (route == ExchangeSession.Route.HOLD) return
         val code = gestureCode ?: return
         val others = Pairing.othersNearby(code, seen)
         val peer = Pairing.mismatchedPeerVersion(seen)
@@ -341,6 +355,8 @@ class ExchangeEngine(
             ) {
                 earlyShares[endpointId] = body
             }
+            // A hold frame can beat onConnected too; it is applied once the link is ours.
+            if (data[0] == TYPE_HOLD) hold?.earlyHolds?.add(endpointId)
             return
         }
         val a = attempt ?: return
@@ -361,6 +377,7 @@ class ExchangeEngine(
                 a.onCard(body)
                 openCard(endpointId, a)
             }
+            TYPE_HOLD -> onHoldFrame()
             TYPE_DONE -> {
                 peerDone = true
                 maybeFinish()
@@ -368,10 +385,14 @@ class ExchangeEngine(
         }
     }
 
-    private fun onShare(
+    internal fun onShare(
         endpointId: String,
         share: ByteArray,
     ) {
+        if (!shareAllowed()) {
+            earlyShares[endpointId] = share
+            return
+        }
         val a = attempt ?: return
         if (a.keys != null) return
         val k =
@@ -478,8 +499,14 @@ class ExchangeEngine(
     private fun attemptFailed(endpointId: String) {
         if (endpointId != connectedEndpoint || stopped) return
         tried += endpointId
-        failures++
-        budget.record(System.currentTimeMillis())
+        if (route == ExchangeSession.Route.GESTURE) {
+            failures++
+            budget.record(System.currentTimeMillis())
+        } else {
+            // The public code spends no guess, so a hold link is not a spent attempt.
+            hold?.reset()
+            update { it.copy(holdThisPhone = false, holdOtherPhone = false) }
+        }
         connectedEndpoint = null
         attempt = Pairing.Attempt(generator)
         earlyShares.clear()
@@ -487,7 +514,7 @@ class ExchangeEngine(
         linkTokens.remove(endpointId)
         runCatching { transport.disconnect(endpointId) }
         val code = gestureCode ?: return
-        if (failures >= MAX_ATTEMPTS) {
+        if (route == ExchangeSession.Route.GESTURE && failures >= MAX_ATTEMPTS) {
             Timber.i("Gesture exchange failed %d times; giving up", failures)
             update { it.copy(state = State.NO_MATCH, reason = Reason.GESTURE_MISMATCH) }
             shutdown()
@@ -509,7 +536,7 @@ class ExchangeEngine(
         session.value = s
     }
 
-    private fun update(f: (ExchangeSession) -> ExchangeSession) {
+    internal fun update(f: (ExchangeSession) -> ExchangeSession) {
         current?.let { publish(f(it)) }
     }
 
@@ -529,7 +556,7 @@ class ExchangeEngine(
         if (notify) onStop()
     }
 
-    private fun frame(
+    internal fun frame(
         type: Byte,
         body: ByteArray,
     ): ByteArray =
@@ -565,5 +592,6 @@ class ExchangeEngine(
         internal const val TYPE_SHARE: Byte = 3
         internal const val TYPE_CONFIRM: Byte = 4
         internal const val TYPE_DONE: Byte = 5
+        internal const val TYPE_HOLD: Byte = 6
     }
 }

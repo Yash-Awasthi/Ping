@@ -3,22 +3,25 @@
 # A test that is 4/5 is not evidence; it is a flake waiting to hide a real failure.
 #
 #   scripts/stability.sh [runs] [task]
-#   scripts/stability.sh 5 testDebugUnitTest
-#   scripts/stability.sh 5 connectedDebugAndroidTest
+#   scripts/stability.sh 5 testPlayDebugUnitTest
+#   scripts/stability.sh 5 connectedPlayDebugAndroidTest
 #
 # Exits 1 when any run failed or any test was not stable, so CI can gate on it.
 set -uo pipefail
 
 runs=${1:-5}
-task=${2:-testDebugUnitTest}
+task=${2:-testPlayDebugUnitTest}
 out=".tmp-logs/stability/$task"
 rm -rf "$out"
 mkdir -p "$out"
 
-if [ "$task" = "testDebugUnitTest" ]; then
-    results="app/build/test-results/testDebugUnitTest"
+if [[ "$task" == test* ]]; then
+    # test<Flavour>DebugUnitTest -> test-results/test<Flavour>DebugUnitTest
+    results="app/build/test-results/$task"
 else
-    results="app/build/outputs/androidTest-results/connected/debug"
+    # connected<Flavour>DebugAndroidTest -> androidTest-results/connected/<flavour>/debug
+    flavour=$(printf '%s' "${task#connected}" | sed -E 's/DebugAndroidTest$//' | tr '[:upper:]' '[:lower:]')
+    results="app/build/outputs/androidTest-results/connected/$flavour/debug"
 fi
 
 failed_runs=0

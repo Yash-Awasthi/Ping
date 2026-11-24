@@ -74,6 +74,7 @@ import com.ping.app.ui.ConnectionStatusIndicator
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.SavedGestureChips
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.utils.RequiredPermissions
@@ -111,6 +112,7 @@ fun ExchangeScreen(
     var restartKey by remember { mutableIntStateOf(0) }
     var remaining by remember { mutableIntStateOf(NearbyExchangeService.WINDOW_SECONDS) }
     var memo by remember { mutableStateOf("") }
+    var holdOpen by remember { mutableStateOf(false) }
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
@@ -121,6 +123,7 @@ fun ExchangeScreen(
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
     val previewDescription = stringResource(R.string.gesture_camera_preview_desc)
+    val holdEntryDesc = stringResource(R.string.exchange_hold_entry_desc)
 
     // Session state is process-wide, so an earlier visit's result would render as this one's.
     // A search already running belongs to this screen, as after a rotation, so it is kept.
@@ -201,11 +204,15 @@ fun ExchangeScreen(
             when (val state = cameraState) {
                 is GestureCamera.State.NoHand -> stringResource(R.string.gesture_no_hand)
                 is GestureCamera.State.Detecting ->
-                    stringResource(
-                        R.string.gesture_detecting,
-                        state.fingerprint.label(res),
-                        (state.stability * 100).toInt(),
-                    )
+                    if (state.askAgain) {
+                        stringResource(R.string.exchange_gesture_hold_again)
+                    } else {
+                        stringResource(
+                            R.string.gesture_detecting,
+                            state.fingerprint.label(res),
+                            (state.stability * 100).toInt(),
+                        )
+                    }
                 is GestureCamera.State.Locked ->
                     stringResource(
                         R.string.exchange_gesture_locked,
@@ -221,7 +228,14 @@ fun ExchangeScreen(
             null -> gestureText
             ExchangeSession.State.SEARCHING ->
                 stringResource(R.string.exchange_waiting_peer_countdown, remaining)
-            ExchangeSession.State.CONNECTING -> stringResource(R.string.status_connecting)
+            ExchangeSession.State.CONNECTING ->
+                stringResource(
+                    if (session?.route == ExchangeSession.Route.HOLD) {
+                        R.string.exchange_hold_other_waiting
+                    } else {
+                        R.string.status_connecting
+                    },
+                )
             ExchangeSession.State.EXCHANGING -> stringResource(R.string.status_exchanging)
             ExchangeSession.State.COMPLETED ->
                 stringResource(
@@ -310,6 +324,19 @@ fun ExchangeScreen(
         }
 
         if (session == null) GestureGuideButton()
+
+        if (session == null) {
+            OutlinedButton(
+                onClick = { holdOpen = !holdOpen },
+                modifier = Modifier.semantics { contentDescription = holdEntryDesc },
+            ) { Text(stringResource(R.string.exchange_hold_entry)) }
+        }
+        // The panel stays while the hold search runs, so the second person sees whose hold is missing.
+        if (holdOpen && (session == null || session?.route == ExchangeSession.Route.HOLD)) {
+            HoldConfirmPanel(session?.holdThisPhone == true, session?.holdOtherPhone == true) {
+                NearbyExchangeService.holdConfirm(context, System.currentTimeMillis(), fields)
+            }
+        }
 
         Text(
             text = statusText,
@@ -401,21 +428,12 @@ fun ExchangeScreen(
                 Modifier.semantics { contentDescription = previewDescription },
             )
         } else if (!permissionsGranted) {
-            Text(
-                text = stringResource(R.string.perm_rationale_title),
-                style = MaterialTheme.typography.titleMedium,
+            PermissionDeniedState(
+                title = stringResource(R.string.perm_rationale_title),
+                body = stringResource(R.string.perm_rationale_subtitle),
+                onOpenSettings = { context.startActivity(openAppSettings(context)) },
+                onNotNow = onBack,
             )
-            Text(
-                text = stringResource(R.string.perm_rationale_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = { context.startActivity(openAppSettings(context)) }) {
-                Text(stringResource(R.string.perm_rationale_open_settings))
-            }
-            OutlinedButton(onClick = onBack) {
-                Text(stringResource(R.string.perm_rationale_not_now))
-            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

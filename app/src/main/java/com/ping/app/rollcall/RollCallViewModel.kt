@@ -1,9 +1,8 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -28,7 +28,7 @@ class RollCallViewModel
     @Inject
     constructor(
         private val rollCall: RollCall,
-        dao: RollCallDao,
+        private val dao: RollCallDao,
         @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     ) : ViewModel() {
 
@@ -82,6 +82,44 @@ class RollCallViewModel
         val sessions: StateFlow<List<SessionSummary>> =
             dao.observeSessions().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+        /** The class's attendance over the recent sessions, oldest first. */
+        val classTrend: StateFlow<AttendanceTrend> =
+            combine(dao.observeSessions(), dao.observeStudents()) { sessions, students ->
+                RollCallTrend.forClass(sessions, students.size)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AttendanceTrend())
+
+        /** Each student's answered-session count over the same window. */
+        val studentTrends: StateFlow<Map<String, StudentTrend>> =
+            combine(dao.observeSessions(), dao.observeAllAttendance()) { sessions, marks ->
+                marks
+                    .map { it.roll }
+                    .toSet()
+                    .mapNotNull { roll -> RollCallTrend.forStudent(roll, sessions, marks)?.let { roll to it } }
+                    .toMap()
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+
+        private val seatingStore: SeatingStore = FileSeatingStore(File(appContext.filesDir, SEATING_FILE))
+
+        private val _seating = MutableStateFlow<SeatingPlan?>(null)
+
+        /** The room's plan for the grid; null until one is imported or after a clear. */
+        val seating: StateFlow<SeatingPlan?> = _seating
+
+        init {
+            viewModelScope.launch(Dispatchers.IO) { _seating.value = seatingStore.load() }
+        }
+
+        /** Reorders the grid to the room and remembers the plan for the next session. */
+        fun applySeating(plan: SeatingPlan) {
+            _seating.value = plan
+            viewModelScope.launch(Dispatchers.IO) { seatingStore.save(plan) }
+        }
+
+        fun clearSeating() {
+            _seating.value = null
+            viewModelScope.launch(Dispatchers.IO) { seatingStore.save(null) }
+        }
+
         /** The session the admin is looking at: the live one, or one opened from history. */
         val openSession = MutableStateFlow<String?>(null)
 
@@ -122,34 +160,63 @@ class RollCallViewModel
             openSession.value?.let { rollCall.setPresent(it, roll, present) }
         }
 
+        /** The grid cycles missing -> present -> late -> missing; the list keeps its checkbox. */
+        fun setSeat(
+            roll: String,
+            seat: SeatState,
+        ) {
+            openSession.value?.let { rollCall.setSeat(it, roll, seat) }
+        }
+
         fun deleteOpenSession() {
             val id = openSession.value ?: return
             openSession.value = null
             viewModelScope.launch { rollCall.deleteSession(id) }
         }
 
-        fun exportCsv(
-            context: Context,
+        private val _exported = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+        /** True when the last export wrote its file, false when the picked destination failed. */
+        val exported: SharedFlow<Boolean> = _exported
+
+        fun exportCsv(uri: Uri) =
+            export(uri) { id ->
+                RollCallExport.csv(students.value, dao.attendance(id)).toByteArray(Charsets.UTF_8)
+            }
+
+        fun exportPdf(
+            uri: Uri,
             label: String,
+            labels: RollCallPdf.Labels,
+        ) = export(uri) { id ->
+            val startedAt = dao.session(id)?.startedAt ?: System.currentTimeMillis()
+            val sheet = RollCallExport.sheet(label, startedAt, students.value, dao.attendance(id))
+            RollCallPdf.render(sheet, labels)
+        }
+
+        /** Builds the file off the main thread and writes it to the picker's URI; never throws out. */
+        private fun export(
+            uri: Uri,
+            body: suspend (String) -> ByteArray,
         ) {
-            val id = openSession.value ?: return
-            viewModelScope.launch {
-                runCatching {
-                    val dir = File(context.cacheDir, "export").apply { mkdirs() }
-                    val safe = label.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "class" }
-                    val file = File(dir, "attendance-$safe.csv")
-                    file.writeText(rollCall.csv(id, students.value))
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                    val send =
-                        Intent(Intent.ACTION_SEND)
-                            .setType("text/csv")
-                            .putExtra(Intent.EXTRA_STREAM, uri)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, null))
-                }
+            val id = openSession.value
+            if (id == null) {
+                _exported.tryEmit(false)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok =
+                    runCatching {
+                        val bytes = body(id)
+                        appContext.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("no output stream for $uri")
+                    }.isSuccess
+                _exported.tryEmit(ok)
             }
         }
     }
+
+private const val SEATING_FILE = "seating.json"
 
 private const val MAX_ROSTER_BYTES = 1024 * 1024
 

@@ -42,10 +42,9 @@ internal class RoomSharing(
 
     fun addFiles(uris: List<Uri>) {
         scope.launch {
-            for (uri in uris) {
-                val meta = describe(uri) ?: continue
-                addShared(meta) { resolver().openInputStream(uri) }
-            }
+            // Hashing a file reads it whole, so nothing of that lands on the control thread.
+            val metas = withContext(Dispatchers.IO) { uris.mapNotNull { uri -> describe(uri)?.let { it to uri } } }
+            metas.forEach { (meta, uri) -> addShared(meta) { resolver().openInputStream(uri) } }
         }
     }
 
@@ -125,8 +124,15 @@ internal class RoomSharing(
                             continue
                         }
                         val size = if (c.isNull(3)) continue else c.getLong(3)
-                        out += DocumentsContract.buildDocumentUriUsingTree(tree, id) to
-                            FileMeta("", RoomProtocol.safeName(c.getString(1)), size, path)
+                        val doc = DocumentsContract.buildDocumentUriUsingTree(tree, id)
+                        out += doc to
+                            FileMeta(
+                                "",
+                                RoomProtocol.safeName(c.getString(1)),
+                                size,
+                                path,
+                                digest(doc, size),
+                            )
                     }
                 }
             }.onFailure { Timber.w(it, "Could not list folder") }
@@ -147,6 +153,24 @@ internal class RoomSharing(
                 }
             }
             if (size < 0) size = resolver().openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-            if (size < 0) null else FileMeta("", RoomProtocol.safeName(name ?: uri.lastPathSegment), size)
+            if (size < 0) {
+                null
+            } else {
+                FileMeta("", RoomProtocol.safeName(name ?: uri.lastPathSegment), size, sha256 = digest(uri, size))
+            }
         }.getOrNull()
+
+    /**
+     * The digest this phone advertises for [uri]. Bytes it cannot read, and files past
+     * [RoomProtocol.MAX_HASH], give "": the receiver still verifies the stream trailer.
+     */
+    private fun digest(
+        uri: Uri,
+        size: Long,
+    ): String =
+        if (size > RoomProtocol.MAX_HASH) {
+            ""
+        } else {
+            runCatching { resolver().openInputStream(uri)?.use(RoomProtocol::digestHex) }.getOrNull().orEmpty()
+        }
 }

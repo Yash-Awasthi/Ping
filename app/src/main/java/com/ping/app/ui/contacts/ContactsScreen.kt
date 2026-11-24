@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -57,12 +58,16 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.PingIconButton
 import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
-import com.ping.app.ui.theme.PingCyan
+import com.ping.app.ui.theme.LocalPingAccents
 import kotlinx.coroutines.launch
 
 @Composable
@@ -70,8 +75,12 @@ fun ContactsScreen(
     onContactClick: (String) -> Unit,
     viewModel: ContactsViewModel = hiltViewModel(),
 ) {
-    val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+    val contactsState by viewModel.contacts.collectAsStateWithLifecycle()
+    val contacts = contactsState.readyValue.orEmpty()
+    val accents = LocalPingAccents.current
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val kind by viewModel.kind.collectAsStateWithLifecycle()
+    val duplicateGroups by viewModel.duplicateGroups.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -123,6 +132,16 @@ fun ContactsScreen(
         }
     }
 
+    if (duplicateGroups.isNotEmpty()) {
+        DuplicateReviewScreen(
+            groups = duplicateGroups,
+            onMerge = viewModel::mergeDuplicates,
+            onKeepBoth = viewModel::dismissDuplicates,
+            onClose = viewModel::finishDuplicateReview,
+        )
+        return
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = query,
@@ -141,6 +160,32 @@ fun ContactsScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ContactFilterKind.entries.forEach { k ->
+                FilterChip(
+                    selected = kind == k,
+                    onClick = { viewModel.setKind(k) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (k) {
+                                    ContactFilterKind.ALL -> R.string.contacts_filter_all
+                                    ContactFilterKind.FAVOURITES -> R.string.contacts_filter_favourites
+                                    ContactFilterKind.MEMO -> R.string.contacts_filter_memo
+                                    ContactFilterKind.THIS_MONTH -> R.string.contacts_filter_month
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -150,13 +195,13 @@ fun ContactsScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { importer.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory")) }) {
-                Text(stringResource(R.string.contacts_import), color = PingCyan)
+                Text(stringResource(R.string.contacts_import), color = accents.accent)
             }
             if (contacts.isNotEmpty()) {
                 TextButton(onClick = { shareVCards(context, contacts) }) {
                     Text(
                         pluralStringResource(R.plurals.contacts_export_all, contacts.size, contacts.size),
-                        color = PingCyan,
+                        color = accents.accent,
                     )
                 }
             }
@@ -182,7 +227,11 @@ fun ContactsScreen(
                 }
             }
         }
-        ContactList(contacts, query, onContactClick)
+        when (val state = contactsState) {
+            is UiState.Loading -> LoadingState(stringResource(R.string.state_loading))
+            is UiState.Failed -> ErrorState(stringResource(R.string.contacts_load_failed))
+            is UiState.Ready -> ContactList(state.value, query, kind, onContactClick)
+        }
     }
 
     if (askBackupPassphrase) {
@@ -268,8 +317,11 @@ private fun PassphraseDialog(
 private fun ContactList(
     contacts: List<Contact>,
     query: String,
+    kind: ContactFilterKind,
     onContactClick: (String) -> Unit,
 ) {
+    // A chip alone can empty the list; "no contacts yet" would then be a lie.
+    val narrowed = query.isNotBlank() || kind != ContactFilterKind.ALL
     if (contacts.isEmpty()) {
         Box(
             modifier =
@@ -294,7 +346,7 @@ private fun ContactList(
                 Text(
                     text =
                         stringResource(
-                            if (query.isBlank()) R.string.empty_contacts else R.string.contacts_no_results,
+                            if (narrowed) R.string.contacts_no_results else R.string.empty_contacts,
                         ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -304,7 +356,7 @@ private fun ContactList(
         }
     } else {
         val favourites = remember(contacts) { contacts.filter { it.isFavorite } }
-        val rest = remember(contacts, query) { if (query.isBlank()) contacts.filterNot { it.isFavorite } else contacts }
+        val rest = remember(contacts, narrowed) { if (narrowed) contacts else contacts.filterNot { it.isFavorite } }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding =
@@ -312,7 +364,7 @@ private fun ContactList(
                     .PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (query.isBlank() && favourites.isNotEmpty()) {
+            if (!narrowed && favourites.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.contacts_favourites)) }
                 items(favourites, key = { "f-" + it.id }) { contact ->
                     ContactItem(contact = contact, onClick = { onContactClick(contact.id) })
@@ -331,6 +383,7 @@ private fun ContactItem(
     contact: Contact,
     onClick: () -> Unit,
 ) {
+    val accents = LocalPingAccents.current
     PingCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(name = contact.displayName)
@@ -355,7 +408,7 @@ private fun ContactItem(
                     Text(
                         text = contact.memo,
                         style = MaterialTheme.typography.labelSmall,
-                        color = PingCyan,
+                        color = accents.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

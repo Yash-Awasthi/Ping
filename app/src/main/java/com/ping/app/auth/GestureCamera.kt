@@ -51,6 +51,8 @@ class GestureCamera
             data class Detecting(
                 val fingerprint: GestureFingerprint,
                 val stability: Float,
+                /** The last lock was unsure, so the hold is being asked for once more. */
+                val askAgain: Boolean = false,
             ) : State()
 
             /** The fingerprint held steady long enough — [fingerprint].code is the pairing key. */
@@ -91,6 +93,10 @@ class GestureCamera
         /** Results arrive on MediaPipe's thread and resets on main, so the streak below is held under [streak]. */
         private val streak = Any()
         private val lock = GestureLock()
+        private val gate = LockGate()
+
+        /** True while a low-confidence lock is waiting on a second hold. Guarded by [streak]. */
+        private var askAgain = false
         private val tracker = MotionTracker()
         private val palmVotes = ArrayDeque<GestureFingerprint.Palm>()
         private val handedness = Handedness()
@@ -176,6 +182,8 @@ class GestureCamera
 
         private fun forget() {
             lock.clear()
+            gate.clear()
+            askAgain = false
             palmVotes.clear()
             handedness.clear()
             tracker.clear()
@@ -360,13 +368,35 @@ class GestureCamera
             tracker.add(px, py)
             val motion = tracker.classify()
 
-            val locked = lock.update(fp, motion, tracker.isStill(GestureLock.COMMIT_FRAMES))
+            val confidence = result.handedness().flatten().minOfOrNull { it.score() } ?: 1f
+            val locked = lock.update(fp, motion, tracker.isStill(GestureLock.COMMIT_FRAMES), confidence)
             _state.value =
-                if (locked != null) {
-                    Timber.d("Gesture locked")
-                    State.Locked(locked)
-                } else {
-                    State.Detecting(fp, lock.stability)
+                when {
+                    locked == null -> State.Detecting(fp, lock.stability, askAgain)
+                    // A motion read carries its own evidence, so it is never re-asked.
+                    motion != null -> {
+                        askAgain = false
+                        Timber.d("Gesture locked")
+                        State.Locked(locked)
+                    }
+                    else ->
+                        when (gate.decide(locked, lock.confidence)) {
+                            is LockGate.Decision.Locked -> {
+                                askAgain = false
+                                Timber.d("Gesture locked")
+                                State.Locked(locked)
+                            }
+                            is LockGate.Decision.AskAgain -> {
+                                askAgain = true
+                                lock.clear()
+                                State.Detecting(fp, 0f, askAgain = true)
+                            }
+                            is LockGate.Decision.Refused -> {
+                                askAgain = false
+                                lock.clear()
+                                State.Detecting(fp, 0f)
+                            }
+                        }
                 }
         }
 

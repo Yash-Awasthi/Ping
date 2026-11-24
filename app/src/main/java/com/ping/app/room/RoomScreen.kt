@@ -1,8 +1,6 @@
 package com.ping.app.room
 
 import android.app.ActivityManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -52,7 +50,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -64,16 +61,17 @@ import com.ping.app.auth.GestureCamera
 import com.ping.app.room.RoomProtocol.Note
 import com.ping.app.room.RoomProtocol.RoomFile
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.ui.adaptiveMaxWidth
 import com.ping.app.ui.components.FileBadge
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
 import com.ping.app.ui.components.HeroBanner
 import com.ping.app.ui.components.ModeTile
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SavedGestureChips
 import com.ping.app.ui.components.SectionLabel
-import com.ping.app.ui.theme.PingCyan
-import com.ping.app.ui.theme.PingMagenta
+import com.ping.app.ui.theme.LocalPingAccents
 import com.ping.app.utils.RequiredPermissions
 import com.ping.app.utils.vibrateDouble
 import com.ping.app.utils.vibrateShort
@@ -106,7 +104,7 @@ fun RoomScreen(
         onBack()
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state.role != null ->
                 RoomContent(state, viewModel, onLeave = {
@@ -152,12 +150,13 @@ private fun Chooser(
     onBack: () -> Unit,
 ) {
     HeroBanner(stringResource(R.string.room_title), stringResource(R.string.room_intro))
+    val accents = LocalPingAccents.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ModeTile(
             title = stringResource(R.string.room_host),
             hint = stringResource(R.string.room_host_hint),
             icon = Icons.Default.Home,
-            accent = PingCyan,
+            accent = accents.accent,
             onClick = { onPick(RoomRole.HOST) },
             modifier = Modifier.weight(1f),
         )
@@ -165,7 +164,7 @@ private fun Chooser(
             title = stringResource(R.string.room_join),
             hint = stringResource(R.string.room_join_hint),
             icon = Icons.Default.Search,
-            accent = PingMagenta,
+            accent = accents.magenta,
             onClick = { onPick(RoomRole.GUEST) },
             modifier = Modifier.weight(1f),
         )
@@ -236,15 +235,20 @@ private fun GestureLock(
             Modifier.semantics { contentDescription = previewDescription },
         )
     } else {
-        Text(stringResource(R.string.perm_rationale_subtitle), textAlign = TextAlign.Center)
-        Button(onClick = { runCatching { context.startActivity(openAppSettings(context)) } }) {
-            Text(stringResource(R.string.perm_rationale_open_settings))
-        }
+        PermissionDeniedState(
+            title = stringResource(R.string.perm_rationale_title),
+            body = stringResource(R.string.perm_rationale_subtitle),
+            onOpenSettings = { runCatching { context.startActivity(openAppSettings(context)) } },
+            onNotNow = onBack,
+        )
     }
-    OutlinedButton(onClick = {
-        viewModel.stopCamera()
-        onBack()
-    }) { Text(stringResource(R.string.action_cancel)) }
+    // While permissions are denied, "Not now" above is the way out; a second cancel would duplicate it.
+    if (granted) {
+        OutlinedButton(onClick = {
+            viewModel.stopCamera()
+            onBack()
+        }) { Text(stringResource(R.string.action_cancel)) }
+    }
 }
 
 @Composable
@@ -304,6 +308,20 @@ private fun ColumnScope.RoomContent(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (state.isFull) {
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    stringResource(R.string.room_full_title, RoomProtocol.MAX_GUESTS),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                )
+                Text(
+                    stringResource(R.string.room_full_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                )
+            }
+        }
         if (inRoom) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.room_add_files)) }
@@ -328,16 +346,7 @@ private fun ColumnScope.RoomContent(
         }
     }
     val others = state.manifest.files.filter { it.ownerKey != state.myKey }
-    val fetchable =
-        others.count {
-            state.transfers[it.id]?.status.let { s ->
-                s == null || s == Transfer.Status.FAILED
-            }
-        }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (inRoom && fetchable > 1) {
-            Button(onClick = viewModel::downloadAll) { Text(stringResource(R.string.room_download_all, fetchable)) }
-        }
         OutlinedButton(onClick = onLeave) { Text(stringResource(R.string.room_leave)) }
     }
 
@@ -357,6 +366,7 @@ private fun ColumnScope.RoomContent(
                     ) { Text(stringResource(R.string.room_deny)) }
                 }
             }
+            item { RoomPeerRows(state) }
             if (state.shared.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.room_you_share)) }
                 items(state.shared, key = { "s" + it.id }) { f ->
@@ -387,6 +397,17 @@ private fun ColumnScope.RoomContent(
                 }
             }
             items(state.notes) { note -> NoteRow(note) }
+            if (state.role == RoomRole.HOST) {
+                // The host carries every guest-to-guest file; the legs show in the order it pushed them.
+                val legs = state.transfers.filterValues { it.relayOrder > 0 }.toList().sortedBy { it.second.relayOrder }
+                if (legs.isNotEmpty()) {
+                    item { SectionLabel(stringResource(R.string.room_relay)) }
+                    items(legs, key = { "r" + it.first }) { (gid, transfer) ->
+                        RelayRow(state, gid, transfer)
+                    }
+                }
+            }
+            item { RoomQueueSummary(state, others, viewModel::downloadAll) }
             item { SectionLabel(stringResource(R.string.room_in_room)) }
             if (others.isEmpty()) {
                 item { Text(stringResource(R.string.room_no_files), style = MaterialTheme.typography.bodyMedium) }
@@ -425,6 +446,28 @@ private fun RoomFileRow(
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
+            val digest = transfer?.takeIf { it.status == Transfer.Status.DONE }?.sha256.orEmpty()
+            Text(
+                text =
+                    when {
+                        digest.isNotEmpty() -> stringResource(R.string.room_file_sha, digest)
+                        file.sha256.isNotEmpty() ->
+                            stringResource(R.string.room_file_sha, file.sha256.take(12) + "...")
+                        else -> stringResource(R.string.room_file_sha_unknown)
+                    },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (transfer?.mismatch == true) {
+                Text(
+                    stringResource(R.string.room_sha_mismatch),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             if (transfer?.status == Transfer.Status.RECEIVING && transfer.total > 0) {
                 LinearProgressIndicator(
                     progress = { transfer.bytes.toFloat() / transfer.total },
@@ -466,32 +509,6 @@ private fun RoomFileRow(
     }
 }
 
-@Composable
-private fun NoteRow(note: Note) {
-    val context = LocalContext.current
-    val copy = stringResource(R.string.action_copy)
-    PingCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = copy) {
-                        clipboard(context).setPrimaryClip(ClipData.newPlainText(note.from, note.text))
-                        Toast.makeText(context, R.string.contact_copied, Toast.LENGTH_SHORT).show()
-                    }.padding(vertical = 6.dp),
-        ) {
-            Text(
-                note.from,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-
 private fun pasteNote(
     context: Context,
     post: (String) -> Unit,
@@ -516,13 +533,13 @@ private fun openAppSettings(context: Context): Intent =
         data = Uri.fromParts("package", context.packageName, null)
     }
 
-private fun shownName(
+internal fun shownName(
     path: String,
     name: String,
 ) = if (path.isEmpty()) name else "$path/$name"
 
 /** Bytes per second and seconds left, once enough has arrived to say. */
-private fun transferRate(t: Transfer): Pair<Long, Long>? {
+internal fun transferRate(t: Transfer): Pair<Long, Long>? {
     val elapsed = (System.currentTimeMillis() - t.startedAt) / 1000.0
     if (t.startedAt == 0L || elapsed < 1 || t.bytes <= t.from) return null
     val perSecond = ((t.bytes - t.from) / elapsed).toLong().coerceAtLeast(1)

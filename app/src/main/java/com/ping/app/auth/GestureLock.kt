@@ -15,15 +15,20 @@ class GestureLock {
     private var maskStreak = 0
     private var lastMotion: Motion? = null
     private var motionStreak = 0
+    private var minConfidence = 1f
 
     /** 0..1 progress of the still-pose lock. */
     val stability: Float get() = (streak.toFloat() / COMMIT_FRAMES).coerceAtMost(1f)
+
+    /** Lowest per-frame confidence seen during the current streak; 1f when no streak. */
+    val confidence: Float get() = if (streak == 0) 1f else minConfidence
 
     /** Feeds one frame; returns the locked fingerprint, or null while still detecting. */
     fun update(
         fp: GestureFingerprint,
         motion: Motion?,
         still: Boolean,
+        confidence: Float = 1f,
     ): GestureFingerprint? {
         // The hand side settling mid-hold only refines the code, so it must not restart the count:
         // whichever frame the side settles on, the code locked is the same as waiting it out.
@@ -35,6 +40,7 @@ class GestureLock {
             streak = 1
         }
         lastHand = fp.hand
+        minConfidence = if (streak == 1) confidence else minOf(minConfidence, confidence)
         if (fp.fingerMask == lastMask) {
             maskStreak++
         } else {
@@ -73,6 +79,7 @@ class GestureLock {
         maskStreak = 0
         lastMotion = null
         motionStreak = 0
+        minConfidence = 1f
     }
 
     companion object {

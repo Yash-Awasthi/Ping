@@ -143,6 +143,7 @@ Pairing is a gesture-keyed PAKE. Do not hand-roll key exchange or compare secret
 use `utils/Pake.kt` for the exchange and key confirmation, and `utils/CryptoUtils.kt` for
 HKDF, passphrase keys and AES-GCM. Their tests in `app/src/test/java/com/ping/app/utils/`
 show the intended use.
+- Report pairing or crypto issues as described in SECURITY.md.
 
 ## Pull Request Checklist
 

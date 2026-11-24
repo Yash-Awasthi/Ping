@@ -134,6 +134,7 @@
     <string name="room_retry">फिर कोशिश करें</string>
     <string name="room_resume">जारी रखें</string>
     <string name="room_receiving">मिल रहा है…</string>
+    <string name="room_sending">भेजा जा रहा है…</string>
     <string name="room_open_file">खोलें</string>
     <string name="notif_room">फ़ाइल रूम खुला है</string>
 
@@ -142,6 +143,7 @@
     <string name="action_cancel">रद्द करें</string>
     <string name="action_done">हो गया</string>
     <string name="exchange_gesture_locked">इशारा लॉक हुआ: %1$s</string>
+    <string name="exchange_gesture_hold_again">इसे एक बार और थोड़ा स्थिर रखें।</string>
     <string name="status_connecting">मैच मिल गया! कनेक्ट हो रहा है…</string>
     <string name="status_exchanging">कार्ड की अदला-बदली हो रही है…</string>
     <string name="exchange_completed">%1$s के साथ अदला-बदली हो गई!</string>
@@ -245,6 +247,14 @@
         <item quantity="other">%1$d संपर्क वापस लाए गए</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">लोड हो रहा है</string>
+    <string name="profile_load_failed">आपका कार्ड पढ़ा नहीं जा सका।</string>
+    <string name="contacts_load_failed">आपके संपर्क पढ़े नहीं जा सके।</string>
+    <string name="contact_load_failed">यह संपर्क पढ़ा नहीं जा सका।</string>
+    <string name="contact_not_found_title">संपर्क नहीं मिला</string>
+    <string name="contact_not_found_body">यह कार्ड अब इस फ़ोन पर नहीं है।</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">Ping को कुछ अनुमतियाँ चाहिए</string>
     <string name="perm_rationale_subtitle">इनसे Ping आपके ठीक बगल वाले लोगों को खोजकर उनसे कार्ड की अदला-बदली कर पाता है। आपके डिवाइस से कुछ भी बाहर नहीं जाता।</string>
@@ -254,4 +264,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">मैच खोजा जा रहा है…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">दबाकर जोड़ें</string>
+    <string name="exchange_hold_entry_desc">हाथ की मुद्रा के बिना जोड़ें। दोनों फ़ोन दबाकर पुष्टि करते हैं; यह मुद्रा से कमज़ोर है।</string>
+    <string name="exchange_hold_weaker">हाथ की मुद्रा से कमज़ोर: होल्ड कोड सार्वजनिक है, इसलिए केवल दिखने वाला नाम और दोनों फ़ोन पर ताज़ा होल्ड इस जोड़ी को सुरक्षित रखते हैं।</string>
+    <string name="exchange_hold_action">इस फ़ोन को दबाकर रखें</string>
+    <string name="exchange_hold_confirmed">पुष्टि हुई</string>
+    <string name="exchange_hold_other_waiting">दूसरे फ़ोन की प्रतीक्षा</string>
+    <string name="exchange_hold_one_side">एक फ़ोन ने पुष्टि की। जोड़ने के लिए दोनों ज़रूरी हैं।</string>
+    <string name="exchange_hold_both">दोनों फ़ोन ने पुष्टि की। जोड़ना आगे बढ़ सकता है।</string>
 </resources>

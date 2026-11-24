@@ -43,7 +43,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.0
 
       - name: unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --configuration-cache
+        run: ./gradlew testPlayDebugUnitTest testFossDebugUnitTest --no-daemon --configuration-cache
 
       # Per-package line-coverage floors (app/build.gradle.kts, verifyCoverage): a change that
       # deletes tests instead of fixing them fails here.
@@ -53,23 +53,23 @@ jobs:
       # Robolectric + Roborazzi render the five main screens on the JVM and diff them against the
       # PNGs in app/src/test/screenshots. A layout change that nobody meant fails here.
       - name: screenshot baselines
-        run: ./gradlew verifyRoborazziDebug --no-daemon --configuration-cache
+        run: ./gradlew verifyRoborazziPlayDebug --no-daemon --configuration-cache
 
       - name: compile instrumented tests
-        run: ./gradlew assembleDebugAndroidTest --no-daemon --configuration-cache
+        run: ./gradlew assemblePlayDebugAndroidTest assembleFossDebugAndroidTest --no-daemon --configuration-cache
 
       - name: lint
-        run: ./gradlew lintDebug --no-daemon --configuration-cache
+        run: ./gradlew lintPlayDebug lintFossDebug --no-daemon --configuration-cache
 
       # Style, with the rule set fixed in .editorconfig so a plugin bump cannot change it quietly.
       - name: style (ktlint)
         run: ./gradlew ktlintCheck --no-daemon --configuration-cache
 
       - name: assemble debug
-        run: ./gradlew assembleDebug --no-daemon --configuration-cache
+        run: ./gradlew assemblePlayDebug assembleFossDebug --no-daemon --configuration-cache
 
       - name: assemble release
-        run: ./gradlew assembleRelease --no-daemon --configuration-cache
+        run: ./gradlew assemblePlayRelease assembleFossRelease --no-daemon --configuration-cache
 
       # The privacy claim, checked on the artefacts: no packaged APK may ask for INTERNET.
       - name: no internet permission
@@ -78,6 +78,11 @@ jobs:
       # And no networking stack in the shipped dex: a new HTTP client fails the build.
       - name: no network client
         run: ./gradlew verifyNoNetworkCode --no-daemon --configuration-cache
+
+      # F-Droid builds the foss flavour. This reads that APK's dex, so a Play Services class that
+      # arrives transitively fails here rather than in a review of the dependency block.
+      - name: no play services in the foss build
+        run: ./gradlew verifyNoPlayServices --no-daemon --configuration-cache
 
       # R8 can delete the gesture pipeline without failing the build. This reads the release dex.
       - name: gesture classes survive R8
@@ -105,18 +110,25 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: ping-debug-apks
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/play/debug/*.apk
           retention-days: 14
 
-  # assembleDebugAndroidTest only compiles the suite. This job runs it: the migration path,
+  # The androidTest compile tasks only compile the suite. This job runs it: the migration path,
   # the DAOs and the service lifecycle are the parts that break on a real Android version.
   instrumented:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # 26 is minSdk, 37.0 is the targetSdk platform (the SDK only ships minor-versioned 37 packages).
-        api-level: [26, "37.0"]
+        # 26 is the play flavour's minSdk, 37.0 is the targetSdk platform (the SDK only ships
+        # minor-versioned 37 packages). The foss flavour starts at 29, so it runs on the newer image.
+        include:
+          - api-level: 26
+            task: connectedPlayDebugAndroidTest
+          - api-level: "37.0"
+            task: connectedPlayDebugAndroidTest
+          - api-level: "37.0"
+            task: connectedFossDebugAndroidTest
     steps:
       - uses: actions/checkout@v7.0.1
 
@@ -147,12 +159,12 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./gradlew connectedDebugAndroidTest --no-daemon --configuration-cache
+          script: ./gradlew ${{ matrix.task }} --no-daemon --configuration-cache
 
       - name: upload instrumented results
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: ping-instrumented-api-${{ matrix.api-level }}
+          name: ping-instrumented-${{ matrix.task }}-api-${{ matrix.api-level }}
           path: app/build/outputs/androidTest-results/**
           retention-days: 14

@@ -142,6 +142,7 @@
     <string name="room_retry">Tentar de novo</string>
     <string name="room_resume">Retomar</string>
     <string name="room_receiving">Recebendo…</string>
+    <string name="room_sending">Enviando…</string>
     <string name="room_open_file">Abrir</string>
     <string name="notif_room">A sala de arquivos está aberta</string>
 
@@ -150,6 +151,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_done">Concluído</string>
     <string name="exchange_gesture_locked">Gesto travado: %1$s</string>
+    <string name="exchange_gesture_hold_again">Segure mais uma vez, um pouco mais firme.</string>
     <string name="status_connecting">Par encontrado! Conectando…</string>
     <string name="status_exchanging">Trocando cartões…</string>
     <string name="exchange_completed">Troca feita com %1$s!</string>
@@ -258,6 +260,14 @@
         <item quantity="other">%1$d contatos restaurados</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Carregando</string>
+    <string name="profile_load_failed">Não foi possível ler seu cartão.</string>
+    <string name="contacts_load_failed">Não foi possível ler seus contatos.</string>
+    <string name="contact_load_failed">Não foi possível ler este contato.</string>
+    <string name="contact_not_found_title">Contato não encontrado</string>
+    <string name="contact_not_found_body">Este cartão não está mais neste celular.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">O Ping precisa de algumas permissões</string>
     <string name="perm_rationale_subtitle">Elas permitem que o Ping encontre pessoas bem ao seu lado e troque cartões com elas. Nada sai do seu dispositivo.</string>
@@ -267,4 +277,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Procurando um par…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Emparelhar segurando</string>
+    <string name="exchange_hold_entry_desc">Emparelhe sem uma pose da mão. Os dois telefones confirmam segurando; isso é mais fraco que o gesto.</string>
+    <string name="exchange_hold_weaker">Mais fraco que uma pose da mão: o código de espera é público, então só o nome que você vê e uma espera recente nos dois telefones protegem este emparelhamento.</string>
+    <string name="exchange_hold_action">Segure este telefone</string>
+    <string name="exchange_hold_confirmed">Confirmado</string>
+    <string name="exchange_hold_other_waiting">Aguardando o outro telefone</string>
+    <string name="exchange_hold_one_side">Um telefone confirmado. O emparelhamento espera os dois.</string>
+    <string name="exchange_hold_both">Os dois telefones confirmados. O emparelhamento pode seguir.</string>
 </resources>

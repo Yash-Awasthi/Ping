@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_fist">Fist</string>
+    <string name="pose_open_palm">Open palm, fingers together</string>
+    <string name="pose_spread">Open hand, fingers spread</string>
+    <string name="pose_vulcan">Vulcan salute</string>
+    <string name="pose_back">Back of the hand</string>
+    <string name="pose_push_right">Push right</string>
+    <string name="pose_push_left">Push left</string>
+    <string name="pose_out_right">Hand out to the right</string>
+    <string name="pose_out_left">Hand out to the left</string>
+    <string name="pose_palm_down">Palm down</string>
+    <string name="pose_point_up">One finger up</string>
+    <string name="pose_point_down">One finger down</string>
+    <string name="pose_point_left">One finger left</string>
+    <string name="pose_point_right">One finger right</string>
+    <string name="pose_peace">Peace</string>
+    <string name="pose_crossed">Fingers crossed</string>
+    <string name="pose_rock_on">Rock on</string>
+    <string name="pose_love_you">Love you</string>
+    <string name="pose_call_me">Call me</string>
+    <string name="pose_thumbs_up">Thumbs up</string>
+    <string name="pose_thumbs_down">Thumbs down</string>
+    <string name="pose_finger_gun">Thumb and index out</string>
+    <string name="pose_ok">OK pinch</string>
+    <string name="pose_pinch">Pinch</string>
+    <string name="pose_pinched_fingers">Pinched fingers</string>
+    <string name="pose_three">Three fingers</string>
+    <string name="pose_four">Four fingers</string>
+    <string name="pose_fist_down">Fist facing down</string>
+    <string name="pose_fist_side">Fist toward the side</string>
+    <string name="pose_wave">Wave</string>
+    <string name="pose_circle_cw">Circle clockwise</string>
+    <string name="pose_circle_ccw">Circle anticlockwise</string>
+    <string name="pose_swipe_left">Swipe left</string>
+    <string name="pose_swipe_right">Swipe right</string>
+    <string name="pose_swipe_up">Swipe up</string>
+    <string name="pose_swipe_down">Swipe down</string>
+    <string name="pose_clap">Both hands clap</string>
+    <string name="pose_pray">Both hands together</string>
+    <string name="pose_handshake">Handshake</string>
+    <string name="pose_heart">Heart hands</string>
+    <string name="pose_filter_all">All</string>
+    <string name="pose_filter_one_hand">One hand</string>
+    <string name="pose_filter_two_hand">Two hands</string>
+    <string name="pose_filter_motion">Motion</string>
+</resources>

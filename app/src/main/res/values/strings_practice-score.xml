@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_hold_no_pose">Move your hand into the pose and hold it.</string>
+    <string name="practice_hold_changing">Move into the pose.</string>
+    <string name="practice_hold_filling">Hold steady: %1$d%%</string>
+    <string name="practice_hold_held">Held steady.</string>
+    <string name="practice_score_title">Gesture readiness</string>
+    <string name="practice_score_intro">Each gesture shows its latest verdict, then passes out of attempts.</string>
+    <string name="practice_score_empty">No scored attempts yet. Start a drill to score a gesture.</string>
+    <string name="practice_score_pass">PASS</string>
+    <string name="practice_score_fail">FAIL</string>
+    <string name="practice_score_not_tried">NOT TRIED</string>
+    <string name="practice_score_counts">%1$d of %2$d</string>
+    <string name="practice_score_row_talkback">%1$s: %2$s. %3$d passes of %4$d attempts.</string>
+    <string name="practice_score_ready">%1$s: %2$s. Ready for a real swap.</string>
+    <string name="practice_score_not_ready">%1$s: %2$s. Not ready for a real swap yet.</string>
+    <string name="practice_score_untried">%1$s: %2$s. Run the drill to score it.</string>
+    <string name="practice_score_no_target">Pick a drill target to check whether it is ready for a real swap.</string>
+</resources>

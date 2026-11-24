@@ -1,5 +1,6 @@
 package com.ping.app.ui.profile
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -41,12 +42,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.contacts.shareVCards
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
 import kotlinx.coroutines.launch
 
@@ -56,7 +62,10 @@ fun ProfileScreen(
     onShareHandled: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
-    val profile by viewModel.profile.collectAsStateWithLifecycle(initialValue = null)
+    val profileState by viewModel.profile.collectAsStateWithLifecycle()
+    val profile = profileState.readyValue
+    val book by viewModel.identities.collectAsStateWithLifecycle()
+    val activeIdentity = book?.active
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -82,29 +91,63 @@ fun ProfileScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var social by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    var loaded by rememberSaveable { mutableStateOf(false) }
+    var loadedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Prefill from saved profile once.
-    LaunchedEffect(profile) {
-        if (!loaded && profile != null) {
-            profile?.let {
-                name = it.displayName
-                phone = it.phone
-                email = it.email
-                social = it.social
-                note = it.note
-            }
-            loaded = true
+    // Seed the editor from the selected card, and re-seed it when the user switches cards.
+    LaunchedEffect(activeIdentity?.id, profile) {
+        val identity = activeIdentity
+        val key = identity?.id ?: "profile"
+        if (key == loadedKey) return@LaunchedEffect
+        if (identity != null) {
+            name = identity.displayName
+            phone = identity.phone
+            email = identity.email
+            social = identity.social
+            note = identity.note
+        } else if (profile != null) {
+            name = profile.displayName
+            phone = profile.phone
+            email = profile.email
+            social = profile.social
+            note = profile.note
+        } else {
+            return@LaunchedEffect
         }
+        loadedKey = key
+    }
+
+    // A failed local read has no honest retry here: reopening the screen reads the card again.
+    when (profileState) {
+        is UiState.Loading -> {
+            LoadingState(stringResource(R.string.state_loading))
+            return
+        }
+        is UiState.Failed -> {
+            ErrorState(stringResource(R.string.profile_load_failed))
+            return
+        }
+        is UiState.Ready -> Unit
     }
 
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(24.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState()),
     ) {
+        val cards = book
+        if (cards != null && cards.identities.isNotEmpty()) {
+            IdentitySwitcher(
+                book = cards,
+                onSelect = viewModel::selectIdentity,
+                onAdd = viewModel::addIdentity,
+                onRename = viewModel::renameIdentity,
+                onDelete = viewModel::deleteIdentity,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         // What the other phone receives, updated as you type.
         Text(
             text = stringResource(R.string.profile_preview_label).uppercase(),
@@ -215,6 +258,47 @@ fun ProfileScreen(
             Icon(Icons.Default.Share, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.profile_share_card))
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    val file = viewModel.exportDiagnostics()
+                    if (file == null) {
+                        Toast.makeText(context, R.string.profile_export_failed, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    try {
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                        val send =
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, "Ping diagnostics")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                        context.startActivity(
+                            Intent.createChooser(
+                                send,
+                                context.getString(R.string.profile_export_diagnostics_chooser),
+                            ),
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(context, R.string.profile_export_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.profile_export_diagnostics))
         }
     }
 }

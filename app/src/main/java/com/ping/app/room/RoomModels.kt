@@ -41,6 +41,16 @@ data class Transfer(
     val startedAt: Long = 0,
     /** Bytes already on disk when this attempt started; a failed transfer with bytes can resume. */
     val from: Long = 0,
+    /** DONE: the SHA-256 verified while the bytes arrived, lowercase hex; "" when it was not computed. */
+    val sha256: String = "",
+    /** FAILED: the bytes did not match the checksum the sender sent, so they were thrown away. */
+    val mismatch: Boolean = false,
+    /** Host relay: the guest that owns the file, as the listing names it. */
+    val relayFrom: String? = null,
+    /** Host relay: the guest the bytes are passed on to, as the host can name it. */
+    val relayTo: String? = null,
+    /** Host relay: 1-based order among the legs this room's host has carried; 0 for anything else. */
+    val relayOrder: Int = 0,
 ) {
     enum class Status { QUEUED, RECEIVING, DONE, FAILED }
 }
@@ -62,3 +72,11 @@ data class RoomState(
     val guessing: Boolean = false,
     val notes: List<Note> = emptyList(),
 )
+
+/** Guests the published manifest lists; the host is the first member, so it never counts itself. */
+val RoomState.guestCount: Int
+    get() = (manifest.members.size - 1).coerceAtLeast(0)
+
+/** Host only: the manifest already lists everyone the room takes, so no guest is let in. */
+val RoomState.isFull: Boolean
+    get() = role == RoomRole.HOST && guestCount >= RoomProtocol.MAX_GUESTS

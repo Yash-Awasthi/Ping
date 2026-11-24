@@ -17,6 +17,7 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * The bytes half of a room: who asked for what, which .part file is growing, and which guest waits
@@ -27,12 +28,12 @@ import java.util.concurrent.ConcurrentHashMap
  * the state machine is readable on its own and cannot quietly grow a second copy of the room state.
  */
 internal class RoomTransfers(
-    private val transport: NearbyTransport,
+    internal val transport: NearbyTransport,
     private val scope: CoroutineScope,
-    private val io: CoroutineScope,
+    internal val io: CoroutineScope,
     cacheRoot: File,
     downloadRoot: () -> File,
-    private val host: Host,
+    internal val host: Host,
 ) {
     /** What the transfer state machine needs from the room it lives in. */
     internal interface Host {
@@ -62,14 +63,23 @@ internal class RoomTransfers(
     private val backlog = ArrayDeque<String>()
 
     /** Host: guest files on their way into the cache, and who waits for them from which offset. */
-    private val relay = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
+    internal val relay = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
 
     /** Host: the size each relay passed the disk check at; the owner cannot grow it after. */
-    private val admitted = ConcurrentHashMap<String, Long>()
-    private val cache = ConcurrentHashMap<String, File>()
+    internal val admitted = ConcurrentHashMap<String, Long>()
+    internal val cache = ConcurrentHashMap<String, File>()
 
     /** Host: relayed files still landing in the cache, which requesters already read as they grow. */
-    private val landing = ConcurrentHashMap<String, Landing>()
+    internal val landing = ConcurrentHashMap<String, Landing>()
+
+    /** Host: names seen while guests waited at the door, so a relay leg can show who asked. */
+    internal val names = ConcurrentHashMap<String, String>()
+
+    /** Host: the relay leg each guest file travels on, in the order the host first pushed it. */
+    internal val legOwner = ConcurrentHashMap<String, String>()
+    internal val legGuest = ConcurrentHashMap<String, String>()
+    internal val legOrder = ConcurrentHashMap<String, Int>()
+    internal val legs = AtomicInteger(0)
 
     /** Guest: where each requested file lands; its `.part` survives a failed attempt for a resume. */
     private val partials = ConcurrentHashMap<String, File>()
@@ -82,6 +92,10 @@ internal class RoomTransfers(
 
     /** Streams being read per file; a result only counts while its stream is still the one listed. */
     private val inflight = ConcurrentHashMap<String, InputStream>()
+
+    /** Per file: the digest a finished receive verified, and whether its stream ended with the wrong one. */
+    private val shaOf = ConcurrentHashMap<String, String>()
+    private val badDigest: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     internal var idleMs = IDLE_MS
     internal var relayCap = RELAY_CAP
@@ -126,6 +140,8 @@ internal class RoomTransfers(
             return
         }
         val dest = partials.getOrPut(gid) { downloadFile(file.name, file.path) }
+        // A rejoin gives the same bytes a new global id; the digest keeps the unfinished tail.
+        files.resumePart(dest, file.sha256, file.size)
         val offset = freshPart(dest, file.size).length()
         host.setTransfer(gid, Transfer(Transfer.Status.QUEUED, offset, file.size))
         host.hostEndpoint()?.let {
@@ -133,139 +149,6 @@ internal class RoomTransfers(
                 it,
                 RoomProtocol.frameText(RoomProtocol.T_REQUEST, RoomProtocol.request(gid, offset)),
             )
-        }
-    }
-
-    /** Host: get [globalId] from byte [offset] to [requester] (an endpoint id, or [HOST_KEY] for the host itself). */
-    fun serve(
-        requester: String,
-        globalId: String,
-        offset: Long,
-    ) {
-        val file =
-            host
-                .state()
-                .manifest.files
-                .firstOrNull { it.id == globalId } ?: return refuse(requester, globalId)
-        val owner = file.ownerKey
-        when {
-            owner == HOST_KEY -> if (requester != HOST_KEY) sendShared(requester, globalId, offset)
-            cache[globalId]?.exists() == true -> deliver(requester, globalId, cache.getValue(globalId), offset)
-            requester != HOST_KEY && landing[globalId] != null ->
-                forward(requester, globalId, landing.getValue(globalId), admitted[globalId] ?: file.size, offset)
-            host.isGuest(owner) -> {
-                val fresh = relay[globalId] == null
-                relay.getOrPut(globalId) { ConcurrentHashMap() }[requester] = offset
-                if (fresh) push(file)
-            }
-            else -> refuse(requester, globalId)
-        }
-    }
-
-    /** Host: [gid] will not reach [who], which frees the download slot it holds. */
-    private fun refuse(
-        who: String,
-        gid: String,
-    ) {
-        if (who == HOST_KEY) {
-            failTransfer(gid)
-        } else {
-            transport.sendBytes(who, RoomProtocol.frameText(RoomProtocol.T_FAILED, gid))
-        }
-    }
-
-    /**
-     * Host: ask a guest for its file, resuming whatever part of it the cache already holds. Refused
-     * when the cache would pass [relayCap] or the disk, counting what other relays still owe.
-     *
-     * `usableSpace` is deliberately the conservative number: bytes another app could claim today
-     * are not counted, because a room stops pushing rather than promising space it cannot see.
-     */
-    @Suppress("UsableSpace")
-    private fun push(file: RoomFile) {
-        val offset = freshPart(cacheFile(file.id), file.size).length()
-        val owed =
-            relay.keys.sumOf { gid ->
-                val size = if (gid == file.id) file.size else admitted[gid] ?: 0
-                (size - partOf(cacheFile(gid)).length()).coerceAtLeast(0)
-            }
-        val onDisk = cacheDir().listFiles().orEmpty().sumOf { it.length() }
-        if (onDisk + owed > relayCap || cacheDir().usableSpace <= owed) return relayFailed(file.id)
-        admitted[file.id] = file.size
-        touch(file.id)
-        transport.sendBytes(
-            file.ownerKey,
-            RoomProtocol.frameText(
-                RoomProtocol.T_PUSH,
-                RoomProtocol.request(RoomProtocol.localIdOf(file.id), offset),
-            ),
-        )
-    }
-
-    /** Host: a relayed file will not come; everyone waiting for it hears so. */
-    fun relayFailed(gid: String) {
-        admitted.remove(gid)
-        relay.remove(gid)?.keys?.forEach { refuse(it, gid) }
-    }
-
-    /** Host: stream a relayed file to [who] while it still lands; a part already gone fails instead. */
-    private fun forward(
-        who: String,
-        gid: String,
-        growing: Landing,
-        size: Long,
-        from: Long,
-    ) {
-        val input = runCatching { growing.open() }.getOrNull() ?: return refuse(who, gid)
-        streamOut(who, gid, input, size, from)
-    }
-
-    private fun deliver(
-        requester: String,
-        globalId: String,
-        file: File,
-        offset: Long,
-    ) {
-        val e = host.epoch()
-        if (requester == HOST_KEY) {
-            io.launch { if (e == host.epoch()) finish(globalId, file) }
-        } else {
-            streamOut(requester, globalId, FileInputStream(file), file.length(), offset)
-        }
-    }
-
-    /** Sends our own file; when it cannot, the other end hears so, as either end holds a slot until it does. */
-    fun sendShared(
-        endpointId: String,
-        globalId: String,
-        offset: Long,
-    ) {
-        val localId = RoomProtocol.localIdOf(globalId)
-        val meta = host.state().shared.firstOrNull { it.id == localId }
-        val input = host.sharedOpener(localId)
-        if (meta == null || input == null) {
-            transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_FAILED, globalId))
-            return
-        }
-        streamOut(endpointId, globalId, input, meta.size, offset)
-    }
-
-    private fun streamOut(
-        endpointId: String,
-        globalId: String,
-        body: InputStream,
-        size: Long,
-        offset: Long,
-    ) {
-        val skip = offset.coerceIn(0, size)
-        val stream =
-            SequenceInputStream(
-                ByteArrayInputStream(RoomProtocol.header(globalId, skip)),
-                RoomProtocol.withDigest(body, skip),
-            )
-        if (!transport.sendStream(endpointId, stream, size - skip)) {
-            runCatching { body.close() }
-            transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_FAILED, globalId))
         }
     }
 
@@ -294,6 +177,7 @@ internal class RoomTransfers(
                         Outcome.CUT -> failTransfer(gid)
                         Outcome.BAD ->
                             if (offset > 0 && restarted.add(gid)) {
+                                badDigest -= gid // A stale prefix is the likely cause; one clean run decides.
                                 fetch(file)
                             } else {
                                 partials.remove(gid)
@@ -334,7 +218,23 @@ internal class RoomTransfers(
                         Outcome.DONE -> {
                             cache[gid] = dest
                             admitted.remove(gid)
-                            relay.remove(gid)?.forEach { (who, from) -> deliver(who, gid, dest, from) }
+                            files.release(dest)
+                            val waiting = relay.remove(gid)
+                            waiting?.forEach { (who, from) -> deliver(who, gid, dest, from) }
+                            // With no local copy asked for, finish() never runs, so the leg ends here.
+                            if (legOrder.containsKey(gid) && waiting?.containsKey(HOST_KEY) != true) {
+                                host.setTransfer(
+                                    gid,
+                                    reported(
+                                        gid,
+                                        Transfer.Status.DONE,
+                                        dest.length(),
+                                        dest.length(),
+                                        dest.path,
+                                        sha256 = shaOf[gid].orEmpty(),
+                                    ),
+                                )
+                            }
                         }
                         Outcome.CUT -> relayFailed(gid)
                         Outcome.BAD ->
@@ -342,6 +242,7 @@ internal class RoomTransfers(
                                 !relay[gid].isNullOrEmpty() &&
                                 restarted.add(gid)
                             ) {
+                                badDigest -= gid
                                 push(file)
                             } else {
                                 relayFailed(gid)
@@ -361,7 +262,8 @@ internal class RoomTransfers(
         e: Int,
         growing: Landing? = null,
     ): Outcome {
-        val hostWaiting = host.state().role == RoomRole.GUEST || relay[gid]?.containsKey(HOST_KEY) == true
+        // A guest hears every stream it asked for; the host hears a relay leg and its own downloads.
+        val watching = host.state().role == RoomRole.GUEST || relay.containsKey(gid)
         val part = partOf(dest)
         if (offset > size || offset > part.length()) {
             part.delete()
@@ -382,13 +284,14 @@ internal class RoomTransfers(
                         n = prefix.read(buf)
                     }
                 }
-                if (hostWaiting) {
+                if (watching) {
                     host.setTransfer(
                         gid,
-                        Transfer(Transfer.Status.RECEIVING, count, size, startedAt = started, from = offset),
+                        reported(gid, Transfer.Status.RECEIVING, count, size, startedAt = started, from = offset),
                     )
                 }
                 var lastReport = System.nanoTime()
+                var lastCount = count
                 FileOutputStream(part, true).use { out ->
                     while (count < size && e == host.epoch()) {
                         val n = input.read(buf, 0, minOf(buf.size.toLong(), size - count).toInt())
@@ -398,11 +301,21 @@ internal class RoomTransfers(
                         digest.update(buf, 0, n)
                         out.write(buf, 0, n)
                         growing?.grew(count)
-                        if (hostWaiting && System.nanoTime() - lastReport >= REPORT_NANOS) {
-                            lastReport = System.nanoTime()
+                        // Time keeps a fast link quiet; the quarter keeps a short relay visible before it ends.
+                        val now = System.nanoTime()
+                        if (watching &&
+                            e == host.epoch() &&
+                            (
+                                now - lastReport >= REPORT_NANOS ||
+                                    count - lastCount >= (size / REPORT_STEPS).coerceAtLeast(1)
+                            )
+                        ) {
+                            lastReport = now
+                            lastCount = count
                             host.setTransfer(
                                 gid,
-                                Transfer(
+                                reported(
+                                    gid,
                                     Transfer.Status.RECEIVING,
                                     count,
                                     size,
@@ -413,15 +326,20 @@ internal class RoomTransfers(
                         }
                     }
                 }
+                val computed = digest.digest()
                 when {
                     count < size || e != host.epoch() -> Outcome.CUT
-                    !RoomProtocol.trailerMatches(input, digest.digest()) -> Outcome.BAD
+                    !RoomProtocol.trailerMatches(input, computed) -> {
+                        badDigest += gid
+                        Outcome.BAD
+                    }
                     else -> {
                         if (growing != null) {
                             growing.move()
                         } else {
                             Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
                         }
+                        shaOf[gid] = RoomProtocol.hex(computed)
                         Outcome.DONE
                     }
                 }
@@ -432,14 +350,18 @@ internal class RoomTransfers(
         if (outcome == Outcome.BAD) {
             Timber.w("Room transfer %s failed its checksum", gid)
             part.delete()
+            // A kept tail that failed is worse than none: drop it so the retry begins at zero.
+            files.discard(dest)
         }
         return outcome
     }
 
-    private fun finish(
+    internal fun finish(
         gid: String,
         file: File,
     ) {
+        // The part became [file]; the digest claim has done its job.
+        files.release(file)
         // Host copying a relayed file out of the cache; guests already wrote straight to the download.
         val meta =
             host
@@ -462,16 +384,26 @@ internal class RoomTransfers(
             }
         wanted -= gid
         restarted -= gid
-        host.setTransfer(gid, Transfer(Transfer.Status.DONE, dest.length(), dest.length(), dest.path))
+        val sha = shaOf[gid].orEmpty()
+        host.setTransfer(
+            gid,
+            reported(gid, Transfer.Status.DONE, dest.length(), dest.length(), dest.path, sha256 = sha),
+        )
         scope.launch { pump() }
     }
 
-    private fun touch(gid: String) {
+    internal fun touch(gid: String) {
         lastBytes[gid] = System.currentTimeMillis()
+    }
+
+    /** Host: keeps the names of guests still at the door, in case one of them asks for a file. */
+    private fun rememberNames() {
+        host.state().pending.forEach { names[it.endpointId] = it.name }
     }
 
     /** Fails files that made no progress for [idleMs], whatever stopped them, so their slots free up. */
     fun checkIdle() {
+        rememberNames()
         val stale = System.currentTimeMillis() - idleMs
         lastBytes.filterValues { it < stale }.keys.forEach { gid ->
             lastBytes.remove(gid)
@@ -481,35 +413,45 @@ internal class RoomTransfers(
         }
     }
 
-    fun failTransfer(gid: String) {
+    internal fun failTransfer(gid: String) {
         wanted -= gid
-        val total =
+        val file =
             host
                 .state()
-                .manifest.files
+                .manifest
+                .files
                 .firstOrNull { it.id == gid }
-                ?.size ?: 0
-        host.setTransfer(gid, Transfer(Transfer.Status.FAILED, keptBytes(gid), total))
+        // Keep the bytes under the digest before dropping the attempt, so a rejoin with a new owner
+        // key finds them. The kept length is still the offset the next request asks from.
+        if (host.state().role == RoomRole.GUEST) {
+            partials[gid]?.let { dest ->
+                files.keepPart(dest, file?.sha256.orEmpty(), file?.size ?: 0)
+                files.release(dest)
+            }
+        }
+        val total = file?.size ?: 0
+        val mismatch = badDigest.remove(gid) != null
+        host.setTransfer(gid, reported(gid, Transfer.Status.FAILED, keptBytes(gid), total, mismatch = mismatch))
         scope.launch { pump() }
     }
 
     /** Bytes of [gid] already on disk from earlier attempts. */
-    private fun keptBytes(gid: String): Long {
+    internal fun keptBytes(gid: String): Long {
         val dest = if (host.state().role == RoomRole.HOST) cacheFile(gid) else partials[gid] ?: return 0
         return partOf(dest).length()
     }
 
     // Files: the naming rules live in RoomFiles, which is pure file logic and has its own tests.
 
-    private val files = RoomFiles(cacheRoot = cacheRoot, downloadRoot = downloadRoot, inUse = { partials.values })
+    internal val files = RoomFiles(cacheRoot = cacheRoot, downloadRoot = downloadRoot, inUse = { partials.values })
 
-    private fun cacheDir() = files.cacheDir()
+    internal fun cacheDir() = files.cacheDir()
 
-    private fun cacheFile(gid: String) = files.cacheFile(gid)
+    internal fun cacheFile(gid: String) = files.cacheFile(gid)
 
-    private fun partOf(dest: File) = files.partOf(dest)
+    internal fun partOf(dest: File) = files.partOf(dest)
 
-    private fun freshPart(
+    internal fun freshPart(
         dest: File,
         size: Long,
     ) = files.freshPart(dest, size)
@@ -528,14 +470,22 @@ internal class RoomTransfers(
         relay.clear()
         admitted.clear()
         cache.clear()
+        legOwner.clear()
+        legGuest.clear()
+        legOrder.clear()
+        legs.set(0)
+        names.clear()
         landing.values.forEach { it.end(false) }
         landing.clear()
         inflight.values.forEach { runCatching { it.close() } }
         inflight.clear()
         lastBytes.clear()
+        shaOf.clear()
+        badDigest.clear()
         partials.values.forEach { partOf(it).delete() }
         partials.clear()
         restarted.clear()
+        files.releaseAll()
         cacheDir().deleteRecursively()
     }
 
@@ -572,6 +522,9 @@ internal class RoomTransfers(
 
         /** Progress by time, not bytes: a fast link would otherwise rebuild the state many times a second. */
         const val REPORT_NANOS = 200_000_000L
+
+        /** Reports also land at every quarter of the file, so a short relay shows its bytes before it ends. */
+        const val REPORT_STEPS = 4
 
         /** A transfer with no new bytes for this long gives up its slot. */
         const val IDLE_MS = 30_000L

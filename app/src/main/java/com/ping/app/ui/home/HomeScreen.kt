@@ -54,13 +54,16 @@ import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
+import com.ping.app.ui.UiState
+import com.ping.app.ui.adaptiveMaxWidth
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.ModeTile
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
-import com.ping.app.ui.theme.PingCyan
-import com.ping.app.ui.theme.PingMagenta
-import com.ping.app.ui.theme.SuccessGreen
+import com.ping.app.ui.theme.LocalPingAccents
 
 @Composable
 fun HomeScreen(
@@ -70,10 +73,25 @@ fun HomeScreen(
     onRollCallClick: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
-    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val profileState by viewModel.profile.collectAsStateWithLifecycle()
+    val profile = profileState.readyValue
     val contactCount by viewModel.contactCount.collectAsStateWithLifecycle()
 
+    // A failed local read has no retry the screen can offer honestly; reloading is reopening the screen.
+    when (profileState) {
+        is UiState.Loading -> {
+            LoadingState(stringResource(R.string.state_loading))
+            return
+        }
+        is UiState.Failed -> {
+            ErrorState(stringResource(R.string.profile_load_failed))
+            return
+        }
+        is UiState.Ready -> Unit
+    }
+
     val canShare = profile?.toShareableMap()?.isNotEmpty() == true
+    val accents = LocalPingAccents.current
 
     val greeting = profile?.displayName?.takeIf { it.isNotBlank() }
     val greetingText =
@@ -87,6 +105,7 @@ fun HomeScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .adaptiveMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -109,7 +128,7 @@ fun HomeScreen(
         Text(
             text = pluralStringResource(R.plurals.home_contact_count, contactCount, contactCount),
             style = MaterialTheme.typography.labelMedium,
-            color = PingCyan,
+            color = accents.accent,
             modifier =
                 Modifier
                     .fillMaxWidth()
@@ -143,7 +162,7 @@ fun HomeScreen(
                 title = stringResource(R.string.home_room_button),
                 hint = stringResource(R.string.home_room_hint),
                 icon = Icons.AutoMirrored.Filled.Send,
-                accent = PingCyan,
+                accent = accents.accent,
                 onClick = onRoomClick,
                 modifier = Modifier.weight(1f),
             )
@@ -151,7 +170,7 @@ fun HomeScreen(
                 title = stringResource(R.string.home_roll_button),
                 hint = stringResource(R.string.home_roll_hint),
                 icon = Icons.Default.Face,
-                accent = SuccessGreen,
+                accent = accents.success,
                 onClick = onRollCallClick,
                 modifier = Modifier.weight(1f),
             )
@@ -159,7 +178,7 @@ fun HomeScreen(
                 title = stringResource(R.string.home_practice_button),
                 hint = stringResource(R.string.home_practice_hint),
                 icon = Icons.Default.PlayArrow,
-                accent = PingMagenta,
+                accent = accents.magenta,
                 onClick = onPracticeClick,
                 modifier = Modifier.weight(1f),
             )
@@ -177,6 +196,7 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
     val prefs = remember { context.getSharedPreferences(ONBOARDING_PREFS, Context.MODE_PRIVATE) }
     var seen by remember { mutableStateOf(prefs.getBoolean(KEY_SEEN, false)) }
     if (seen) return
+    val accents = LocalPingAccents.current
 
     fun dismiss() {
         prefs.edit { putBoolean(KEY_SEEN, true) }
@@ -202,7 +222,7 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
                 dismiss()
                 onPracticeClick()
             }) {
-                Text(stringResource(R.string.onboarding_practice), color = PingCyan)
+                Text(stringResource(R.string.onboarding_practice), color = accents.accent)
             }
             TextButton(onClick = ::dismiss) { Text(stringResource(R.string.onboarding_dismiss)) }
         }
@@ -212,6 +232,7 @@ private fun OnboardingCard(onPracticeClick: () -> Unit) {
 /** Three rings pulsing outward; the phase is read only while drawing, so they never recompose. */
 @Composable
 private fun SonarRings() {
+    val ringColour = LocalPingAccents.current.accent
     val phase =
         rememberInfiniteTransition(label = "sonar").animateFloat(
             initialValue = 0f,
@@ -229,7 +250,7 @@ private fun SonarRings() {
                         scaleX = 1f + p * 0.45f
                         scaleY = scaleX
                         alpha = (1f - p) * 0.55f
-                    }.border(2.dp, PingCyan, CircleShape),
+                    }.border(2.dp, ringColour, CircleShape),
         )
     }
 }

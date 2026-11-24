@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.di
 
 import android.content.Context

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Seating plan import: the grid follows the room instead of roll order. -->
+    <string name="seating_import">Import seating</string>
+    <string name="seating_title">Seating plan</string>
+    <string name="seating_input_label">Room layout</string>
+    <string name="seating_hint">Type 6x8, rows 6 cols 8, or one row per line such as Front left|A1,A2</string>
+    <string name="seating_preview_ok">%1$d x %2$d, %3$d placed</string>
+    <string name="seating_preview_desc">Seating preview: %1$s</string>
+    <string name="seating_dialog_desc">Seating plan import dialog</string>
+    <string name="seating_problem_empty">Type a layout to see its size</string>
+    <string name="seating_problem_bad_size">Use 6x8 or rows 6 cols 8</string>
+    <string name="seating_problem_zero">Rows and columns must be at least 1</string>
+    <string name="seating_problem_too_large">At most 40 rows and 40 columns</string>
+    <string name="seating_problem_bad_roll">%1$s is not a roll number</string>
+    <string name="seating_problem_duplicate">%1$s appears in two seats</string>
+    <string name="seating_active">Seating: %1$d x %2$d, %3$d placed</string>
+    <string name="seating_apply">Apply</string>
+    <string name="seating_clear">Clear plan</string>
+</resources>

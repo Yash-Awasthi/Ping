@@ -87,7 +87,7 @@ for level in $wanted; do
         continue
     fi
 
-    if ./gradlew connectedDebugAndroidTest --no-daemon \
+    if ./gradlew connectedPlayDebugAndroidTest --no-daemon \
         -Pandroid.testInstrumentationRunnerArguments.class="$smoke" > ".tmp-logs/matrix-api$level.log" 2>&1; then
         took=$(($(date +%s) - started))
         echo "   pass in ${took}s"

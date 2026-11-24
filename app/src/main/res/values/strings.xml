@@ -134,6 +134,7 @@
     <string name="room_retry">Retry</string>
     <string name="room_resume">Resume</string>
     <string name="room_receiving">Receiving…</string>
+    <string name="room_sending">Sending…</string>
     <string name="room_open_file">Open</string>
     <string name="notif_room">File room is open</string>
 
@@ -142,6 +143,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_done">Done</string>
     <string name="exchange_gesture_locked">Gesture locked: %1$s</string>
+    <string name="exchange_gesture_hold_again">Hold it once more, a little steadier.</string>
     <string name="status_connecting">Found a match! Connecting…</string>
     <string name="status_exchanging">Swapping cards…</string>
     <string name="exchange_completed">Swapped with %1$s!</string>
@@ -245,6 +247,14 @@
         <item quantity="other">Restored %1$d contacts</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Loading</string>
+    <string name="profile_load_failed">Could not read your card.</string>
+    <string name="contacts_load_failed">Could not read your contacts.</string>
+    <string name="contact_load_failed">Could not read this contact.</string>
+    <string name="contact_not_found_title">Contact not found</string>
+    <string name="contact_not_found_body">This card is no longer on this phone.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">Ping needs a few permissions</string>
     <string name="perm_rationale_subtitle">These let Ping find and swap cards with people right next to you. Nothing leaves your device.</string>
@@ -254,4 +264,19 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Looking for a match…</string>
+
+    <!-- Diagnostics export -->
+    <string name="profile_export_diagnostics">Export diagnostics</string>
+    <string name="profile_export_diagnostics_chooser">Share diagnostics</string>
+    <string name="profile_export_failed">Could not write the diagnostics file.</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Pair by holding</string>
+    <string name="exchange_hold_entry_desc">Pair without a hand pose. Both phones hold to confirm; this is weaker than the gesture.</string>
+    <string name="exchange_hold_weaker">Weaker than a hand pose: the hold code is public, so only the name you see and a fresh hold on both phones protect this pairing.</string>
+    <string name="exchange_hold_action">Press and hold this phone</string>
+    <string name="exchange_hold_confirmed">Confirmed</string>
+    <string name="exchange_hold_other_waiting">Waiting for the other phone</string>
+    <string name="exchange_hold_one_side">One phone confirmed. Pairing waits for both.</string>
+    <string name="exchange_hold_both">Both phones confirmed. Pairing may proceed.</string>
 </resources>
