@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -444,7 +445,16 @@ class RoomHubTest {
             guest.downloadAll()
             await("first requests") { air.texts("g", "h", RoomProtocol.T_REQUEST).size == 3 }
             guest.flush()
-            assertEquals(3, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
+            // The slot cap is a property of the whole window, not of one instant: while the host
+            // holds every stream open, no more than MAX_PARALLEL requests may ever be on the wire.
+            var mostSeen = 0
+            repeat(20) {
+                mostSeen = maxOf(mostSeen, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
+                Thread.sleep(10)
+            }
+            assertEquals(RoomHub.MAX_PARALLEL, mostSeen, "requests in flight while the host stalls")
+            assertEquals(RoomHub.MAX_PARALLEL, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
+            // Whatever the in-flight ones are called, the other two are waiting their turn.
             assertEquals(2, guest.state.value.transfers.values.count { it.status == Transfer.Status.QUEUED })
         } finally {
             gate.countDown()
@@ -657,7 +667,10 @@ class RoomHubTest {
     fun `a room that misses the gesture window once is knocked on again`() {
         val host = newHub("h", "Hana")
         val guest = newHub("g", "Gus")
-        guest.verifyMs = 200
+        // Long enough that the retry's own PAKE handshake cannot be mistaken for the stall being
+        // tested: at 200 ms a loaded machine timed the second link out mid-handshake and the guest
+        // reported a wrong gesture for the right room (1 run in 8 found it).
+        guest.verifyMs = 2_000
         // Only the guest's window may close this link. With both ends on 200 ms the two timers
         // raced: one end's hang-up could land between the other's retry dial and its handshake,
         // and the retry was lost (1 failure in 5 full-suite runs, 0 in 15 solo runs).
@@ -668,7 +681,7 @@ class RoomHubTest {
         air.dropOnce("h", RoomProtocol.T_SHARE)
         guest.join("FBB7")
         await("first knock") { "h" in air.knocks("g") }
-        // The retry waits for an in-process 200 ms timer; a loaded machine can starve it for seconds.
+        // The retry waits for the guest's in-process timer; a loaded machine can starve it for seconds.
         await(
             "guest waits at the room",
             ms = 30_000,
@@ -678,6 +691,26 @@ class RoomHubTest {
             },
         ) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
         assertEquals(2, air.knocks("g").count { it == "h" })
+        // The timeout that caused the retry was a slow link, not a wrong gesture: the room is ours.
+        assertFalse(guest.state.value.gestureMismatch, "a stalled handshake is not a different gesture")
+    }
+
+    @Test
+    fun `a lost confirmation is retried, not reported as a different gesture`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        guest.verifyMs = 1_000
+        host.verifyMs = 60_000
+        hostOpen(host, "FBB8")
+        // The guest computes keys from this share and then waits for the tag that proves it. Losing
+        // that one tag says nothing about the gesture: the room is right and the link was slow.
+        air.dropOnce("h", RoomProtocol.T_CONFIRM)
+        guest.join("FBB8")
+        await("guest is waiting at the room", ms = 30_000) {
+            guest.state.value.phase == RoomPhase.WAITING_APPROVAL
+        }
+        assertFalse(guest.state.value.gestureMismatch, "a missing tag is not a wrong gesture")
+        assertEquals(RoomPhase.WAITING_APPROVAL, guest.state.value.phase)
     }
 
     @Test

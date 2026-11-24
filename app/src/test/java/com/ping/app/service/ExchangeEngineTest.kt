@@ -261,6 +261,19 @@ class ExchangeEngineTest {
     }
 
     @Test
+    fun `a peer announced twice is only dialled once`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        // Sorts above ours, so we are the dialler; the radio then announces it a second time.
+        val name = air.node("a").advertised!! + "00"
+        air.endpoint("big").startAdvertising(name, ExchangeEngine.SERVICE_ID)
+        await("we dialled") { air.dials("a", "big").isNotEmpty() }
+        air.endpoint("big").startAdvertising(name, ExchangeEngine.SERVICE_ID)
+        Thread.sleep(500)
+        assertEquals(1, air.dials("a", "big").size, "one request per peer, however often it is seen")
+    }
+
+    @Test
     fun `the larger advertisement still dials after the grace when the peer stays silent`() {
         val a = peer("a").go()
         await("searching") { a.state == State.SEARCHING }
