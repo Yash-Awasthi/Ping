@@ -28,6 +28,10 @@ camerax = "1.7.0"
 mediapipe = "1.1.0"
 timber = "5.0.1"
 composeBom = "2026.10.00"
+# Blocker: compose-bom-alpha 2026.10.00 pins ui-test to 1.13.0-beta01 but does not manage
+# ui-test-junit4 at all, so it is pinned to the BOM's own ui-test version to avoid skew.
+# Exit: the stable BOM move in M3.1.2, or a BOM that manages ui-test-junit4.
+composeUITest = "1.13.0-beta01"
 # Blocker: uses the Compose alpha BOM for the Material3 APIs this UI is written against; the stable BOM (2026.11.01) does not carry them unverified.
 # Exit: move to stable compose-bom 2026.11.01 and pass the screenshot tests (M3.1.2).
 activityCompose = "1.14.0-alpha03"
@@ -84,6 +88,8 @@ compose-bom = { group = "androidx.compose", name = "compose-bom-alpha", version.
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
+compose-ui-test = { group = "androidx.compose.ui", name = "ui-test-junit4", version.ref = "composeUITest" }
+compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
 # Tests

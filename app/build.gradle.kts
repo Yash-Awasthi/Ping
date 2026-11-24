@@ -173,6 +173,9 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.room3.testing)
+    // Compose UI assertions, so a screen's permission-denied state can be proven to render.
+    androidTestImplementation(libs.compose.ui.test)
+    debugImplementation(libs.compose.ui.test.manifest)
 
     // Compose
     implementation(platform(libs.compose.bom))
