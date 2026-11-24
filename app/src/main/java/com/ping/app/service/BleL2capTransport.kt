@@ -39,7 +39,9 @@ import java.util.concurrent.atomic.AtomicReference
  */
 @SuppressLint("MissingPermission")
 @RequiresApi(Build.VERSION_CODES.Q)
-class BleL2capTransport(context: Context) : NearbyTransport {
+class BleL2capTransport(
+    context: Context,
+) : NearbyTransport {
 
     private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val main = Handler(Looper.getMainLooper())
@@ -55,7 +57,12 @@ class BleL2capTransport(context: Context) : NearbyTransport {
     override var onAuthToken: ((endpointId: String, token: ByteArray) -> Unit)? = null
     override var onStreamReceived: ((endpointId: String, stream: InputStream) -> Unit)? = null
 
-    private class Found(val id: String, val device: BluetoothDevice, val psm: Int, val name: String) {
+    private class Found(
+        val id: String,
+        val device: BluetoothDevice,
+        val psm: Int,
+        val name: String,
+    ) {
         @Volatile var lastSeen = SystemClock.elapsedRealtime()
     }
 
@@ -66,24 +73,30 @@ class BleL2capTransport(context: Context) : NearbyTransport {
     private var advertising: AdvertisingSetCallback? = null
     private var scanning: ScanCallback? = null
 
-    private val sweep = object : Runnable {
-        override fun run() {
-            val cutoff = SystemClock.elapsedRealtime() - LOST_MS
-            found.entries.filter { it.value.lastSeen < cutoff }.forEach { (address, f) ->
-                found.remove(address)
-                onEndpointLost?.invoke(f.id)
+    private val sweep =
+        object : Runnable {
+            override fun run() {
+                val cutoff = SystemClock.elapsedRealtime() - LOST_MS
+                found.entries.filter { it.value.lastSeen < cutoff }.forEach { (address, f) ->
+                    found.remove(address)
+                    onEndpointLost?.invoke(f.id)
+                }
+                main.postDelayed(this, SWEEP_MS)
             }
-            main.postDelayed(this, SWEEP_MS)
         }
-    }
 
     // Advertising
 
-    override fun startAdvertising(localName: String, serviceId: String, star: Boolean) {
+    override fun startAdvertising(
+        localName: String,
+        serviceId: String,
+        star: Boolean,
+    ) {
         stopAdvertising()
         val a = adapter ?: return Timber.e("BleL2capTransport: no Bluetooth adapter")
-        val srv = runCatching { a.listenUsingInsecureL2capChannel() }
-            .getOrElse { return Timber.e(it, "BleL2capTransport: L2CAP listen failed") }
+        val srv =
+            runCatching { a.listenUsingInsecureL2capChannel() }
+                .getOrElse { return Timber.e(it, "BleL2capTransport: L2CAP listen failed") }
         server = srv
         pool.execute {
             while (true) {
@@ -108,22 +121,34 @@ class BleL2capTransport(context: Context) : NearbyTransport {
         if (!legacy && (!a.isLeExtendedAdvertisingSupported || advert.size + 18 > a.leMaximumAdvertisingDataLength)) {
             return Timber.e("BleL2capTransport: advert of ${advert.size} bytes needs extended advertising")
         }
-        val params = AdvertisingSetParameters.Builder()
-            .setLegacyMode(legacy)
-            .setConnectable(true)
-            .setScannable(legacy)
-            .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
-            .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_MEDIUM)
-            .build()
-        val data = AdvertiseData.Builder()
-            .addServiceData(ParcelUuid(BleWire.serviceUuid(serviceId)), advert)
-            .build()
-        val callback = object : AdvertisingSetCallback() {
-            override fun onAdvertisingSetStarted(set: AdvertisingSet?, txPower: Int, status: Int) {
-                if (status == ADVERTISE_SUCCESS) Timber.d("BleL2capTransport: advertising started as $localName")
-                else Timber.e("BleL2capTransport: advertising failed, status $status")
+        val params =
+            AdvertisingSetParameters
+                .Builder()
+                .setLegacyMode(legacy)
+                .setConnectable(true)
+                .setScannable(legacy)
+                .setInterval(AdvertisingSetParameters.INTERVAL_LOW)
+                .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_MEDIUM)
+                .build()
+        val data =
+            AdvertiseData
+                .Builder()
+                .addServiceData(ParcelUuid(BleWire.serviceUuid(serviceId)), advert)
+                .build()
+        val callback =
+            object : AdvertisingSetCallback() {
+                override fun onAdvertisingSetStarted(
+                    set: AdvertisingSet?,
+                    txPower: Int,
+                    status: Int,
+                ) {
+                    if (status == ADVERTISE_SUCCESS) {
+                        Timber.d("BleL2capTransport: advertising started as $localName")
+                    } else {
+                        Timber.e("BleL2capTransport: advertising failed, status $status")
+                    }
+                }
             }
-        }
         advertising = callback
         runCatching { a.bluetoothLeAdvertiser?.startAdvertisingSet(params, data, null, null, null, callback) }
             .onFailure { Timber.e(it, "BleL2capTransport: startAdvertising failed") }
@@ -138,21 +163,35 @@ class BleL2capTransport(context: Context) : NearbyTransport {
 
     // Discovery
 
-    override fun startDiscovery(serviceId: String, star: Boolean) {
+    override fun startDiscovery(
+        serviceId: String,
+        star: Boolean,
+    ) {
         stopDiscovery()
         val scanner = adapter?.bluetoothLeScanner ?: return Timber.e("BleL2capTransport: no LE scanner")
         val uuid = ParcelUuid(BleWire.serviceUuid(serviceId))
-        val callback = object : ScanCallback() {
-            override fun onScanResult(callbackType: Int, result: ScanResult) = sighted(result, uuid)
-            override fun onBatchScanResults(results: MutableList<ScanResult>) = results.forEach { sighted(it, uuid) }
-            override fun onScanFailed(errorCode: Int) { Timber.e("BleL2capTransport: scan failed, code $errorCode") }
-        }
+        val callback =
+            object : ScanCallback() {
+                override fun onScanResult(
+                    callbackType: Int,
+                    result: ScanResult,
+                ) = sighted(result, uuid)
+
+                override fun onBatchScanResults(results: MutableList<ScanResult>) =
+                    results.forEach { sighted(it, uuid) }
+
+                override fun onScanFailed(errorCode: Int) {
+                    Timber.e("BleL2capTransport: scan failed, code $errorCode")
+                }
+            }
         val filter = ScanFilter.Builder().setServiceData(uuid, ByteArray(0)).build()
-        val settings = ScanSettings.Builder()
-            .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-            .setLegacy(false)
-            .setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
-            .build()
+        val settings =
+            ScanSettings
+                .Builder()
+                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                .setLegacy(false)
+                .setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
+                .build()
         scanning = callback
         runCatching { scanner.startScan(listOf(filter), settings, callback) }
             .onFailure { return Timber.e(it, "BleL2capTransport: startDiscovery failed") }
@@ -166,7 +205,10 @@ class BleL2capTransport(context: Context) : NearbyTransport {
     }
 
     /** Scan callbacks arrive on the main thread. */
-    private fun sighted(result: ScanResult, uuid: ParcelUuid) {
+    private fun sighted(
+        result: ScanResult,
+        uuid: ParcelUuid,
+    ) {
         val (psm, name) = BleWire.parseAdvert(result.scanRecord?.getServiceData(uuid)) ?: return
         val address = result.device.address
         val prev = found[address]
@@ -183,10 +225,16 @@ class BleL2capTransport(context: Context) : NearbyTransport {
     // Connections
 
     /** One per peer address, from request or accept until the link closes. */
-    private class Claim(val address: String, val localName: String?) {
+    private class Claim(
+        val address: String,
+        val localName: String?,
+    ) {
         @Volatile var socket: BluetoothSocket? = null
+
         @Volatile var link: BleLink? = null
+
         @Volatile var cancelled = false
+
         /** Our request that this pending incoming claim blocked, re-sent if it ends unconnected. */
         val retry = AtomicReference<(() -> Unit)?>()
 
@@ -204,31 +252,52 @@ class BleL2capTransport(context: Context) : NearbyTransport {
      * link crossing our own unconnected request wins only when [Pairing.shouldInitiate] picks the peer.
      * A refused request ([localName] set) is retried or reported, never silently lost.
      */
-    private fun claim(id: String, address: String, localName: String?, remoteName: String?): Claim? = synchronized(claims) {
-        val prev = claims.entries.firstOrNull { it.value.address == address }
-        if (prev != null) {
-            val ours = prev.value.localName
-            if (localName != null) {
-                if (ours == null && prev.value.link?.connected != true) {
-                    prev.value.retry.set { requestConnection(localName, id) }
-                    // closed() takes the retry without this lock, so pick it up if the claim already went.
-                    if (claims[prev.key] !== prev.value) prev.value.retry.getAndSet(null)?.let { main.post(it) }
+    private fun claim(
+        id: String,
+        address: String,
+        localName: String?,
+        remoteName: String?,
+    ): Claim? =
+        synchronized(claims) {
+            val prev = claims.entries.firstOrNull { it.value.address == address }
+            if (prev != null) {
+                val ours = prev.value.localName
+                if (localName != null) {
+                    if (ours == null && prev.value.link?.connected != true) {
+                        prev.value.retry.set { requestConnection(localName, id) }
+                        // closed() takes the retry without this lock, so pick it up if the claim already went.
+                        if (claims[prev.key] !== prev.value) {
+                            prev.value.retry
+                                .getAndSet(null)
+                                ?.let { main.post(it) }
+                        }
+                    }
+                    return null
                 }
+                if (ours == null ||
+                    remoteName == null ||
+                    prev.value.link?.connected == true ||
+                    Pairing.shouldInitiate(ours, remoteName)
+                ) {
+                    return null
+                }
+                claims.remove(prev.key, prev.value)
+                prev.value.cancel()
+            } else if (claims.size >= MAX_LINKS) {
+                if (localName != null) main.post { onDisconnected?.invoke(id) }
                 return null
             }
-            if (ours == null || remoteName == null || prev.value.link?.connected == true ||
-                Pairing.shouldInitiate(ours, remoteName)
-            ) return null
-            claims.remove(prev.key, prev.value)
-            prev.value.cancel()
-        } else if (claims.size >= MAX_LINKS) {
-            if (localName != null) main.post { onDisconnected?.invoke(id) }
-            return null
+            Claim(address, localName).also { claims[id] = it }
         }
-        Claim(address, localName).also { claims[id] = it }
-    }
 
-    private fun start(id: String, claim: Claim, socket: BluetoothSocket, initiator: Boolean, remoteName: String, localName: String?) {
+    private fun start(
+        id: String,
+        claim: Claim,
+        socket: BluetoothSocket,
+        initiator: Boolean,
+        remoteName: String,
+        localName: String?,
+    ) {
         val link = BleLink(id, socket.inputStream, socket.outputStream, initiator, remoteName, host)
         claim.link = link
         if (claim.cancelled) link.close(notify = false)
@@ -237,52 +306,67 @@ class BleL2capTransport(context: Context) : NearbyTransport {
 
     private fun link(endpointId: String) = claims[endpointId]?.link
 
-    private val host = object : BleLink.Host {
-        override fun initiated(link: BleLink, token: ByteArray) {
-            main.post {
-                onAuthToken?.invoke(link.id, token)
-                onConnectionInitiated?.invoke(link.id, link.remoteName)
+    private val host =
+        object : BleLink.Host {
+            override fun initiated(
+                link: BleLink,
+                token: ByteArray,
+            ) {
+                main.post {
+                    onAuthToken?.invoke(link.id, token)
+                    onConnectionInitiated?.invoke(link.id, link.remoteName)
+                }
+            }
+
+            override fun connected(link: BleLink) {
+                Timber.i("BleL2capTransport: connected to ${link.id} (incoming=${link.incoming})")
+                main.post { onConnected?.invoke(link.id, link.remoteName, link.incoming) }
+            }
+
+            override fun bytes(
+                link: BleLink,
+                body: ByteArray,
+            ) {
+                main.post { onPayloadReceived?.invoke(link.id, body) }
+            }
+
+            override fun stream(link: BleLink): ((InputStream) -> Unit)? =
+                onStreamReceived?.let { cb -> { s: InputStream -> main.post { cb(link.id, s) } } }
+
+            override fun closed(
+                link: BleLink,
+                notify: Boolean,
+            ) {
+                val claim = claims[link.id]?.takeIf { it.link === link && claims.remove(link.id, it) }
+                if (notify) main.post { onDisconnected?.invoke(link.id) }
+                if (!link.connected) claim?.retry?.getAndSet(null)?.let { main.post(it) }
             }
         }
 
-        override fun connected(link: BleLink) {
-            Timber.i("BleL2capTransport: connected to ${link.id} (incoming=${link.incoming})")
-            main.post { onConnected?.invoke(link.id, link.remoteName, link.incoming) }
-        }
-
-        override fun bytes(link: BleLink, body: ByteArray) {
-            main.post { onPayloadReceived?.invoke(link.id, body) }
-        }
-
-        override fun stream(link: BleLink): ((InputStream) -> Unit)? =
-            onStreamReceived?.let { cb -> { s: InputStream -> main.post { cb(link.id, s) } } }
-
-        override fun closed(link: BleLink, notify: Boolean) {
-            val claim = claims[link.id]?.takeIf { it.link === link && claims.remove(link.id, it) }
-            if (notify) main.post { onDisconnected?.invoke(link.id) }
-            if (!link.connected) claim?.retry?.getAndSet(null)?.let { main.post(it) }
-        }
-    }
-
-    override fun requestConnection(localName: String, endpointId: String) {
-        val f = found.values.firstOrNull { it.id == endpointId }
-            ?: return Timber.e("BleL2capTransport: requestConnection to unknown $endpointId")
+    override fun requestConnection(
+        localName: String,
+        endpointId: String,
+    ) {
+        val f =
+            found.values.firstOrNull { it.id == endpointId }
+                ?: return Timber.e("BleL2capTransport: requestConnection to unknown $endpointId")
         val claim = claim(endpointId, f.device.address, localName, f.name) ?: return
         pool.execute {
-            val socket = try {
-                f.device.createInsecureL2capChannel(f.psm).also {
-                    claim.socket = it
-                    if (claim.cancelled) it.close()
-                    it.connect()
+            val socket =
+                try {
+                    f.device.createInsecureL2capChannel(f.psm).also {
+                        claim.socket = it
+                        if (claim.cancelled) it.close()
+                        it.connect()
+                    }
+                } catch (e: Exception) {
+                    claims.remove(endpointId, claim)
+                    if (!claim.cancelled) {
+                        Timber.e(e, "BleL2capTransport: connect to $endpointId failed")
+                        main.post { onDisconnected?.invoke(endpointId) }
+                    }
+                    return@execute
                 }
-            } catch (e: Exception) {
-                claims.remove(endpointId, claim)
-                if (!claim.cancelled) {
-                    Timber.e(e, "BleL2capTransport: connect to $endpointId failed")
-                    main.post { onDisconnected?.invoke(endpointId) }
-                }
-                return@execute
-            }
             start(endpointId, claim, socket, initiator = true, remoteName = f.name, localName = localName)
         }
     }
@@ -307,14 +391,26 @@ class BleL2capTransport(context: Context) : NearbyTransport {
         found.clear()
     }
 
-    override fun sendBytes(endpointId: String, data: ByteArray) {
-        val link = link(endpointId)?.takeIf { it.connected }
-            ?: return Timber.w("BleL2capTransport: sendBytes to unconnected $endpointId")
-        if (data.size > BleWire.MAX_BYTES) return Timber.e("BleL2capTransport: ${data.size} bytes is over the payload cap")
+    override fun sendBytes(
+        endpointId: String,
+        data: ByteArray,
+    ) {
+        val link =
+            link(endpointId)?.takeIf { it.connected }
+                ?: return Timber.w("BleL2capTransport: sendBytes to unconnected $endpointId")
+        if (data.size >
+            BleWire.MAX_BYTES
+        ) {
+            return Timber.e("BleL2capTransport: ${data.size} bytes is over the payload cap")
+        }
         link.sendBytes(data)
     }
 
-    override fun sendStream(endpointId: String, inputStream: InputStream, lengthHint: Long): Boolean {
+    override fun sendStream(
+        endpointId: String,
+        inputStream: InputStream,
+        lengthHint: Long,
+    ): Boolean {
         val link = link(endpointId)?.takeIf { it.connected } ?: return false
         pool.execute { link.sendStream(inputStream) }
         return true

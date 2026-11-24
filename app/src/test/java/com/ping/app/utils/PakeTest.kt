@@ -13,7 +13,12 @@ class PakeTest {
 
     private val ctx = Pake.context("a|n1", "a|n2", byteArrayOf(1, 2, 3))
 
-    private fun run(pwA: String, pwB: String, ctxA: ByteArray = ctx, ctxB: ByteArray = ctx): Pair<Pake.Keys, Pake.Keys> {
+    private fun run(
+        pwA: String,
+        pwB: String,
+        ctxA: ByteArray = ctx,
+        ctxB: ByteArray = ctx,
+    ): Pair<Pake.Keys, Pake.Keys> {
         val a = Pake.Session(Pake.generator(pwA))
         val b = Pake.Session(Pake.generator(pwB))
         return a.finish(b.share, ctxA)!! to b.finish(a.share, ctxB)!!

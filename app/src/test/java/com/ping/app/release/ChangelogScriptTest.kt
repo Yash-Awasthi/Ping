@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.io.IOException
 import java.nio.file.Path
 import java.util.concurrent.TimeUnit
 
@@ -23,10 +22,11 @@ class ChangelogScriptTest {
     private val script = File("../scripts/changelog.sh").canonicalFile
 
     private fun run(vararg command: String): Pair<Int, String> {
-        val p = ProcessBuilder(command.toList())
-            .directory(dir.toFile())
-            .redirectErrorStream(true)
-            .start()
+        val p =
+            ProcessBuilder(command.toList())
+                .directory(dir.toFile())
+                .redirectErrorStream(true)
+                .start()
         val out = p.inputStream.bufferedReader().readText()
         check(p.waitFor(120, TimeUnit.SECONDS)) { "${command.first()} did not finish" }
         return p.exitValue() to out

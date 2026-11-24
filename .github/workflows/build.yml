@@ -61,6 +61,10 @@ jobs:
       - name: lint
         run: ./gradlew lintDebug --no-daemon --configuration-cache
 
+      # Style, with the rule set fixed in .editorconfig so a plugin bump cannot change it quietly.
+      - name: style (ktlint)
+        run: ./gradlew ktlintCheck --no-daemon --configuration-cache
+
       - name: assemble debug
         run: ./gradlew assembleDebug --no-daemon --configuration-cache
 

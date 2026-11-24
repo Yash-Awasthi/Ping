@@ -45,6 +45,10 @@ androidxTestRunner = "1.7.0"
 # Release SBOM: 3.6.1 is the newest line that supports Gradle 9 (checked on
 # plugins.gradle.org/plugin/org.cyclonedx.bom on 2026-11-24).
 cyclonedx = "3.6.1"
+# Style gate: ktlint-gradle 14.2.0 (newest release on
+# plugins.gradle.org/plugin/org.jlleitschuh.gradle.ktlint, checked 2026-11-24). The rule set is
+# fixed in .editorconfig, so a plugin bump cannot silently add or change rules.
+ktlint = "14.2.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -119,3 +123,4 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }

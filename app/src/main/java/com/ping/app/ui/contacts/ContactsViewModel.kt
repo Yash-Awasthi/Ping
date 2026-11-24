@@ -14,8 +14,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -25,96 +25,131 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class ContactsViewModel @Inject constructor(
-    private val contactRepository: ContactRepository,
-    @ApplicationContext private val context: Context,
-) : ViewModel() {
+class ContactsViewModel
+    @Inject
+    constructor(
+        private val contactRepository: ContactRepository,
+        @ApplicationContext private val context: Context,
+    ) : ViewModel() {
 
-    private val _imported = MutableSharedFlow<Int>(extraBufferCapacity = 1)
-    /** How many cards the last import saved; -1 when the file could not be read. */
-    val imported: SharedFlow<Int> = _imported
+        private val _imported = MutableSharedFlow<Int>(extraBufferCapacity = 1)
 
-    private val _backedUp = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
-    /** Whether the last backup was written. */
-    val backedUp: SharedFlow<Boolean> = _backedUp
+        /** How many cards the last import saved; -1 when the file could not be read. */
+        val imported: SharedFlow<Int> = _imported
 
-    private val _restored = MutableSharedFlow<Int>(extraBufferCapacity = 1)
-    /** How many contacts the last restore held; -1 when the file was not a readable backup. */
-    val restored: SharedFlow<Int> = _restored
+        private val _backedUp = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
 
-    private val _query = MutableStateFlow("")
-    val query: StateFlow<String> = _query
+        /** Whether the last backup was written. */
+        val backedUp: SharedFlow<Boolean> = _backedUp
 
-    /** Favourites first, then newest; narrowed by the search box. */
-    val contacts: StateFlow<List<Contact>> = combine(contactRepository.contacts, _query) { all, q ->
-        filterContacts(all, q)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+        private val _restored = MutableSharedFlow<Int>(extraBufferCapacity = 1)
 
-    fun setQuery(q: String) { _query.value = q }
+        /** How many contacts the last restore held; -1 when the file was not a readable backup. */
+        val restored: SharedFlow<Int> = _restored
 
-    fun importVCards(uri: Uri) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val count = runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(MAX_VCF_BYTES + 1) }
-                require(bytes.size <= MAX_VCF_BYTES) { "file too large" }
-                contactRepository.import(Contact.fromVCards(bytes.toString(Charsets.UTF_8)))
-            }.getOrDefault(-1)
-            _imported.tryEmit(count)
+        private val _query = MutableStateFlow("")
+        val query: StateFlow<String> = _query
+
+        /** Favourites first, then newest; narrowed by the search box. */
+        val contacts: StateFlow<List<Contact>> =
+            combine(contactRepository.contacts, _query) { all, q ->
+                filterContacts(all, q)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        fun setQuery(q: String) {
+            _query.value = q
         }
-    }
 
-    private val _locked = MutableSharedFlow<Pair<Uri, Boolean>>(extraBufferCapacity = 1)
-    /** A restore that needs a passphrase: the file, and whether the last one tried was wrong. */
-    val locked: SharedFlow<Pair<Uri, Boolean>> = _locked
-
-    // Held here, not in saved UI state, so the passphrase never lands in a saved-state bundle.
-    private var backupPassphrase: CharArray? = null
-
-    /** Passphrase for the next [backUp]; null or blank writes a plain file. */
-    fun setBackupPassphrase(passphrase: CharArray?) {
-        backupPassphrase?.fill(' ')
-        backupPassphrase = passphrase
-    }
-
-    fun backUp(uri: Uri) = write(uri, backupPassphrase.also { backupPassphrase = null })
-
-    /** Like [backUp] but never plain: a passphrase lost to process death fails instead of leaking. */
-    fun backUpSealed(uri: Uri) {
-        val passphrase = backupPassphrase.also { backupPassphrase = null }
-        if (passphrase == null || passphrase.all(Char::isWhitespace)) {
-            runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
-            _backedUp.tryEmit(false)
-        } else write(uri, passphrase)
-    }
-
-    private fun write(uri: Uri, passphrase: CharArray?) {
-        viewModelScope.launch(Dispatchers.IO) {
-            val ok = runCatching {
-                val file = encodeBackup(contactRepository.contacts.first(), passphrase)
-                context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(file) }
-            }.isSuccess
-            passphrase?.fill(' ')
-            _backedUp.tryEmit(ok)
-        }
-    }
-
-    fun restore(uri: Uri, passphrase: CharArray? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readNBytesCompat(MAX_BACKUP_BYTES + 1) }
-                require(bytes.size <= MAX_BACKUP_BYTES) { "file too large" }
-                contactRepository.restore(decodeBackup(bytes, passphrase))
-            }.onSuccess { _restored.tryEmit(it) }.onFailure {
-                if (it is BackupLockedException) _locked.tryEmit(uri to it.wrongPassphrase) else _restored.tryEmit(-1)
+        fun importVCards(uri: Uri) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val count =
+                    runCatching {
+                        val bytes =
+                            context.contentResolver
+                                .openInputStream(
+                                    uri,
+                                )!!
+                                .use { it.readNBytesCompat(MAX_VCF_BYTES + 1) }
+                        require(bytes.size <= MAX_VCF_BYTES) { "file too large" }
+                        contactRepository.import(Contact.fromVCards(bytes.toString(Charsets.UTF_8)))
+                    }.getOrDefault(-1)
+                _imported.tryEmit(count)
             }
-            passphrase?.fill(' ')
+        }
+
+        private val _locked = MutableSharedFlow<Pair<Uri, Boolean>>(extraBufferCapacity = 1)
+
+        /** A restore that needs a passphrase: the file, and whether the last one tried was wrong. */
+        val locked: SharedFlow<Pair<Uri, Boolean>> = _locked
+
+        // Held here, not in saved UI state, so the passphrase never lands in a saved-state bundle.
+        private var backupPassphrase: CharArray? = null
+
+        /** Passphrase for the next [backUp]; null or blank writes a plain file. */
+        fun setBackupPassphrase(passphrase: CharArray?) {
+            backupPassphrase?.fill(' ')
+            backupPassphrase = passphrase
+        }
+
+        fun backUp(uri: Uri) = write(uri, backupPassphrase.also { backupPassphrase = null })
+
+        /** Like [backUp] but never plain: a passphrase lost to process death fails instead of leaking. */
+        fun backUpSealed(uri: Uri) {
+            val passphrase = backupPassphrase.also { backupPassphrase = null }
+            if (passphrase == null || passphrase.all(Char::isWhitespace)) {
+                runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+                _backedUp.tryEmit(false)
+            } else {
+                write(uri, passphrase)
+            }
+        }
+
+        private fun write(
+            uri: Uri,
+            passphrase: CharArray?,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok =
+                    runCatching {
+                        val file = encodeBackup(contactRepository.contacts.first(), passphrase)
+                        context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(file) }
+                    }.isSuccess
+                passphrase?.fill(' ')
+                _backedUp.tryEmit(ok)
+            }
+        }
+
+        fun restore(
+            uri: Uri,
+            passphrase: CharArray? = null,
+        ) {
+            viewModelScope.launch(Dispatchers.IO) {
+                runCatching {
+                    val bytes =
+                        context.contentResolver.openInputStream(uri)!!.use {
+                            it.readNBytesCompat(
+                                MAX_BACKUP_BYTES + 1,
+                            )
+                        }
+                    require(bytes.size <= MAX_BACKUP_BYTES) { "file too large" }
+                    contactRepository.restore(decodeBackup(bytes, passphrase))
+                }.onSuccess { _restored.tryEmit(it) }.onFailure {
+                    if (it is BackupLockedException) {
+                        _locked.tryEmit(
+                            uri to it.wrongPassphrase,
+                        )
+                    } else {
+                        _restored.tryEmit(-1)
+                    }
+                }
+                passphrase?.fill(' ')
+            }
+        }
+
+        fun deleteContact(contact: Contact) {
+            viewModelScope.launch { contactRepository.delete(contact) }
         }
     }
-
-    fun deleteContact(contact: Contact) {
-        viewModelScope.launch { contactRepository.delete(contact) }
-    }
-}
 
 private const val MAX_VCF_BYTES = 5 * 1024 * 1024
 private const val MAX_BACKUP_BYTES = 10 * 1024 * 1024

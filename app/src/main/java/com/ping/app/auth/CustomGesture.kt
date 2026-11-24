@@ -10,7 +10,11 @@ import kotlinx.serialization.json.Json
  * [GestureFingerprint] codes. [labels] are only for showing the steps again.
  */
 @Serializable
-data class CustomGesture(val name: String, val steps: List<String>, val labels: List<String> = emptyList()) {
+data class CustomGesture(
+    val name: String,
+    val steps: List<String>,
+    val labels: List<String> = emptyList(),
+) {
 
     /** Same key as holding the steps live with the two-gesture password, so no one else needs it saved. */
     val code: String get() = GestureFingerprint.sequenceCode(steps)
@@ -30,7 +34,9 @@ data class CustomGesture(val name: String, val steps: List<String>, val labels: 
         fun load(context: Context): List<CustomGesture> =
             decode(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null))
 
-        fun save(context: Context, gestures: List<CustomGesture>) =
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, encode(gestures)) }
+        fun save(
+            context: Context,
+            gestures: List<CustomGesture>,
+        ) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY, encode(gestures)) }
     }
 }

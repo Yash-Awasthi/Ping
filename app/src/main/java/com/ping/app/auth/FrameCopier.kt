@@ -18,21 +18,35 @@ internal class FrameCopier {
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     /** A bitmap sized for a [width]x[height] camera frame, reused when the size is unchanged. */
-    fun rawBuffer(width: Int, height: Int): Bitmap {
+    fun rawBuffer(
+        width: Int,
+        height: Int,
+    ): Bitmap {
         val old = rawFrame
-        return if (FrameGeometry.reusable(old?.width, old?.height, width, height)) old!!
-        else createBitmap(width, height).also { rawFrame = it }
+        return if (FrameGeometry.reusable(old?.width, old?.height, width, height)) {
+            old!!
+        } else {
+            createBitmap(width, height).also { rawFrame = it }
+        }
     }
 
     /** [raw] mirrored and turned upright by [rotationDegrees], into a reused buffer. */
-    fun upright(raw: Bitmap, rotationDegrees: Int): Bitmap {
+    fun upright(
+        raw: Bitmap,
+        rotationDegrees: Int,
+    ): Bitmap {
         val size = FrameGeometry.uprightSize(raw.width, raw.height, rotationDegrees)
         val old = uprightFrame
-        val out = if (FrameGeometry.reusable(old?.width, old?.height, size.width, size.height)) old!!
-        else createBitmap(size.width, size.height).also { uprightFrame = it }
-        val matrix = Matrix().apply {
-            setValues(FrameGeometry.transform(raw.width, raw.height, rotationDegrees))
-        }
+        val out =
+            if (FrameGeometry.reusable(old?.width, old?.height, size.width, size.height)) {
+                old!!
+            } else {
+                createBitmap(size.width, size.height).also { uprightFrame = it }
+            }
+        val matrix =
+            Matrix().apply {
+                setValues(FrameGeometry.transform(raw.width, raw.height, rotationDegrees))
+            }
         // Every pixel is drawn on every frame: the matrix covers the whole buffer, so no stale edge.
         Canvas(out).drawBitmap(raw, matrix, paint)
         return out

@@ -21,7 +21,12 @@ import org.junit.runner.RunWith
 @SmallTest
 class FrameCopierTest {
 
-    private fun frame(width: Int, height: Int, left: Int, right: Int): Bitmap =
+    private fun frame(
+        width: Int,
+        height: Int,
+        left: Int,
+        right: Int,
+    ): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bmp ->
             val paint = Paint().apply { color = left }
             Canvas(bmp).drawRect(0f, 0f, width / 2f, height.toFloat(), paint)

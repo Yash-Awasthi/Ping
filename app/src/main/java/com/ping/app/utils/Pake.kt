@@ -31,8 +31,12 @@ object Pake {
     const val SHARE_SIZE = 32
 
     private val params: ECParameterSpec by lazy {
-        val pub = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }
-            .generateKeyPair().public as ECPublicKey
+        val pub =
+            KeyPairGenerator
+                .getInstance("EC")
+                .apply { initialize(ECGenParameterSpec("secp256r1")) }
+                .generateKeyPair()
+                .public as ECPublicKey
         pub.params
     }
     private val p: BigInteger get() = (params.curve.field as ECFieldFp).p
@@ -41,7 +45,11 @@ object Pake {
      * Binds the exchange to this connection: both advertisements (sorted, so either side builds
      * the same bytes) and the transport's link token, which differs on each leg of a relay.
      */
-    fun context(nameA: String, nameB: String, linkToken: ByteArray?): ByteArray {
+    fun context(
+        nameA: String,
+        nameB: String,
+        linkToken: ByteArray?,
+    ): ByteArray {
         val (lo, hi) = if (nameA <= nameB) nameA to nameB else nameB to nameA
         return lengthPrefixed(lo.toByteArray(), hi.toByteArray(), linkToken ?: ByteArray(0))
     }
@@ -50,12 +58,22 @@ object Pake {
      * One side of one attempt, built before the link exists so only one scalar multiplication is
      * left once the peer's share arrives. Never reuse across connections: the scalar is the secret.
      */
-    class Session(generator: ECPoint) {
-        private val scalar = KeyPairGenerator.getInstance("EC").apply { initialize(params) }.generateKeyPair().private
+    class Session(
+        generator: ECPoint,
+    ) {
+        private val scalar =
+            KeyPairGenerator
+                .getInstance("EC")
+                .apply { initialize(params) }
+                .generateKeyPair()
+                .private
         val share: ByteArray = mulX(scalar, generator)
 
         /** Keys for the link described by [context], or null when [peerShare] is not a usable point. */
-        fun finish(peerShare: ByteArray, context: ByteArray): Keys? {
+        fun finish(
+            peerShare: ByteArray,
+            context: ByteArray,
+        ): Keys? {
             if (peerShare.size != SHARE_SIZE || MessageDigest.isEqual(peerShare, share)) return null
             val point = lift(BigInteger(1, peerShare)) ?: return null
             val k = runCatching { mulX(scalar, point) }.getOrNull() ?: return null
@@ -74,7 +92,11 @@ object Pake {
     }
 
     /** [myTag] goes to the peer; its tag must equal [peerTag] before anything it sent is opened or trusted. */
-    class Keys internal constructor(val session: SecretKey, val myTag: ByteArray, private val peerTag: ByteArray) {
+    class Keys internal constructor(
+        val session: SecretKey,
+        val myTag: ByteArray,
+        private val peerTag: ByteArray,
+    ) {
         fun verify(tag: ByteArray): Boolean = MessageDigest.isEqual(tag, peerTag)
     }
 
@@ -82,11 +104,14 @@ object Pake {
     // the ISK and so both tags still bind the link context, so a relay onto another link fails.
     fun generator(password: String): ECPoint {
         for (ctr in 0..255) {
-            val h = MessageDigest.getInstance("SHA-256").apply {
-                update(DSI)
-                update(ctr.toByte())
-                update(lengthPrefixed(password.toByteArray()))
-            }.digest()
+            val h =
+                MessageDigest
+                    .getInstance("SHA-256")
+                    .apply {
+                        update(DSI)
+                        update(ctr.toByte())
+                        update(lengthPrefixed(password.toByteArray()))
+                    }.digest()
             lift(BigInteger(1, h).mod(p))?.let { return it }
         }
         error("no curve point in 256 tries")
@@ -95,13 +120,21 @@ object Pake {
     /** A P-256 point with x-coordinate [x], or null when there is none. */
     internal fun lift(x: BigInteger): ECPoint? {
         if (x.signum() < 0 || x >= p) return null
-        val rhs = x.pow(3).add(params.curve.a.multiply(x)).add(params.curve.b).mod(p)
+        val rhs =
+            x
+                .pow(3)
+                .add(params.curve.a.multiply(x))
+                .add(params.curve.b)
+                .mod(p)
         // p ≡ 3 (mod 4), so a square root is rhs^((p+1)/4) when one exists.
         val y = rhs.modPow(p.add(BigInteger.ONE).shiftRight(2), p)
         return if (y.multiply(y).mod(p) == rhs) ECPoint(x, y) else null
     }
 
-    private fun mulX(scalar: java.security.PrivateKey, point: ECPoint): ByteArray {
+    private fun mulX(
+        scalar: java.security.PrivateKey,
+        point: ECPoint,
+    ): ByteArray {
         val pub = KeyFactory.getInstance("EC").generatePublic(ECPublicKeySpec(point, params))
         return KeyAgreement.getInstance("ECDH").run {
             init(scalar)
@@ -110,7 +143,11 @@ object Pake {
         }
     }
 
-    private fun hmac(key: ByteArray, first: ByteArray, second: ByteArray): ByteArray =
+    private fun hmac(
+        key: ByteArray,
+        first: ByteArray,
+        second: ByteArray,
+    ): ByteArray =
         Mac.getInstance("HmacSHA256").run {
             init(SecretKeySpec(key, "HmacSHA256"))
             update(first)
@@ -121,10 +158,13 @@ object Pake {
     private fun lengthPrefixed(vararg parts: ByteArray): ByteArray =
         parts.fold(ByteArray(0)) { acc, part ->
             require(part.size <= 0xFFFF) { "part too long for a 2-byte length prefix" }
-            acc +byteArrayOf((part.size ushr 8).toByte(), part.size.toByte()) + part
+            acc + byteArrayOf((part.size ushr 8).toByte(), part.size.toByte()) + part
         }
 
-    private fun compareUnsigned(a: ByteArray, b: ByteArray): Int {
+    private fun compareUnsigned(
+        a: ByteArray,
+        b: ByteArray,
+    ): Int {
         for (i in 0 until minOf(a.size, b.size)) {
             val d = (a[i].toInt() and 0xFF) - (b[i].toInt() and 0xFF)
             if (d != 0) return d

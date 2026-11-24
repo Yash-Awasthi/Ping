@@ -21,12 +21,12 @@ object NotificationChannels {
             NotificationChannel(
                 CHANNEL_EXCHANGE,
                 "Ping Exchange",
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_LOW,
             ).apply {
                 description = "Active while a Ping contact swap is in progress."
                 lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
                 setShowBadge(false)
-            }
+            },
         )
     }
 }

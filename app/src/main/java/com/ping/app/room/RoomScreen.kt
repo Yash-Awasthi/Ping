@@ -14,23 +14,21 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,18 +43,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -72,17 +69,17 @@ import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
 import com.ping.app.ui.components.HeroBanner
 import com.ping.app.ui.components.ModeTile
+import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SavedGestureChips
+import com.ping.app.ui.components.SectionLabel
 import com.ping.app.ui.theme.PingCyan
 import com.ping.app.ui.theme.PingMagenta
-import com.ping.app.ui.components.PingCard
-import com.ping.app.ui.components.SectionLabel
 import com.ping.app.utils.RequiredPermissions
 import com.ping.app.utils.vibrateDouble
 import com.ping.app.utils.vibrateShort
-import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
 
 /**
  * The file room: pick host or join, lock the room's gesture, then share file names and
@@ -111,7 +108,11 @@ fun RoomScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
-            state.role != null -> RoomContent(state, viewModel, onLeave = { viewModel.leave(); onBack() })
+            state.role != null ->
+                RoomContent(state, viewModel, onLeave = {
+                    viewModel.leave()
+                    onBack()
+                })
             chosen == null -> Chooser(onPick = { chosen = it }, onBack = onBack)
             !radioFree -> LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             else -> {
@@ -119,7 +120,10 @@ fun RoomScreen(
                 GestureLock(
                     viewModel = viewModel,
                     onLocked = { viewModel.open(chosen!!, it) },
-                    onBack = { viewModel.cancelPrewarm(); chosen = null },
+                    onBack = {
+                        viewModel.cancelPrewarm()
+                        chosen = null
+                    },
                 )
             }
         }
@@ -137,12 +141,16 @@ private suspend fun stopSwap(context: Context) {
         @Suppress("DEPRECATION") // Still lists the caller's own services.
         while (am.getRunningServices(Int.MAX_VALUE).any { it.service.className == name }) delay(50)
     }
-    // ponytail: the record goes just before onDestroy runs on main, so a fixed grace covers the gap; a swap "gone" signal if it races.
+    // ponytail: the record goes just before onDestroy runs on main, so a fixed grace covers the gap;
+    // a swap "gone" signal if it ever races.
     delay(300)
 }
 
 @Composable
-private fun Chooser(onPick: (RoomRole) -> Unit, onBack: () -> Unit) {
+private fun Chooser(
+    onPick: (RoomRole) -> Unit,
+    onBack: () -> Unit,
+) {
     HeroBanner(stringResource(R.string.room_title), stringResource(R.string.room_intro))
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ModeTile(
@@ -166,13 +174,18 @@ private fun Chooser(onPick: (RoomRole) -> Unit, onBack: () -> Unit) {
 }
 
 @Composable
-private fun GestureLock(viewModel: RoomViewModel, onLocked: (String) -> Unit, onBack: () -> Unit) {
+private fun GestureLock(
+    viewModel: RoomViewModel,
+    onLocked: (String) -> Unit,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val lifecycleOwner = context as? LifecycleOwner
     var granted by remember { mutableStateOf(RequiredPermissions.missing(context).isEmpty()) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        granted = RequiredPermissions.missing(context).isEmpty()
-    }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            granted = RequiredPermissions.missing(context).isEmpty()
+        }
     val camera by viewModel.cameraState.collectAsStateWithLifecycle()
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val previewDescription = stringResource(R.string.gesture_camera_preview_desc)
@@ -195,13 +208,25 @@ private fun GestureLock(viewModel: RoomViewModel, onLocked: (String) -> Unit, on
         onLocked(it)
     })
     Text(
-        text = when (val c = camera) {
-            is GestureCamera.State.NoHand -> stringResource(R.string.gesture_no_hand)
-            is GestureCamera.State.Detecting ->
-                stringResource(R.string.gesture_detecting, c.fingerprint.label(LocalResources.current), (c.stability * 100).toInt())
-            is GestureCamera.State.Locked -> stringResource(R.string.exchange_gesture_locked, c.fingerprint.label(LocalResources.current))
-            is GestureCamera.State.ModelError -> stringResource(R.string.gesture_model_error)
-        },
+        text =
+            when (val c = camera) {
+                is GestureCamera.State.NoHand -> stringResource(R.string.gesture_no_hand)
+                is GestureCamera.State.Detecting ->
+                    stringResource(
+                        R.string.gesture_detecting,
+                        c.fingerprint.label(LocalResources.current),
+                        (
+                            c.stability *
+                                100
+                        ).toInt(),
+                    )
+                is GestureCamera.State.Locked ->
+                    stringResource(
+                        R.string.exchange_gesture_locked,
+                        c.fingerprint.label(LocalResources.current),
+                    )
+                is GestureCamera.State.ModelError -> stringResource(R.string.gesture_model_error)
+            },
         style = MaterialTheme.typography.bodyMedium,
     )
     if (granted) {
@@ -222,14 +247,20 @@ private fun GestureLock(viewModel: RoomViewModel, onLocked: (String) -> Unit, on
 }
 
 @Composable
-private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, onLeave: () -> Unit) {
+private fun ColumnScope.RoomContent(
+    state: RoomState,
+    viewModel: RoomViewModel,
+    onLeave: () -> Unit,
+) {
     val context = LocalContext.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
-        viewModel.addFiles(it)
-    }
-    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
-        tree?.let(viewModel::addFolder)
-    }
+    val picker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) {
+            viewModel.addFiles(it)
+        }
+    val folderPicker =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+            tree?.let(viewModel::addFolder)
+        }
 
     LaunchedEffect(state.phase) {
         when (state.phase) {
@@ -242,23 +273,29 @@ private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, 
     val inRoom = state.phase == RoomPhase.OPEN || state.phase == RoomPhase.IN_ROOM
     HeroBanner(
         title = stringResource(if (state.role == RoomRole.HOST) R.string.room_you_host else R.string.room_you_guest),
-        subtitle = stringResource(
-            when (state.phase) {
-                RoomPhase.OPEN -> R.string.room_open
-                RoomPhase.SEARCHING -> R.string.room_searching
-                RoomPhase.WAITING_APPROVAL -> R.string.room_waiting_approval
-                RoomPhase.IN_ROOM -> R.string.room_in
-                RoomPhase.DENIED -> R.string.room_denied
-                RoomPhase.NO_ROOM -> if (state.gestureMismatch) R.string.room_gesture_mismatch else R.string.room_none
-                RoomPhase.CLOSED -> R.string.room_closed
-                RoomPhase.IDLE -> R.string.room_searching
-            },
-        ),
+        subtitle =
+            stringResource(
+                when (state.phase) {
+                    RoomPhase.OPEN -> R.string.room_open
+                    RoomPhase.SEARCHING -> R.string.room_searching
+                    RoomPhase.WAITING_APPROVAL -> R.string.room_waiting_approval
+                    RoomPhase.IN_ROOM -> R.string.room_in
+                    RoomPhase.DENIED -> R.string.room_denied
+                    RoomPhase.NO_ROOM ->
+                        if (state.gestureMismatch) R.string.room_gesture_mismatch else R.string.room_none
+                    RoomPhase.CLOSED -> R.string.room_closed
+                    RoomPhase.IDLE -> R.string.room_searching
+                },
+            ),
         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         if (state.manifest.members.isNotEmpty()) {
             Text(
-                pluralStringResource(R.plurals.room_member_count, state.manifest.members.size, state.manifest.members.size) +
+                pluralStringResource(
+                    R.plurals.room_member_count,
+                    state.manifest.members.size,
+                    state.manifest.members.size,
+                ) +
                     " · " + state.manifest.members.joinToString(", "),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White,
@@ -290,7 +327,12 @@ private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, 
         }
     }
     val others = state.manifest.files.filter { it.ownerKey != state.myKey }
-    val fetchable = others.count { state.transfers[it.id]?.status.let { s -> s == null || s == Transfer.Status.FAILED } }
+    val fetchable =
+        others.count {
+            state.transfers[it.id]?.status.let { s ->
+                s == null || s == Transfer.Status.FAILED
+            }
+        }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         if (inRoom && fetchable > 1) {
             Button(onClick = viewModel::downloadAll) { Text(stringResource(R.string.room_download_all, fetchable)) }
@@ -306,8 +348,12 @@ private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, 
                         stringResource(R.string.room_wants_in, guest.name),
                         modifier = Modifier.weight(1f),
                     )
-                    Button(onClick = { viewModel.decide(guest.endpointId, true) }) { Text(stringResource(R.string.room_allow)) }
-                    TextButton(onClick = { viewModel.decide(guest.endpointId, false) }) { Text(stringResource(R.string.room_deny)) }
+                    Button(
+                        onClick = { viewModel.decide(guest.endpointId, true) },
+                    ) { Text(stringResource(R.string.room_allow)) }
+                    TextButton(
+                        onClick = { viewModel.decide(guest.endpointId, false) },
+                    ) { Text(stringResource(R.string.room_deny)) }
                 }
             }
             if (state.shared.isNotEmpty()) {
@@ -319,7 +365,10 @@ private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, 
                             Spacer(Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(shownName(f.path, f.name), style = MaterialTheme.typography.titleMedium)
-                                Text(Formatter.formatShortFileSize(context, f.size), style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    Formatter.formatShortFileSize(context, f.size),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                             TextButton(onClick = { viewModel.removeShared(f.id) }) {
                                 Text(stringResource(R.string.room_stop_sharing))
@@ -351,7 +400,11 @@ private fun ColumnScope.RoomContent(state: RoomState, viewModel: RoomViewModel, 
 }
 
 @Composable
-private fun RoomFileRow(file: RoomFile, transfer: Transfer?, onDownload: () -> Unit) {
+private fun RoomFileRow(
+    file: RoomFile,
+    transfer: Transfer?,
+    onDownload: () -> Unit,
+) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         FileBadge(file.name)
@@ -364,7 +417,11 @@ private fun RoomFileRow(file: RoomFile, transfer: Transfer?, onDownload: () -> U
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                stringResource(R.string.room_file_meta, Formatter.formatShortFileSize(context, file.size), file.ownerName),
+                stringResource(
+                    R.string.room_file_meta,
+                    Formatter.formatShortFileSize(context, file.size),
+                    file.ownerName,
+                ),
                 style = MaterialTheme.typography.bodySmall,
             )
             if (transfer?.status == Transfer.Status.RECEIVING && transfer.total > 0) {
@@ -388,20 +445,22 @@ private fun RoomFileRow(file: RoomFile, transfer: Transfer?, onDownload: () -> U
         when (transfer?.status) {
             Transfer.Status.QUEUED, Transfer.Status.RECEIVING ->
                 Text(stringResource(R.string.room_receiving), style = MaterialTheme.typography.bodySmall)
-            Transfer.Status.DONE -> TextButton(onClick = { openDownloaded(context, transfer.path) }) {
-                Text(stringResource(R.string.room_open_file))
-            }
-            Transfer.Status.FAILED, null -> TextButton(onClick = onDownload) {
-                Text(
-                    stringResource(
-                        when {
-                            transfer == null -> R.string.room_download
-                            transfer.bytes > 0 -> R.string.room_resume
-                            else -> R.string.room_retry
-                        },
-                    ),
-                )
-            }
+            Transfer.Status.DONE ->
+                TextButton(onClick = { openDownloaded(context, transfer.path) }) {
+                    Text(stringResource(R.string.room_open_file))
+                }
+            Transfer.Status.FAILED, null ->
+                TextButton(onClick = onDownload) {
+                    Text(
+                        stringResource(
+                            when {
+                                transfer == null -> R.string.room_download
+                                transfer.bytes > 0 -> R.string.room_resume
+                                else -> R.string.room_retry
+                            },
+                        ),
+                    )
+                }
         }
     }
 }
@@ -412,14 +471,19 @@ private fun NoteRow(note: Note) {
     val copy = stringResource(R.string.action_copy)
     PingCard(modifier = Modifier.padding(vertical = 4.dp)) {
         Column(
-            modifier = Modifier.fillMaxWidth()
-                .clickable(onClickLabel = copy) {
-                    clipboard(context).setPrimaryClip(ClipData.newPlainText(note.from, note.text))
-                    Toast.makeText(context, R.string.contact_copied, Toast.LENGTH_SHORT).show()
-                }
-                .padding(vertical = 6.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = copy) {
+                        clipboard(context).setPrimaryClip(ClipData.newPlainText(note.from, note.text))
+                        Toast.makeText(context, R.string.contact_copied, Toast.LENGTH_SHORT).show()
+                    }.padding(vertical = 6.dp),
         ) {
-            Text(note.from, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                note.from,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -427,11 +491,23 @@ private fun NoteRow(note: Note) {
 
 private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
 
-private fun pasteNote(context: Context, post: (String) -> Unit) {
-    val text = clipboard(context).primaryClip?.takeIf { it.itemCount > 0 }
-        ?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
-    if (RoomProtocol.noteFits(text)) post(text)
-    else Toast.makeText(context, R.string.room_note_unusable, Toast.LENGTH_SHORT).show()
+private fun pasteNote(
+    context: Context,
+    post: (String) -> Unit,
+) {
+    val text =
+        clipboard(context)
+            .primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(context)
+            ?.toString()
+            .orEmpty()
+    if (RoomProtocol.noteFits(text)) {
+        post(text)
+    } else {
+        Toast.makeText(context, R.string.room_note_unusable, Toast.LENGTH_SHORT).show()
+    }
 }
 
 private fun openAppSettings(context: Context): Intent =
@@ -439,7 +515,10 @@ private fun openAppSettings(context: Context): Intent =
         data = Uri.fromParts("package", context.packageName, null)
     }
 
-private fun shownName(path: String, name: String) = if (path.isEmpty()) name else "$path/$name"
+private fun shownName(
+    path: String,
+    name: String,
+) = if (path.isEmpty()) name else "$path/$name"
 
 /** Bytes per second and seconds left, once enough has arrived to say. */
 private fun transferRate(t: Transfer): Pair<Long, Long>? {
@@ -449,14 +528,18 @@ private fun transferRate(t: Transfer): Pair<Long, Long>? {
     return perSecond to (t.total - t.bytes) / perSecond
 }
 
-private fun openDownloaded(context: Context, path: String?) {
+private fun openDownloaded(
+    context: Context,
+    path: String?,
+) {
     val file = path?.let(::File) ?: return
     runCatching {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension.lowercase()) ?: "*/*"
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, mime)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val view =
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mime)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         context.startActivity(Intent.createChooser(view, null))
     }
 }

@@ -5,8 +5,8 @@ import android.content.Intent
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import com.ping.app.R
 import androidx.navigation3.runtime.NavKey
+import com.ping.app.R
 import com.ping.app.ui.navigation.Exchange
 import com.ping.app.ui.navigation.RollCall
 import com.ping.app.ui.navigation.Room
@@ -37,12 +37,18 @@ object QuickLaunch {
      * Tells the launcher which dynamic shortcut was used, so its ranking learns from real use.
      * Skipped when Ping was opened another way (notification, recents, a plain tap).
      */
-    fun reportShortcut(context: Context, key: NavKey?) {
+    fun reportShortcut(
+        context: Context,
+        key: NavKey?,
+    ) {
         val id = shortcutIds[key] ?: return
         runCatching { ShortcutManagerCompat.reportShortcutUsed(context, id) }
     }
 
-    fun intent(context: Context, route: String): Intent =
+    fun intent(
+        context: Context,
+        route: String,
+    ): Intent =
         Intent(context, MainActivity::class.java)
             .setAction(Intent.ACTION_VIEW)
             .putExtra(EXTRA_ROUTE, route)
@@ -50,18 +56,20 @@ object QuickLaunch {
 
     /** Dynamic rather than static shortcuts, so the debug build's package suffix needs no extra XML. */
     fun publishShortcuts(context: Context) {
-        val shortcuts = listOf(
-            Triple("swap", SWAP, R.string.shortcut_swap),
-            Triple("room", ROOM, R.string.shortcut_room),
-            Triple("roll", ROLL_CALL, R.string.home_roll_button),
-            Triple("card", MY_CARD, R.string.shortcut_my_card),
-        ).map { (id, route, label) ->
-            ShortcutInfoCompat.Builder(context, id)
-                .setShortLabel(context.getString(label))
-                .setIcon(IconCompat.createWithResource(context, R.drawable.ic_launcher))
-                .setIntent(intent(context, route))
-                .build()
-        }
+        val shortcuts =
+            listOf(
+                Triple("swap", SWAP, R.string.shortcut_swap),
+                Triple("room", ROOM, R.string.shortcut_room),
+                Triple("roll", ROLL_CALL, R.string.home_roll_button),
+                Triple("card", MY_CARD, R.string.shortcut_my_card),
+            ).map { (id, route, label) ->
+                ShortcutInfoCompat
+                    .Builder(context, id)
+                    .setShortLabel(context.getString(label))
+                    .setIcon(IconCompat.createWithResource(context, R.drawable.ic_launcher))
+                    .setIntent(intent(context, route))
+                    .build()
+            }
         runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts) }
     }
 }
