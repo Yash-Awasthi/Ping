@@ -28,6 +28,11 @@ jobs:
       - name: coverage floors
         run: ./gradlew verifyCoverage --no-daemon --configuration-cache
 
+      # Robolectric + Roborazzi render the five main screens on the JVM and diff them against the
+      # PNGs in app/src/test/screenshots. A layout change that nobody meant fails here.
+      - name: screenshot baselines
+        run: ./gradlew verifyRoborazziDebug --no-daemon --configuration-cache
+
       - name: compile instrumented tests
         run: ./gradlew assembleDebugAndroidTest --no-daemon --configuration-cache
 
