@@ -726,7 +726,7 @@ class RoomHub @Inject constructor(
 
     private fun onShare(endpointId: String, link: Link, share: ByteArray) {
         if (link.keys != null) return
-        val keys = link.session.finish(share, link.context) ?: return gestureFailed(endpointId)
+        val keys = link.session.finish(share, link.context) ?: return gestureFailed(endpointId, wrongGesture = true)
         link.keys = keys
         transport.sendBytes(endpointId, RoomProtocol.frame(RoomProtocol.T_CONFIRM, keys.myTag))
     }
@@ -734,7 +734,7 @@ class RoomHub @Inject constructor(
     private fun onConfirm(endpointId: String, link: Link, tag: ByteArray) {
         val keys = link.keys ?: return
         if (link.verified) return
-        if (!keys.verify(tag)) return gestureFailed(endpointId)
+        if (!keys.verify(tag)) return gestureFailed(endpointId, wrongGesture = true)
         link.verified = true
         if (_state.value.role == RoomRole.HOST) {
             refreshPending()
@@ -760,10 +760,12 @@ class RoomHub @Inject constructor(
     }
 
     /** The peer does not hold this room's gesture, or is guessing it: hang up, and a guest tries the next room. */
-    private fun gestureFailed(endpointId: String) {
+    private fun gestureFailed(endpointId: String, wrongGesture: Boolean = false) {
         Timber.w("Gesture check with %s failed", endpointId)
         val unproven = unproven(endpointId)
-        val mismatch = forget(endpointId)
+        // A link that got the peer's share but never its tag is a slow link, not a wrong gesture: the
+        // guest used to read that timeout as "different gesture" and gave up on the right room.
+        val mismatch = forget(endpointId) && wrongGesture
         runCatching { transport.disconnect(endpointId) }
         if (_state.value.role == RoomRole.HOST) {
             guests.remove(endpointId)
@@ -1165,7 +1167,7 @@ class RoomHub @Inject constructor(
         File(dir, RoomProtocol.uniqueName(RoomProtocol.safeName(name), taken)).also { partOf(it).createNewFile() }
     }
 
-    private companion object {
+    internal companion object {
         const val SERVICE_ID = "com.ping.app.room.v2"
         /** Rooms a guest may fail the gesture check with per search; each is an online guess. */
         const val MAX_JOIN_ATTEMPTS = 3

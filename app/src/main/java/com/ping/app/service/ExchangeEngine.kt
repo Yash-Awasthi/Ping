@@ -256,6 +256,10 @@ class ExchangeEngine(
 
     private fun onMatch(endpointId: String, remoteName: String) {
         if (connectedEndpoint != null || stopped) return
+        // The same peer can be announced more than once — a radio that replays discovery, or the
+        // catch-up match in begin() racing the callback that just queued it. Asking twice for the
+        // same link collides with our own first request, so the second match is not a new one.
+        if (requested == endpointId) return
         requested = endpointId
         // The smaller name requests at once; the larger only after a grace with no request from
         // them, so a peer slow to discover us cannot stall the pair and collisions stay rare.
