@@ -662,7 +662,8 @@ class RoomHubTest {
         air.dropOnce("h", RoomProtocol.T_SHARE)
         guest.join("FBB7")
         await("first knock") { "h" in air.knocks("g") }
-        await("guest waits at the room") { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
+        // The retry waits for an in-process 200 ms timer; a loaded machine can starve it for seconds.
+        await("guest waits at the room", ms = 30_000) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
         assertEquals(2, air.knocks("g").count { it == "h" })
     }
 

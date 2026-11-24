@@ -110,9 +110,15 @@ the parts that break on real Android versions — are untested in CI.
 
 ### M1.3 Protocol-version mismatch is silent
 
-- [ ] Define `PROTOCOL_VERSION` in one place, advertise it, and on mismatch show a message naming both versions and the fix ("update both phones"). `[C]`
-- [ ] Unit test: a peer advertising an older version is refused with that message, and no card bytes are exchanged. `[C]`
-- [ ] Document the compatibility matrix in `CHANGELOG.md` (0.7.x ↔ 0.7.x only, until a compat layer exists). `[C]`
+- [x] Define `PROTOCOL_VERSION` in one place, advertise it, and on mismatch show a message naming both versions and the fix ("update both phones"). `[C]`
+  - `Pairing.PROTOCOL_VERSION = 2` is now the single source: the advertisement prefix (`"$PROTOCOL_VERSION:"`), `ExchangeEngine.SERVICE_ID` (`"com.ping.app.swap.v" + PROTOCOL_VERSION`) and the mismatch check all derive from it. `Pairing.versionOf` reads a peer's version, `Pairing.mismatchedPeerVersion` reports the version of a peer this build cannot talk to (`LEGACY_VERSION = 1` for the unversioned old format), and `othersNearby` stopped counting such a peer as "a different gesture" — that was the silent part. `ExchangeSession.legacyNearby: Int` became `peerProtocol: Int?`, and the swap screen renders `exchange_peer_outdated(peerVersion, PROTOCOL_VERSION)`, which now names both numbers and says to update both phones, in all six locales.
+  - verified-here: `./gradlew testDebugUnitTest lintDebug assembleDebug` → BUILD SUCCESSFUL, 249 tests, 0 failures (was 247; the two new ones below).
+- [x] Unit test: a peer advertising an older version is refused with that message, and no card bytes are exchanged. `[C]`
+  - `PairingTest.a phone speaking another protocol version is named, not mistaken for another gesture` pins the parse (2 → 2, `1:…` → 1, unversioned → null), the service id derived from the version, and that a mismatched peer is not counted as another gesture. `ExchangeEngineTest.a phone on another protocol version is refused and no card is exchanged` runs a real engine against a same-bucket advertisement stamped `1:` and asserts the session reports `peerProtocol == 1`, no frame is ever sent to that endpoint, and no contact is saved.
+  - verified-here: same run → 249 tests, 0 failures. The engine test fails without the `othersNearby`/`peerProtocol` change: before it, a versioned peer was miscounted as another gesture and the session carried no version to name.
+- [x] Document the compatibility matrix in `CHANGELOG.md` (0.7.x ↔ 0.7.x only, until a compat layer exists). `[C]`
+  - New `## [Unreleased]` → `### Compatibility` section states the matrix (same protocol version only, 0.7.x ↔ 0.7.x), where the number lives, that a mismatched phone is refused before any card bytes, and that the screen names both versions. `README.md:18` already carried the user-facing half of the same claim, so it is unchanged and still true.
+  - verified-here: `grep -A4 '### Compatibility' CHANGELOG.md` shows the section; the release workflow's `awk -v h="## [$version]"` still finds version sections because the new heading is `[Unreleased]`.
 
 ### M1.4 Fix the conditions the code documents but does not test
 
@@ -522,3 +528,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.2.2 [x] MigrationTest asserts rows at every hop (1→2→3) and the new roll-call tables arrive empty; leftover db file deleted per test | proof: `./gradlew connectedDebugAndroidTest` → 6 tests, 0 failures (red before with IllegalStateException on the shared file) | next: m1.2.3
 - 2026-11-24 m1.2.3 [x] both FGS instrumented-tested; plan corrected — the swap service ends at its 30 s window, only the room service survives 60 s | proof: `./gradlew connectedDebugAndroidTest` → 8 tests, 0 failures | next: m1.2.4
 - 2026-11-24 m1.2.4 [x] per-permission denial coverage + the rationale screen rendered and asserted; needed USER_FIXED denials and a test-only compose-ui-test dep | proof: `./gradlew connectedDebugAndroidTest` → 10 tests, 0 failures | next: m1.3.1
+- 2026-11-24 m1.3.1+m1.3.2+m1.3.3 [x] one PROTOCOL_VERSION drives advert, service id and the mismatch message naming both versions; engine refuses a mismatched peer with no bytes; CHANGELOG matrix written | proof: `./gradlew testDebugUnitTest lintDebug assembleDebug` → 249 tests, 0 failures | next: m1.4.1
