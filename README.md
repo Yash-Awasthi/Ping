@@ -253,6 +253,7 @@ Before pushing, the gates CI runs are:
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ./gradlew verifyCoverage   # per-package coverage floors, only ever raised
 ./gradlew connectedDebugAndroidTest   # needs an emulator or a phone
+scripts/stability.sh 5 testDebugUnitTest   # any test that is not 5/5 is a flake to fix
 ```
 
 ---

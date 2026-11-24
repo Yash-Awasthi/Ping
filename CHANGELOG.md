@@ -6,6 +6,12 @@ All notable changes to Ping are documented here. The format follows
 
 ## [Unreleased]
 
+### Internal
+- `scripts/stability.sh N <task>` repeats a test task N times and fails on any test that did not
+  pass every time; a weekly `stability` workflow runs the unit suite five times. The first sweep
+  found two real flakes — a room retry test raced two 200 ms timers, and a foreground-service test
+  closed its activity mid-transition — both fixed rather than muted.
+
 ### Compatibility
 - Protocol matrix: a swap, a room or a roll call only works between phones on the **same
   protocol version** — 0.7.x with 0.7.x. The version lives in one place,
