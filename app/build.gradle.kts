@@ -15,6 +15,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     // Release SBOM: `cyclonedxDirectBom` writes build/reports/cyclonedx-direct/bom.json.
     alias(libs.plugins.cyclonedx)
+    // Screenshot baselines: `verifyRoborazziDebug` fails when a screen renders differently.
+    alias(libs.plugins.roborazzi)
 }
 
 // Release builds are arm-only: the release workflow passes -ParmOnlyNative (see the packaging block).
@@ -109,6 +111,8 @@ android {
         // Benchmarks run only on request: ./gradlew :app:testDebugUnitTest -Pbench
         val bench = providers.gradleProperty("bench").isPresent
         unitTests.all { t -> t.useJUnitPlatform { if (!bench) excludeTags("bench") } }
+        // Robolectric needs the merged resources to inflate themes and read strings.
+        unitTests.isIncludeAndroidResources = true
     }
 
     sourceSets {
@@ -191,6 +195,18 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
+
+    // Screenshot tests: Robolectric renders the Compose screens on the JVM, Roborazzi writes the
+    // PNG. They run in testDebugUnitTest, so a layout regression fails CI without a device.
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.roborazzi.junit.rule)
+    testImplementation(libs.compose.ui.test)
+    testImplementation(libs.androidx.test.ext.junit)
+    // Robolectric screenshot tests are JUnit 4 classes; the vintage engine runs them on the
+    // JUnit Platform next to the existing Jupiter tests.
+    testRuntimeOnly(libs.junit.vintage)
 
     // Instrumented tests: Room DAOs against an in-memory database (needs a device or emulator).
     androidTestImplementation(libs.androidx.test.ext.junit)
@@ -359,4 +375,10 @@ val verifyCoverage by tasks.registering {
                 "\nAdd tests; raise a floor only with a measured reason in plan.md."
         )
     }
+}
+
+// Screenshot baselines live in the source tree so a layout change is reviewed as a diff of two
+// PNGs. Record with `./gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
+roborazzi {
+    outputDir.set(file("src/test/screenshots"))
 }

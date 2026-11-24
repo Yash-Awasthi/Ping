@@ -7,6 +7,9 @@ All notable changes to Ping are documented here. The format follows
 ## [Unreleased]
 
 ### Internal
+- Screenshot baselines for the five main screens: Roborazzi on Robolectric renders Home, Contacts,
+  Profile, Exchange and Practice on the JVM, and `verifyRoborazziDebug` fails when a screen's
+  pixels move.
 - `scripts/stability.sh N <task>` repeats a test task N times and fails on any test that did not
   pass every time; a weekly `stability` workflow runs the unit suite five times. The first sweep
   found two real flakes — a room retry test raced two 200 ms timers, and a foreground-service test
