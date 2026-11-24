@@ -255,12 +255,15 @@ Before pushing, the gates CI runs are:
 ./gradlew verifyRoborazziDebug # the five main screens, pixel for pixel
 ./gradlew connectedDebugAndroidTest   # needs an emulator or a phone
 scripts/stability.sh 5 testDebugUnitTest   # any test that is not 5/5 is a flake to fix
+scripts/buildtime.sh check                 # 25% slower than the recorded baseline fails
 ```
 
-Adding or upgrading a dependency also needs both lock files refreshed, and that is a reviewed diff:
+Adding or upgrading a dependency also needs both lock files refreshed, and that is a reviewed diff
+(the command is per project because Isolated Projects forbids locking another project's
+configurations):
 
 ```bash
-./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256
+./gradlew resolveAndLockAll :app:resolveAndLockAll --write-locks --write-verification-metadata sha256
 ```
 
 After an intended visual change, re-record the baselines and look at the PNGs before committing:

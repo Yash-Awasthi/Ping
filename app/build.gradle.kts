@@ -43,13 +43,16 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
-    // Release signing — reads keystore.properties (gitignored) if present.
-    val keystorePropsFile = rootProject.file("keystore.properties")
+    // Release signing — reads keystore.properties (gitignored) if present. The repository root is
+    // reached with a path, not with `rootProject`: reading another project's state is what
+    // Isolated Projects rejects, and this module sits one directory below the root.
+    val repoRoot = layout.projectDirectory.dir("..").asFile
+    val keystorePropsFile = repoRoot.resolve("keystore.properties")
     signingConfigs {
         if (keystorePropsFile.exists()) {
             create("release") {
                 val props = Properties().apply { load(FileInputStream(keystorePropsFile)) }
-                storeFile = rootProject.file(props.getProperty("storeFile"))
+                storeFile = repoRoot.resolve(props.getProperty("storeFile"))
                 storePassword = props.getProperty("storePassword")
                 keyAlias = props.getProperty("keyAlias")
                 keyPassword = props.getProperty("keyPassword")
@@ -387,4 +390,25 @@ val verifyCoverage by tasks.registering {
 // PNGs. Record with `./gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
+}
+
+// Dependency locking for this module's configurations (see the root build script for why this is
+// per project instead of `allprojects`). Refresh with `:app:resolveAndLockAll --write-locks`.
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+tasks.register("resolveAndLockAll") {
+    description = "Resolves every locked configuration of :app so --write-locks can write them."
+    notCompatibleWithConfigurationCache("Traverses every configuration to write the lockfile")
+    doFirst {
+        require(gradle.startParameter.isWriteDependencyLocks) {
+            "Run with --write-locks: ./gradlew :app:resolveAndLockAll --write-locks"
+        }
+    }
+    doLast {
+        configurations.filter { it.isCanBeResolved }.forEach { cfg ->
+            runCatching { cfg.resolve() }
+        }
+    }
 }

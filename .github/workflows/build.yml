@@ -45,6 +45,19 @@ jobs:
       - name: assemble release
         run: ./gradlew assembleRelease --no-daemon --configuration-cache
 
+      # Build time is a budget, not a surprise. The baseline is per context (a runner is not a
+      # laptop) and travels between runs in the cache, so the first run records one and every
+      # later run fails when the same two commands are 25% slower (scripts/buildtime.sh).
+      - name: restore build-time baseline
+        uses: actions/cache@v6.1.0
+        with:
+          path: benchmarks/build-times.ci.json
+          key: buildtime-${{ github.run_id }}
+          restore-keys: buildtime-
+
+      - name: build time budget
+        run: bash scripts/buildtime.sh check
+
       - name: upload debug apks
         uses: actions/upload-artifact@v7.0.2
         with:

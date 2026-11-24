@@ -1,4 +1,4 @@
-// Top-level build file — configuration for all sub-projects/modules.
+// Top-level build file — plugins for the whole build, plus the root project's own locking.
 plugins {
     alias(libs.plugins.android.application) apply false
     alias(libs.plugins.ksp) apply false
@@ -8,17 +8,20 @@ plugins {
     alias(libs.plugins.roborazzi) apply false
 }
 
-// Dependency locking: every configuration's resolved versions are fixed in app/gradle.lockfile,
-// so a rebuild reproduces the same dependency graph even if a repository publishes a newer
-// version. Refresh after an intended upgrade with `./gradlew resolveAndLockAll --write-locks`.
-allprojects {
-    dependencyLocking {
-        lockAllConfigurations()
-    }
+// Dependency locking fixes every resolved version in a lockfile, so a rebuild reproduces the same
+// dependency graph even if a repository publishes a newer version. Each project locks its own
+// configurations, because Isolated Projects forbids reaching across projects to configure them —
+// `allprojects { dependencyLocking { … } }` used to do that and is now a build failure.
+//
+// Refresh after an intended upgrade with BOTH tasks, one per project that has a lockfile:
+//   ./gradlew resolveAndLockAll :app:resolveAndLockAll --write-locks
+dependencyLocking {
+    lockAllConfigurations()
 }
 
-// Resolving every locked configuration is what `--write-locks` writes. Declared here rather than
-// in the app module so the settings-level and build-level configurations are covered too.
+// Resolving every locked configuration is what `--write-locks` writes. Registered per project for
+// the same reason as the locking above; the app module declares its own copy at the end of its
+// build script.
 tasks.register("resolveAndLockAll") {
     notCompatibleWithConfigurationCache("Traverses every configuration to write the lockfile")
     doFirst {
@@ -27,10 +30,8 @@ tasks.register("resolveAndLockAll") {
         }
     }
     doLast {
-        project.allprojects.forEach { p ->
-            p.configurations.filter { it.isCanBeResolved }.forEach { cfg ->
-                runCatching { cfg.resolve() }
-            }
+        configurations.filter { it.isCanBeResolved }.forEach { cfg ->
+            runCatching { cfg.resolve() }
         }
     }
 }
