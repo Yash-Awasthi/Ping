@@ -3,6 +3,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.security.MessageDigest
+import java.util.zip.ZipFile
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -12,6 +13,16 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    // Release SBOM: `cyclonedxDirectBom` writes build/reports/cyclonedx-direct/bom.json.
+    alias(libs.plugins.cyclonedx)
+}
+
+// Release builds are arm-only: the release workflow passes -ParmOnlyNative (see the packaging block).
+// Declared as a task input too, so toggling the flag repackages instead of reusing a stale APK.
+val armOnlyNative = providers.gradleProperty("armOnlyNative").isPresent
+
+tasks.withType<com.android.build.gradle.tasks.PackageApplication>().configureEach {
+    inputs.property("armOnlyNative", armOnlyNative)
 }
 
 android {
@@ -109,6 +120,15 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        // The ABI splits only steer the per-ABI APKs; AGP still packs every ABI a dependency ships
+        // into the universal APK, and x86/x86_64 nearly doubled it. Release builds drop them with
+        // -ParmOnlyNative, so debug keeps the emulator's x86_64 libraries. verifySplits fails the
+        // build when the two disagree, so a release cannot quietly ship the fat universal APK.
+        if (armOnlyNative) {
+            jniLibs {
+                excludes += listOf("lib/x86/**", "lib/x86_64/**")
+            }
         }
     }
 }
@@ -247,4 +267,47 @@ tasks.configureEach {
     if ((n.startsWith("merge") && n.endsWith("Assets")) || n.startsWith("lint") ||
         (n.startsWith("generate") && n.contains("Lint"))
     ) dependsOn("downloadHandModel")
+}
+
+// Release integrity: an ABI split that carried another ABI's native libraries would ship twice the
+// size and could load the wrong machine code, and the universal build must cover exactly the ABIs
+// the release promises (arm-only when -ParmOnlyNative is set). Fails the build rather than
+// trusting the packaging.
+val verifySplits by tasks.registering {
+    description = "Checks every APK of the released variant carries only the ABI its name promises."
+    // The packaged variant: the release workflow ships debug-signed builds when it has no key.
+    val variant = providers.gradleProperty("splitsVariant").getOrElse("release")
+    val abiSplit = layout.buildDirectory.dir("outputs/apk/$variant")
+    val promised = listOf("arm64-v8a", "armeabi-v7a")
+    val armOnly = armOnlyNative
+    // The APKs are read, not produced, so this only needs ordering, not input tracking.
+    dependsOn("assemble" + variant.replaceFirstChar { it.uppercase() })
+    outputs.upToDateWhen { false }
+    doLast {
+        val dir = abiSplit.get().asFile
+        val apks = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk") }.orEmpty().sortedBy { it.name }
+        if (apks.isEmpty()) throw GradleException("no $variant APKs in $dir — run assemble${variant.replaceFirstChar { it.uppercase() }} first")
+        var universalSeen = false
+        apks.forEach { apk ->
+            val abis = ZipFile(apk).use { zip ->
+                zip.entries().asSequence()
+                    .map { it.name }
+                    .filter { it.startsWith("lib/") }
+                    .mapNotNull { it.split('/').getOrNull(1)?.takeIf { abi -> abi.isNotBlank() } }
+                    .toSortedSet()
+            }
+            val universal = apk.name.contains("-universal-")
+            universalSeen = universalSeen || universal
+            val expected = if (universal && !armOnly) abis else {
+                val abi = promised.firstOrNull { apk.name.removePrefix("app-").startsWith("$it-") }
+                if (universal) promised.toSortedSet() else listOfNotNull(abi).toSortedSet()
+            }
+            if (expected.isEmpty()) throw GradleException("${apk.name}: no ABI in the file name matches $promised")
+            if (abis != expected) throw GradleException(
+                "${apk.name} carries native libraries for $abis, expected $expected" +
+                    if (universal && !armOnly) "" else " (run with -ParmOnlyNative for a release)"
+            )
+            println("${apk.name}: lib/ for $abis")
+        }
+        if (!universalSeen) throw GradleException("no universal APK in $dir: the release ships one for phones whose ABI is unclear")    }
 }
