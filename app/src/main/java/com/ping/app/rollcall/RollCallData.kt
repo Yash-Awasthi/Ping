@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 import androidx.room3.Dao
@@ -33,6 +34,31 @@ data class Attendance(
     companion object {
         const val FLAG_MANUAL = "manual"
         const val FLAG_OTHER_PHONE = "other phone"
+        const val FLAG_LATE = "late"
+    }
+}
+
+/** What one seat shows. A tap moves it on, so the grid needs no menu for the common mark. */
+enum class SeatState {
+    MISSING,
+    PRESENT,
+    LATE,
+    ;
+
+    fun next(): SeatState =
+        when (this) {
+            MISSING -> PRESENT
+            PRESENT -> LATE
+            LATE -> MISSING
+        }
+
+    companion object {
+        fun of(mark: Attendance?): SeatState =
+            when {
+                mark == null -> MISSING
+                mark.flag == Attendance.FLAG_LATE -> LATE
+                else -> PRESENT
+            }
     }
 }
 
@@ -100,6 +126,10 @@ interface RollCallDao {
 
     @Query("SELECT * FROM attendance WHERE sessionId = :sessionId")
     suspend fun attendance(sessionId: String): List<Attendance>
+
+    /** Every mark ever taken, for the per-student attendance trend. */
+    @Query("SELECT * FROM attendance")
+    fun observeAllAttendance(): Flow<List<Attendance>>
 
     /** First sighting wins; later sightings of the same student change nothing. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)

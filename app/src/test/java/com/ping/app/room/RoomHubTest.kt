@@ -5,6 +5,7 @@ import com.ping.app.data.ProfileRepository
 import com.ping.app.data.local.ProfileDao
 import com.ping.app.model.Profile
 import com.ping.app.room.RoomProtocol.FileMeta
+import com.ping.app.service.AttemptBudget
 import com.ping.app.service.NearbyTransport
 import com.ping.app.service.Pairing
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,6 +24,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -48,6 +52,7 @@ class RoomHubTest {
     private fun newHub(
         id: String,
         name: String,
+        budget: AttemptBudget = AttemptBudget.None,
     ): RoomHub {
         val root = File(tmp, id).apply { mkdirs() }
         val context =
@@ -67,7 +72,7 @@ class RoomHubTest {
                 override suspend fun upsert(profile: Profile) {}
             }
         val radio = air.endpoint(id).also { radios[id] = it }
-        return RoomHub(context, radio, ProfileRepository(dao)).also { hubs += it }
+        return RoomHub(context, radio, ProfileRepository(dao), budget).also { hubs += it }
     }
 
     private fun await(
@@ -118,6 +123,71 @@ class RoomHubTest {
             true,
         )
         await("guest in room") { guest.state.value.phase == RoomPhase.IN_ROOM }
+    }
+
+    private fun RoomHub.shareBytes(
+        name: String,
+        content: ByteArray,
+        digest: String = "",
+    ) {
+        addShared(FileMeta("", name, content.size.toLong(), sha256 = digest)) { ByteArrayInputStream(content) }
+    }
+
+    @Test
+    fun `a finished download reports the digest the listing promised and verified`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        hostOpen(host, "F0B1")
+        val body = "host bytes".toByteArray()
+        val digest = RoomProtocol.hex(MessageDigest.getInstance("SHA-256").digest(body))
+        host.shareBytes("a.txt", body, digest)
+        guest.join("F0B1")
+        admitted(host, guest)
+        await("manifest") {
+            guest.state.value.manifest.files
+                .isNotEmpty()
+        }
+        val file = guest.state.value.manifest.files.single()
+        assertEquals(digest, file.sha256, "the owner's digest rides the listing")
+
+        guest.download(file.id)
+        await("download") {
+            guest.state.value.transfers[file.id]
+                ?.status == Transfer.Status.DONE
+        }
+        val done = guest.state.value.transfers.getValue(file.id)
+        assertEquals(digest, done.sha256)
+        assertFalse(done.mismatch)
+    }
+
+    @Test
+    fun `a stream whose trailer does not match fails the transfer and shows the mismatch`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        hostOpen(host, "F0B2")
+        val body = "hello".toByteArray()
+        // The bytes after the file are junk, so the trailer the receiver checks is wrong.
+        host.addShared(FileMeta("", "bad.bin", body.size.toLong())) {
+            ByteArrayInputStream(body + ByteArray(32))
+        }
+        guest.join("F0B2")
+        admitted(host, guest)
+        await("manifest") {
+            guest.state.value.manifest.files
+                .isNotEmpty()
+        }
+        val gid =
+            guest.state.value.manifest.files
+                .single()
+                .id
+        guest.download(gid)
+        await("failed") {
+            guest.state.value.transfers[gid]
+                ?.status == Transfer.Status.FAILED
+        }
+        val failed = guest.state.value.transfers.getValue(gid)
+        assertTrue(failed.mismatch)
+        assertNull(failed.path, "a mismatch hands out no path")
     }
 
     @Test
@@ -1053,6 +1123,33 @@ class RoomHubTest {
     }
 
     @Test
+    fun `a host restarted after its knocks were spent does not advertise again`() {
+        // The budget is the only thing that crosses a process death; AttemptBudgetTest proves the
+        // real store survives one, so this test hands the hub the same store twice.
+        val budget = RestartBudget()
+        val host = newHub("h1", "Hana", budget)
+        host.verifyMs = 100
+        hostOpen(host, "FBB8")
+        assertNotNull(air.advertised("h1"), "a fresh budget advertises")
+
+        repeat(RoomHub.MAX_GUESSES) { silentKnock("s$it", "FBB8", host = "h1") }
+        await("budget spent") { host.state.value.guessing }
+        assertNull(air.advertised("h1"), "a spent room stops advertising")
+        assertTrue(budget.failures(System.currentTimeMillis()) >= RoomHub.MAX_GUESSES)
+
+        host.leave()
+        await("left") { host.state.value == RoomState() }
+
+        // A restart is a new hub over the same phone, not a new phone.
+        val restarted = newHub("h2", "Hana", budget)
+        restarted.verifyMs = 100
+        restarted.host("FBB8")
+        await("reopened") { restarted.state.value.phase == RoomPhase.OPEN }
+        assertTrue(restarted.state.value.guessing, "a restart must not refund the guesses")
+        assertNull(air.advertised("h2"), "and must not advertise five fresh knocks")
+    }
+
+    @Test
     fun `a room that misses the gesture window once is knocked on again`() {
         val host = newHub("h", "Hana")
         val guest = newHub("g", "Gus")
@@ -1093,7 +1190,7 @@ class RoomHubTest {
         guest.verifyMs = 600
         host.verifyMs = 60_000
         hostOpen(host, "FBB9")
-        // The first share is lost, so the guest hangs up and dials again — and the host learns about
+        // The first share is lost, so the guest hangs up and dials again â€” and the host learns about
         // that hang-up only afterwards. A late teardown must not overwrite the state of the new
         // connection: it used to wipe the link token the fresh handshake was about to use, which
         // made the two ends derive different keys and the guest report a different gesture for the
@@ -1473,6 +1570,21 @@ internal class CutAfter(
     }
 }
 
+/** One phone's attempt store for a test that restarts the hub over it. */
+private class RestartBudget : AttemptBudget {
+    private var spent = 0
+
+    override fun failures(nowMs: Long) = spent
+
+    override fun record(nowMs: Long) {
+        spent++
+    }
+
+    override fun clear() {
+        spent = 0
+    }
+}
+
 /** In-memory stand-in for the radio: endpoint ids are the names passed to [endpoint]. */
 internal class FakeAir {
     private val nodes = mutableMapOf<String, Node>()
@@ -1509,7 +1621,7 @@ internal class FakeAir {
         nodes.getValue(id).dropped += type
     }
 
-    /** [id] loses only its next frame of [type], as one stall that clears — no window to race. */
+    /** [id] loses only its next frame of [type], as one stall that clears â€” no window to race. */
     fun dropOnce(
         id: String,
         type: Byte,
@@ -1528,7 +1640,10 @@ internal class FakeAir {
     /** [id]'s streams fail to start, as a link that just dropped would. */
     fun knocks(id: String): List<String> = nodes.getValue(id).knocked.toList()
 
-    /** Types of the frames [from] sent [to], in order — what a stall looked like on the wire. */
+    /** The name [id] is advertising, or null when its radio is off. */
+    fun advertised(id: String): String? = nodes.getValue(id).advertised
+
+    /** Types of the frames [from] sent [to], in order â€” what a stall looked like on the wire. */
     fun types(
         from: String,
         to: String,

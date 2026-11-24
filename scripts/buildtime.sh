@@ -21,7 +21,7 @@ CACHE=none
 BUDGET=${BUILDTIME_BUDGET:-0.25}
 CONTEXT=${BUILDTIME_CONTEXT:-$([ -n "${CI:-}" ] && echo ci || echo local)}
 BASELINE="benchmarks/build-times.$CONTEXT.json"
-TASKS=(assembleDebug testDebugUnitTest)
+TASKS=(assemblePlayDebug testPlayDebugUnitTest)
 
 command -v java >/dev/null 2>&1 || export PATH="$JAVA_HOME/bin:$PATH"
 

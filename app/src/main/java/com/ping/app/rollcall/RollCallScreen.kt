@@ -1,5 +1,10 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -65,9 +70,11 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.ui.adaptiveMaxWidth
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.BrandBrush
-import com.ping.app.ui.theme.PingCyan
+import com.ping.app.ui.theme.LocalPingAccents
 import com.ping.app.utils.RequiredPermissions
 
 /** Attendance by proximity: one phone takes the roll, every student's phone answers it. */
@@ -79,13 +86,19 @@ fun RollCallScreen(
     val context = LocalContext.current
     val view = LocalView.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    var permissions by remember { mutableStateOf(RequiredPermissions.missing(context)) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var permissionDismissed by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissions = RequiredPermissions.missing(context)
+            asked = true
+        }
 
     LaunchedEffect(Unit) {
         // Both share one transport; a swap still running would fight the roll call for the radio.
         NearbyExchangeService.stop(context)
-        val missing = RequiredPermissions.missing(context)
-        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+        if (permissions.isNotEmpty()) permissionLauncher.launch(permissions.toTypedArray())
     }
     // Scanning and advertising both stall once the screen sleeps. The radio itself stops in
     // the ViewModel, so rotating the phone does not end a roll call.
@@ -106,10 +119,21 @@ fun RollCallScreen(
             }, text = { Text(stringResource(R.string.roll_tab_check_in)) })
         }
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (tab == 0) AdminPane(viewModel, onBack) else StudentPane(viewModel)
+            if (asked && permissions.isNotEmpty() && !permissionDismissed) {
+                PermissionDeniedState(
+                    title = stringResource(R.string.perm_rationale_title),
+                    body = stringResource(R.string.perm_rationale_subtitle),
+                    onOpenSettings = { context.startActivity(openAppSettings(context)) },
+                    onNotNow = { permissionDismissed = true },
+                )
+            } else if (tab == 0) {
+                AdminPane(viewModel, onBack)
+            } else {
+                StudentPane(viewModel)
+            }
         }
     }
 }
@@ -175,8 +199,11 @@ private fun ColumnScope.SetupPane(
     onBack: () -> Unit,
 ) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val trend by viewModel.classTrend.collectAsStateWithLifecycle()
+    val studentTrends by viewModel.studentTrends.collectAsStateWithLifecycle()
     var label by rememberSaveable { mutableStateOf("") }
     var showRoster by rememberSaveable { mutableStateOf(false) }
+    val accents = LocalPingAccents.current
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importRoster)
@@ -229,11 +256,14 @@ private fun ColumnScope.SetupPane(
             TextButton(onClick = {
                 importer.launch(arrayOf("text/*", "application/csv", "text/csv", "text/comma-separated-values"))
             }) {
-                Text(stringResource(R.string.roll_import), color = PingCyan)
+                Text(stringResource(R.string.roll_import), color = accents.accent)
             }
             if (students.isNotEmpty()) {
                 TextButton(onClick = { showRoster = !showRoster }) {
-                    Text(stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage), color = PingCyan)
+                    Text(
+                        stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage),
+                        color = accents.accent,
+                    )
                 }
             }
         }
@@ -242,6 +272,42 @@ private fun ColumnScope.SetupPane(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+
+    if (trend.points.size >= 2) {
+        PingCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val latest = trend.latest
+                    Text(stringResource(R.string.roll_trend_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        latest?.let { stringResource(R.string.roll_trend_latest, it.present, it.total) }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    trend.changePoints?.let { change ->
+                        Text(
+                            stringResource(
+                                when {
+                                    change > 0 -> R.string.roll_trend_up
+                                    change < 0 -> R.string.roll_trend_down
+                                    else -> R.string.roll_trend_level
+                                },
+                                kotlin.math.abs(change),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color =
+                                when {
+                                    change > 0 -> accents.success
+                                    change < 0 -> accents.error
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
+                }
+                TrendBars(trend, Modifier.width(120.dp).height(48.dp))
+            }
+        }
     }
 
     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -254,6 +320,7 @@ private fun ColumnScope.SetupPane(
                     mark = null,
                     onClick = { onEdit(st) },
                     onToggle = null,
+                    trend = studentTrends[st.roll],
                 )
             }
         } else {
@@ -275,14 +342,14 @@ private fun ColumnScope.SetupPane(
                         Text(
                             stringResource(R.string.roll_fraction, s.present, total),
                             style = MaterialTheme.typography.titleMedium,
-                            color = PingCyan,
+                            color = accents.accent,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { s.present.toFloat() / total },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = rateColor(s.present.toFloat() / total),
+                        color = rateColor(s.present.toFloat() / total, accents),
                     )
                 }
             }
@@ -304,9 +371,13 @@ private fun ColumnScope.SessionPane(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val attendance by viewModel.attendance.collectAsStateWithLifecycle()
+    val studentTrends by viewModel.studentTrends.collectAsStateWithLifecycle()
+    val plan by viewModel.seating.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var query by rememberSaveable { mutableStateOf("") }
+    var showSeating by rememberSaveable { mutableStateOf(false) }
+    val accents = LocalPingAccents.current
 
     val live = (state as? RollCallState.Taking)?.sessionId == sessionId
     val title = (state as? RollCallState.Taking)?.label ?: sessions.firstOrNull { it.id == sessionId }?.label.orEmpty()
@@ -317,7 +388,30 @@ private fun ColumnScope.SessionPane(
     val present = roster.count { it.roll in marks }
     val flagged = attendance.count { it.flagged }
     val total = roster.size
-
+    val resources = LocalResources.current
+    val pdfLabels =
+        RollCallPdf.Labels(
+            roll = stringResource(R.string.roll_export_col_roll),
+            name = stringResource(R.string.roll_export_col_name),
+            status = stringResource(R.string.roll_export_col_status),
+            page = stringResource(R.string.roll_export_page),
+            empty = stringResource(R.string.roll_export_empty),
+        )
+    // The system picker grants write access to the chosen file, so no FileProvider or permission.
+    val csvWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(RollCallExport.CSV_MIME)) { uri ->
+            uri?.let(viewModel::exportCsv)
+        }
+    val pdfWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(RollCallExport.PDF_MIME)) { uri ->
+            uri?.let { viewModel.exportPdf(it, title, pdfLabels) }
+        }
+    LaunchedEffect(Unit) {
+        viewModel.exported.collect { ok ->
+            val text = if (ok) R.string.roll_export_saved else R.string.roll_export_failed
+            Toast.makeText(context, resources.getString(text), Toast.LENGTH_SHORT).show()
+        }
+    }
     // Header: progress ring, title, live dot and the three counts.
     PingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -343,14 +437,17 @@ private fun ColumnScope.SessionPane(
                 Button(onClick = viewModel::stop) { Text(stringResource(R.string.roll_stop)) }
             } else {
                 Button(onClick = { viewModel.openSession.value = null }) { Text(stringResource(R.string.action_done)) }
-            }
-            OutlinedButton(
-                onClick = { viewModel.exportCsv(context, title) },
-            ) { Text(stringResource(R.string.roll_export)) }
-            if (!live) {
                 TextButton(onClick = viewModel::deleteOpenSession) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { csvWriter.launch(RollCallExport.fileName(title, "csv")) }) {
+                Text(stringResource(R.string.roll_export))
+            }
+            OutlinedButton(onClick = { pdfWriter.launch(RollCallExport.fileName(title, "pdf")) }) {
+                Text(stringResource(R.string.roll_export_pdf))
             }
         }
     }
@@ -376,7 +473,7 @@ private fun ColumnScope.SessionPane(
         }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = { grid = !grid }) {
-            Text(stringResource(if (grid) R.string.roll_view_list else R.string.roll_view_grid), color = PingCyan)
+            Text(stringResource(if (grid) R.string.roll_view_list else R.string.roll_view_grid), color = accents.accent)
         }
     }
 
@@ -391,9 +488,13 @@ private fun ColumnScope.SessionPane(
         )
     }
 
-    // Missing students first while the roll fills in, so the gaps stay on top.
+    // Missing students first while the roll fills in, so the gaps stay on top. A seating plan
+    // replaces that with the room's own order, placed seats first and everyone else by roll.
+    val ordered =
+        plan?.order(roster)
+            ?: roster.sortedWith(compareBy<Student> { live && it.roll in marks }.thenBy { it.roll })
     val shown =
-        roster
+        ordered
             .filter { st ->
                 val m = marks[st.roll]
                 when (filter) {
@@ -403,7 +504,6 @@ private fun ColumnScope.SessionPane(
                     Filter.FLAGGED -> m?.flagged == true
                 }
             }.filter { query.isBlank() || grid || it.roll.contains(query, true) || it.name.contains(query, true) }
-            .sortedWith(compareBy<Student> { live && it.roll in marks }.thenBy { it.roll })
 
     // An unlisted roll has no student row yet, so there is nothing to edit.
     val edit = { st: Student -> if (st.roll in listed) onEdit(st) }
@@ -416,13 +516,31 @@ private fun ColumnScope.SessionPane(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
         )
     } else if (grid) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.roll_grid_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { showSeating = true }) {
+                Text(stringResource(R.string.seating_import), color = accents.accent)
+            }
+        }
         Text(
-            stringResource(R.string.roll_grid_hint),
+            stringResource(R.string.roll_grid_cycle_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        plan?.let { p ->
+            Text(
+                stringResource(R.string.seating_active, p.rows, p.columns, p.placed),
+                style = MaterialTheme.typography.bodySmall,
+                color = accents.accent,
+            )
+        }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(64.dp),
+            columns = plan?.let { GridCells.Fixed(it.columns.coerceAtLeast(1)) } ?: GridCells.Adaptive(64.dp),
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -433,7 +551,7 @@ private fun ColumnScope.SessionPane(
                 SeatTile(
                     student = st,
                     mark = m,
-                    onToggle = { viewModel.setPresent(st.roll, m == null) },
+                    onToggle = { viewModel.setSeat(st.roll, SeatState.of(m).next()) },
                     onLongPress = { edit(st) },
                 )
             }
@@ -449,8 +567,29 @@ private fun ColumnScope.SessionPane(
                     mark = m,
                     onClick = { edit(st) },
                     onToggle = { viewModel.setPresent(st.roll, it) },
+                    trend = studentTrends[st.roll],
                 )
             }
         }
     }
+
+    if (showSeating) {
+        SeatingImportDialog(
+            current = plan,
+            onApply = {
+                viewModel.applySeating(it)
+                showSeating = false
+            },
+            onClear = {
+                viewModel.clearSeating()
+                showSeating = false
+            },
+            onDismiss = { showSeating = false },
+        )
+    }
 }
+
+private fun openAppSettings(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }

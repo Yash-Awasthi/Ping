@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="room_queue_summary">%1$d of %2$d files, %3$d%%</string>
+    <string name="room_queue_next">next: %1$s</string>
+    <string name="room_queue_counts">%1$d queued, %2$d receiving, %3$d failed, %4$d not started</string>
+    <string name="room_queue_spoken">%1$d of %2$d files done, %3$d percent. %4$d queued, %5$d receiving, %6$d failed, %7$d not started.</string>
+    <string name="room_queue_spoken_next">Next file is %1$s.</string>
+</resources>

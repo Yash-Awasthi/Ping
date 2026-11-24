@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">Add card</string>
+    <string name="identity_add_title">New card</string>
+    <string name="identity_rename">Rename</string>
+    <string name="identity_rename_title">Rename card</string>
+    <string name="identity_delete">Delete</string>
+    <string name="identity_delete_title">Delete this card?</string>
+    <string name="identity_delete_message">The card is removed from this phone. Your other cards stay.</string>
+    <string name="identity_empty_card">This card is empty. Fill it in and save before you swap as it.</string>
+    <string name="identity_label_hint">Label, such as personal or work</string>
+    <string name="identity_unnamed">Card %1$d</string>
+</resources>

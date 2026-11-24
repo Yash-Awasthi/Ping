@@ -23,10 +23,17 @@ android {
         // the library refuses to run there unless it is told the numbers are for a trend, not a
         // budget. The results file says so too (docs/perf.md).
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR,LOW-BATTERY,UNLOCKED"
+
+        // The app has two transport flavours; the benchmark measures the one that ships to Play and
+        // GitHub, because that is the build whose numbers matter.
+        missingDimensionStrategy("transport", "play")
     }
 
     buildTypes {
-        create("benchmark") {
+        // The baselineprofile plugin already created app:benchmarkRelease for this purpose: release
+        // rules, a debug key so it installs without the release keystore, profileable, and no
+        // coverage instrumentation. Measuring any other variant would measure a different app.
+        create("benchmarkRelease") {
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")

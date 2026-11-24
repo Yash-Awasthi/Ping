@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Two exports: the documented CSV and a printable one-session PDF sheet. -->
+    <string name="roll_export_pdf">Export PDF</string>
+    <string name="roll_export_saved">Export saved</string>
+    <string name="roll_export_failed">Could not save the export</string>
+
+    <!-- Column titles and footer printed on the PDF sheet. -->
+    <string name="roll_export_col_roll">Roll</string>
+    <string name="roll_export_col_name">Name</string>
+    <string name="roll_export_col_status">Status</string>
+    <string name="roll_export_page">Page %1$d of %2$d</string>
+    <string name="roll_export_empty">No students in this session.</string>
+</resources>

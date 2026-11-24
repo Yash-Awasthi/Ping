@@ -1,18 +1,24 @@
 package com.ping.app.service
 
 import android.app.ActivityManager
+import android.app.Notification
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
 import android.os.Build
 import android.os.ParcelFileDescriptor
+import androidx.core.app.NotificationCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.ping.app.R
 import com.ping.app.model.ExchangeSession
 import com.ping.app.room.RoomHubService
 import com.ping.app.ui.MainActivity
+import com.ping.app.ui.QuickLaunch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -47,6 +53,32 @@ class ForegroundServiceTest {
             await("swap service running") { running(NearbyExchangeService::class.java) }
             await("swap notification shown") { notified(SWAP_NOTIFICATION) }
 
+            val n = notification(SWAP_NOTIFICATION)
+            assertNotNull(n)
+            val nn = n!!
+            assertEquals(NotificationChannels.CHANNEL_EXCHANGE, nn.channelId)
+            assertTrue(nn.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertEquals(NotificationCompat.CATEGORY_SERVICE, nn.category)
+            val ci = nn.contentIntent
+            assertNotNull(ci)
+            assertTrue(ci!!.isActivity)
+            assertEquals(context.packageName, ci.creatorPackage)
+            val expected =
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    QuickLaunch.intent(context, QuickLaunch.SWAP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                )
+            // PendingIntent.equals compares the underlying IIntentSender token and the system returns the same token for a MainActivity-targeted Intent, so equality proves the target.
+            assertEquals(expected, ci)
+            val title = nn.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            assertEquals(context.getString(R.string.notif_title), title)
+            assertTrue(title!!.isNotEmpty())
+            val text = nn.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            assertEquals(context.getString(R.string.notif_starting), text)
+            assertTrue(text!!.isNotEmpty())
+
             // Home screen: the activity stops, the service must not.
             screen.moveToState(Lifecycle.State.CREATED)
             Thread.sleep(SWAP_BACKGROUND_MS)
@@ -66,6 +98,8 @@ class ForegroundServiceTest {
                 NearbyExchangeService.session.value?.state,
             )
         }
+        await("swap service stopped after the screen closes") { !running(NearbyExchangeService::class.java) }
+        await("swap notification cleared after the screen closes") { !notified(SWAP_NOTIFICATION) }
     }
 
     @Test
@@ -74,6 +108,18 @@ class ForegroundServiceTest {
             RoomHubService.start(context)
             await("room service running") { running(RoomHubService::class.java) }
             await("room notification shown") { notified(ROOM_NOTIFICATION) }
+
+            val rn = notification(ROOM_NOTIFICATION)
+            assertNotNull(rn)
+            val rnn = rn!!
+            assertEquals(NotificationChannels.CHANNEL_EXCHANGE, rnn.channelId)
+            assertTrue(rnn.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            val rtitle = rnn.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            assertEquals(context.getString(R.string.notif_title), rtitle)
+            assertTrue(rtitle!!.isNotEmpty())
+            val rtext = rnn.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString()
+            assertEquals(context.getString(R.string.notif_room), rtext)
+            assertTrue(rtext!!.isNotEmpty())
 
             screen.moveToState(Lifecycle.State.CREATED)
             Thread.sleep(ROOM_BACKGROUND_MS)
@@ -85,6 +131,8 @@ class ForegroundServiceTest {
             await("room service stopped") { !running(RoomHubService::class.java) }
             await("room notification cleared") { !notified(ROOM_NOTIFICATION) }
         }
+        await("room service stopped after the screen closes") { !running(RoomHubService::class.java) }
+        await("room notification cleared after the screen closes") { !notified(ROOM_NOTIFICATION) }
     }
 
     /**
@@ -99,10 +147,15 @@ class ForegroundServiceTest {
         try {
             block(screen)
         } finally {
-            repeat(5) { attempt ->
-                if (runCatching { screen.close() }.isSuccess) return@withScreen
-                Thread.sleep(250L * (attempt + 1))
-            }
+            // No return here: a return inside finally would discard a failure thrown by block.
+            closeWithRetry(screen)
+        }
+    }
+
+    private fun closeWithRetry(screen: ActivityScenario<MainActivity>) {
+        repeat(5) { attempt ->
+            if (runCatching { screen.close() }.isSuccess) return
+            Thread.sleep(250L * (attempt + 1))
         }
     }
 
@@ -116,6 +169,11 @@ class ForegroundServiceTest {
 
     private fun notified(id: Int): Boolean =
         context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == id }
+
+    private fun notification(id: Int): Notification? {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return nm.activeNotifications.firstOrNull { it.id == id }?.notification
+    }
 
     private fun await(
         what: String,

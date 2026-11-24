@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 /**
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
@@ -78,9 +81,10 @@ import com.ping.app.ui.ConnectionState
 import com.ping.app.ui.ConnectionStatusIndicator
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.PingCard
-import com.ping.app.ui.theme.ErrorRed
-import com.ping.app.ui.theme.SuccessGreen
+import com.ping.app.ui.theme.LocalPingAccents
+import com.ping.app.ui.theme.PingAccents
 import com.ping.app.utils.vibrateDouble
+import kotlin.math.roundToInt
 
 /** One seat in the class grid; it lights up the moment that student is marked. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -91,30 +95,35 @@ internal fun SeatTile(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
 ) {
+    val seat = SeatState.of(mark)
     val flagged = mark?.flagged == true
+    val accents = LocalPingAccents.current
     val fill by animateColorAsState(
-        when {
-            mark == null -> MaterialTheme.colorScheme.surfaceVariant
-            flagged -> ErrorRed.copy(alpha = 0.35f)
-            else -> SuccessGreen.copy(alpha = 0.85f)
+        when (seat) {
+            SeatState.MISSING -> MaterialTheme.colorScheme.surfaceVariant
+            SeatState.LATE -> accents.warning.copy(alpha = 0.3f)
+            SeatState.PRESENT -> if (flagged) accents.errorFill else accents.successFill
         },
         animationSpec = tween(450),
         label = "seat",
     )
     val description =
         stringResource(
-            if (mark != null) R.string.roll_seat_present else R.string.roll_seat_missing,
+            when (seat) {
+                SeatState.MISSING -> R.string.roll_seat_missing
+                SeatState.LATE -> R.string.roll_seat_late
+                SeatState.PRESENT -> R.string.roll_seat_present
+            },
             student.name,
             student.roll,
         )
+    // The label names the state this tap produces, not the one on screen now.
     val toggleLabel =
         stringResource(
-            if (mark ==
-                null
-            ) {
-                R.string.roll_action_mark_present
-            } else {
-                R.string.roll_action_mark_missing
+            when (seat.next()) {
+                SeatState.MISSING -> R.string.roll_action_mark_missing
+                SeatState.LATE -> R.string.roll_action_mark_late
+                SeatState.PRESENT -> R.string.roll_action_mark_present
             },
         )
     val editLabel = stringResource(R.string.roll_action_edit)
@@ -127,8 +136,12 @@ internal fun SeatTile(
                 .background(fill)
                 .border(
                     BorderStroke(
-                        if (flagged) 2.dp else 1.dp,
-                        if (flagged) ErrorRed else MaterialTheme.colorScheme.outlineVariant,
+                        if (flagged || seat == SeatState.LATE) 2.dp else 1.dp,
+                        when {
+                            flagged -> accents.error
+                            seat == SeatState.LATE -> accents.warning
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        },
                     ),
                     MaterialTheme.shapes.medium,
                 ).combinedClickable(
@@ -144,19 +157,24 @@ internal fun SeatTile(
             Text(
                 text = student.roll.takeLast(4),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (mark != null && !flagged) Color.Black else MaterialTheme.colorScheme.onSurface,
+                color =
+                    when {
+                        seat == SeatState.MISSING -> MaterialTheme.colorScheme.onSurface
+                        seat == SeatState.LATE -> MaterialTheme.colorScheme.onSurface
+                        flagged -> accents.onErrorFill
+                        else -> accents.onSuccessFill
+                    },
                 maxLines = 1,
             )
             Text(
                 text = student.name.substringBefore(' '),
                 style = MaterialTheme.typography.labelSmall,
                 color =
-                    if (mark != null &&
-                        !flagged
-                    ) {
-                        Color.Black.copy(alpha = 0.7f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    when {
+                        seat == SeatState.MISSING -> MaterialTheme.colorScheme.onSurfaceVariant
+                        seat == SeatState.LATE -> MaterialTheme.colorScheme.onSurfaceVariant
+                        flagged -> accents.onErrorFill.copy(alpha = 0.8f)
+                        else -> accents.onSuccessFill.copy(alpha = 0.8f)
                     },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -173,8 +191,10 @@ internal fun StudentRow(
     mark: Attendance?,
     onClick: () -> Unit,
     onToggle: ((Boolean) -> Unit)?,
+    trend: StudentTrend? = null,
 ) {
     val noPhone = stringResource(R.string.roll_no_phone)
+    val accents = LocalPingAccents.current
     PingCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(name = student.name, size = 40.dp)
@@ -199,11 +219,44 @@ internal fun StudentRow(
                     Text(
                         flagText(mark!!.flag),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (mark.flagged) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (mark.flagged) accents.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (trend != null && trend.sessions > 1) {
+                    Text(
+                        stringResource(R.string.roll_trend_student, trend.present, trend.sessions),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             if (onToggle != null) Checkbox(checked = mark != null, onCheckedChange = onToggle)
+        }
+    }
+}
+
+/** One bar per session, oldest on the left; the bar's colour is the same rate colour as the ring. */
+@Composable
+internal fun TrendBars(
+    trend: AttendanceTrend,
+    modifier: Modifier = Modifier,
+) {
+    val accents = LocalPingAccents.current
+    val percentages = trend.points.joinToString(", ") { (it.rate * 100).roundToInt().toString() }
+    val description = stringResource(R.string.roll_trend_chart, percentages)
+    Row(
+        modifier = modifier.semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        trend.points.forEach { point ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(point.rate.coerceAtLeast(0.08f))
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(rateColor(point.rate, accents)),
+            )
         }
     }
 }
@@ -218,7 +271,8 @@ internal fun ProgressRing(
     val fraction = if (total == 0) 0f else present.toFloat() / total
     val sweep by animateFloatAsState(fraction, animationSpec = tween(600), label = "ring")
     val track = MaterialTheme.colorScheme.outlineVariant
-    val arc = rateColor(fraction)
+    val accents = LocalPingAccents.current
+    val arc = rateColor(fraction, accents)
     Box(
         modifier =
             modifier.semantics(mergeDescendants = true) {
@@ -254,6 +308,7 @@ internal fun ProgressRing(
 
 @Composable
 internal fun LiveBadge() {
+    val accents = LocalPingAccents.current
     val pulse by rememberInfiniteTransition(label = "live").animateFloat(
         initialValue = 0.3f,
         targetValue = 1f,
@@ -266,10 +321,10 @@ internal fun LiveBadge() {
                 .size(10.dp)
                 .alpha(pulse)
                 .clip(CircleShape)
-                .background(ErrorRed),
+                .background(accents.error),
         )
         Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.roll_live), style = MaterialTheme.typography.labelMedium, color = ErrorRed)
+        Text(stringResource(R.string.roll_live), style = MaterialTheme.typography.labelMedium, color = accents.error)
     }
 }
 
@@ -280,17 +335,94 @@ internal val Attendance.flagged get() = flag == Attendance.FLAG_OTHER_PHONE || f
 internal fun flagText(flag: String) =
     when (flag) {
         Attendance.FLAG_MANUAL -> stringResource(R.string.roll_flag_manual)
+        Attendance.FLAG_LATE -> stringResource(R.string.roll_flag_late)
         Attendance.FLAG_OTHER_PHONE -> stringResource(R.string.roll_flag_other_phone)
         RollCallProtocol.FLAG_NEW_ROLL -> stringResource(R.string.roll_flag_new_roll)
         else -> flag
     }
 
 /** Red under half, amber under three quarters, green above. */
-internal fun rateColor(fraction: Float): Color =
+internal fun rateColor(fraction: Float, accents: PingAccents,): Color =
     when {
-        fraction < 0.5f -> ErrorRed
-        fraction < 0.75f -> Color(0xFFFBBF24)
-        else -> SuccessGreen
+        fraction < 0.5f -> accents.error
+        fraction < 0.75f -> accents.warning
+        else -> accents.success
+    }
+
+/** Imports what the teacher types, previews the room it describes, and applies or clears it. */
+@Composable
+internal fun SeatingImportDialog(
+    current: SeatingPlan?,
+    onApply: (SeatingPlan) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(current?.let(Seating::export).orEmpty()) }
+    val parsed = remember(text) { Seating.parse(text) }
+    val ok = parsed as? SeatingParse.Ok
+    val preview =
+        when (parsed) {
+            is SeatingParse.Ok ->
+                stringResource(R.string.seating_preview_ok, parsed.plan.rows, parsed.plan.columns, parsed.plan.placed)
+            is SeatingParse.Failed -> stringResource(seatingProblemText(parsed.problem), parsed.detail)
+        }
+    val dialogDescription = stringResource(R.string.seating_dialog_desc)
+    val previewDescription = stringResource(R.string.seating_preview_desc, preview)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.seating_title)) },
+        text = {
+            Column(Modifier.semantics { contentDescription = dialogDescription }) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(Seating.MAX_TEXT) },
+                    label = { Text(stringResource(R.string.seating_input_label)) },
+                    minLines = 2,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = previewDescription },
+                )
+                Text(
+                    stringResource(R.string.seating_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { ok?.let { onApply(it.plan) } }, enabled = ok != null) {
+                Text(stringResource(R.string.seating_apply))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) {
+                    TextButton(onClick = onClear) {
+                        Text(stringResource(R.string.seating_clear), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+private fun seatingProblemText(problem: SeatingProblem): Int =
+    when (problem) {
+        SeatingProblem.EMPTY -> R.string.seating_problem_empty
+        SeatingProblem.BAD_SIZE -> R.string.seating_problem_bad_size
+        SeatingProblem.ZERO_SIZE -> R.string.seating_problem_zero
+        SeatingProblem.TOO_LARGE -> R.string.seating_problem_too_large
+        SeatingProblem.BAD_ROLL -> R.string.seating_problem_bad_roll
+        SeatingProblem.DUPLICATE_ROLL -> R.string.seating_problem_duplicate
     }
 
 @Composable
@@ -328,7 +460,7 @@ internal fun EditStudentDialog(
                     LinearProgressIndicator(
                         progress = { present.toFloat() / sessions },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = rateColor(present.toFloat() / sessions),
+                        color = rateColor(present.toFloat() / sessions, LocalPingAccents.current),
                     )
                 }
                 TextButton(onClick = { if (confirmRemove) onRemove() else confirmRemove = true }) {
@@ -373,12 +505,12 @@ internal fun StudentPane(viewModel: RollCallViewModel) {
             horizontalArrangement = Arrangement.Center,
             modifier = polite.fillMaxWidth(),
         ) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = SuccessGreen)
+            Icon(Icons.Default.Check, contentDescription = null, tint = LocalPingAccents.current.success)
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.roll_confirmed, checking.joined?.label.orEmpty()),
                 style = MaterialTheme.typography.titleLarge,
-                color = SuccessGreen,
+                color = LocalPingAccents.current.success,
             )
         }
         Button(

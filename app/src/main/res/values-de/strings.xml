@@ -134,6 +134,7 @@
     <string name="room_retry">Wiederholen</string>
     <string name="room_resume">Fortsetzen</string>
     <string name="room_receiving">Empfange…</string>
+    <string name="room_sending">Senden…</string>
     <string name="room_open_file">Öffnen</string>
     <string name="notif_room">Dateiraum ist geöffnet</string>
 
@@ -142,6 +143,7 @@
     <string name="action_cancel">Abbrechen</string>
     <string name="action_done">Fertig</string>
     <string name="exchange_gesture_locked">Geste erfasst: %1$s</string>
+    <string name="exchange_gesture_hold_again">Halt sie noch einmal, etwas ruhiger.</string>
     <string name="status_connecting">Treffer gefunden! Verbinde…</string>
     <string name="status_exchanging">Karten werden getauscht…</string>
     <string name="exchange_completed">Mit %1$s getauscht!</string>
@@ -245,6 +247,14 @@
         <item quantity="other">%1$d Kontakte wiederhergestellt</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Wird geladen</string>
+    <string name="profile_load_failed">Deine Karte konnte nicht gelesen werden.</string>
+    <string name="contacts_load_failed">Deine Kontakte konnten nicht gelesen werden.</string>
+    <string name="contact_load_failed">Dieser Kontakt konnte nicht gelesen werden.</string>
+    <string name="contact_not_found_title">Kontakt nicht gefunden</string>
+    <string name="contact_not_found_body">Diese Karte ist nicht mehr auf diesem Telefon.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">Ping braucht ein paar Berechtigungen</string>
     <string name="perm_rationale_subtitle">Damit kann Ping Leute direkt neben dir finden und Karten mit ihnen tauschen. Nichts verlässt dein Gerät.</string>
@@ -254,4 +264,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Suche nach einem Treffer…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Durch Halten koppeln</string>
+    <string name="exchange_hold_entry_desc">Ohne Handpose koppeln. Beide Telefone bestätigen durch Halten; das ist schwächer als die Geste.</string>
+    <string name="exchange_hold_weaker">Schwächer als eine Handpose: Der Haltecode ist öffentlich, daher schützen nur der gesehene Name und ein frisches Halten auf beiden Telefonen diese Kopplung.</string>
+    <string name="exchange_hold_action">Dieses Telefon halten</string>
+    <string name="exchange_hold_confirmed">Bestätigt</string>
+    <string name="exchange_hold_other_waiting">Warte auf das andere Telefon</string>
+    <string name="exchange_hold_one_side">Ein Telefon bestätigt. Die Kopplung wartet auf beide.</string>
+    <string name="exchange_hold_both">Beide Telefone bestätigt. Die Kopplung kann fortfahren.</string>
 </resources>

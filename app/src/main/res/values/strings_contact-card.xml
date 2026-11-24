@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Contact card: labels, custom fields and the note history. -->
+    <string name="contact_card_labels">Labels</string>
+    <string name="contact_label_work">Work</string>
+    <string name="contact_label_personal">Personal</string>
+    <string name="contact_label_family">Family</string>
+    <string name="contact_card_fields">Custom fields</string>
+    <string name="contact_field_name_hint">Label</string>
+    <string name="contact_field_value_hint">Value</string>
+    <string name="action_add_field">Add field</string>
+    <string name="contact_field_remove">Remove field</string>
+    <string name="contact_card_notes">Notes</string>
+    <string name="contact_note_hint">Add a note</string>
+    <string name="action_add_note">Add note</string>
+    <string name="contact_note_delete">Delete note</string>
+    <string name="contact_notes_empty">No notes yet.</string>
+    <string name="contact_note_added">Added %1$s</string>
+</resources>

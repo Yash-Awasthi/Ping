@@ -142,6 +142,7 @@
     <string name="room_retry">Réessayer</string>
     <string name="room_resume">Reprendre</string>
     <string name="room_receiving">Réception…</string>
+    <string name="room_sending">Envoi…</string>
     <string name="room_open_file">Ouvrir</string>
     <string name="notif_room">La salle de fichiers est ouverte</string>
 
@@ -150,6 +151,7 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_done">Terminé</string>
     <string name="exchange_gesture_locked">Geste verrouillé : %1$s</string>
+    <string name="exchange_gesture_hold_again">Tenez-le encore une fois, un peu plus stable.</string>
     <string name="status_connecting">Correspondance trouvée ! Connexion…</string>
     <string name="status_exchanging">Échange des cartes…</string>
     <string name="exchange_completed">Échange réussi avec %1$s !</string>
@@ -258,6 +260,14 @@
         <item quantity="other">%1$d contacts restaurés</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Chargement</string>
+    <string name="profile_load_failed">Impossible de lire votre carte.</string>
+    <string name="contacts_load_failed">Impossible de lire vos contacts.</string>
+    <string name="contact_load_failed">Impossible de lire ce contact.</string>
+    <string name="contact_not_found_title">Contact introuvable</string>
+    <string name="contact_not_found_body">Cette carte n\'est plus sur ce téléphone.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">Ping a besoin de quelques autorisations</string>
     <string name="perm_rationale_subtitle">Elles permettent à Ping de trouver les personnes juste à côté de vous et d\'échanger des cartes avec elles. Rien ne quitte votre appareil.</string>
@@ -267,4 +277,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Recherche d\'une correspondance…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Associer en maintenant</string>
+    <string name="exchange_hold_entry_desc">Associer sans pose de la main. Les deux téléphones confirment en maintenant ; c\'est plus faible que le geste.</string>
+    <string name="exchange_hold_weaker">Plus faible qu\'une pose de la main : le code de maintien est public, donc seuls le nom affiché et un maintien récent sur les deux téléphones protègent cette association.</string>
+    <string name="exchange_hold_action">Maintenir ce téléphone</string>
+    <string name="exchange_hold_confirmed">Confirmé</string>
+    <string name="exchange_hold_other_waiting">En attente du second téléphone</string>
+    <string name="exchange_hold_one_side">Un téléphone confirmé. Il faut les deux pour associer.</string>
+    <string name="exchange_hold_both">Les deux téléphones sont confirmés. Association possible.</string>
 </resources>

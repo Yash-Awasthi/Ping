@@ -161,4 +161,147 @@ class RoomFilesTest {
             "an id with a separator in it cannot escape the cache directory",
         )
     }
+
+    @Test
+    fun aKeptPartIsFoundByDigestAfterTheGlobalIdChanges() {
+        val sha = "a".repeat(64)
+        val before = files()
+        val old = File(tmp, "ext/Ping/big.bin")
+        before.partOf(old).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(512) { 7 })
+        }
+        before.keepPart(old, sha, 1_024)
+
+        // A rejoin builds new RoomFiles state and a new global id, so only the digest still matches.
+        val after = files()
+        val dest = File(tmp, "ext/Ping/big-again.bin")
+        val part = after.resumePart(dest, sha, 1_024)
+
+        assertEquals(512L, part.length(), "the kept bytes are the resume offset")
+        assertEquals(after.partOf(dest).canonicalPath, part.canonicalPath)
+        assertEquals(512, part.readBytes().count { it == 7.toByte() }, "the kept bytes themselves are copied")
+    }
+
+    @Test
+    fun aHashPartLongerThanTheFileIsThrownAway() {
+        val sha = "b".repeat(64)
+        val f = files()
+        val kept = f.hashPart(sha, 1_024)!!
+        kept.parentFile!!.mkdirs()
+        kept.writeBytes(ByteArray(2_048))
+        val dest = File(tmp, "ext/Ping/big.bin")
+
+        val part = f.resumePart(dest, sha, 1_024)
+
+        assertEquals(0L, part.length(), "bytes past the end cannot be a resume point")
+        assertFalse(kept.exists(), "an over-long kept part is discarded, not trusted")
+    }
+
+    @Test
+    fun aHashPartKeptForAnotherSizeIsNotAdopted() {
+        val sha = "c".repeat(64)
+        val f = files()
+        val old = File(tmp, "ext/Ping/old.bin")
+        f.partOf(old).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(512))
+        }
+        f.keepPart(old, sha, 1_024)
+
+        val dest = File(tmp, "ext/Ping/new.bin")
+        val part = f.resumePart(dest, sha, 2_048)
+
+        assertEquals(0L, part.length(), "a part for a different length is a different file")
+        assertTrue(f.hashPart(sha, 1_024)!!.isFile, "the part kept for the old size is left alone")
+    }
+
+    @Test
+    fun twoLiveTransfersNeverAdoptTheSameHashPart() {
+        val sha = "d".repeat(64)
+        val f = files()
+        val old = File(tmp, "ext/Ping/old.bin")
+        f.partOf(old).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(256))
+        }
+        f.keepPart(old, sha, 1_024)
+
+        val one = File(tmp, "ext/Ping/one.bin")
+        val two = File(tmp, "ext/Ping/two.bin")
+        val first = f.resumePart(one, sha, 1_024)
+        val second = f.resumePart(two, sha, 1_024)
+
+        assertEquals(256L, first.length())
+        assertEquals(0L, second.length(), "the hash part already has a live user")
+        assertFalse(first.canonicalPath == second.canonicalPath, "the two transfers keep separate parts")
+
+        f.release(one)
+        assertEquals(256L, f.resumePart(two, sha, 1_024).length(), "the claim is released with the attempt")
+    }
+
+    @Test
+    fun aFileWithoutADigestStillResumesFromItsOwnPart() {
+        val f = files()
+        val dest = File(tmp, "ext/Ping/photo.jpg")
+        f.partOf(dest).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(321) { 3 })
+        }
+
+        val part = f.resumePart(dest, "", 1_024)
+
+        assertEquals(321L, part.length(), "no digest means the name-based part is all there is")
+        val kept = f.hashDir().listFiles()
+        assertEquals(0, kept?.size ?: 0)
+    }
+
+    @Test
+    fun aCorruptDigestFallsBackToTheNameBasedPart() {
+        val f = files()
+        val dest = File(tmp, "ext/Ping/photo.jpg")
+        f.partOf(dest).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(64))
+        }
+
+        val part = f.resumePart(dest, "g".repeat(64), 1_024)
+
+        assertEquals(64L, part.length())
+        val kept = f.hashDir().listFiles()
+        assertEquals(0, kept?.size ?: 0)
+    }
+
+    @Test
+    fun aLiveAttemptGrowsItsKeptPartWithTheNewBytes() {
+        val sha = "f".repeat(64)
+        val f = files()
+        val kept = f.hashPart(sha, 1_024)!!
+        kept.parentFile!!.mkdirs()
+        kept.writeBytes(ByteArray(128) { 1 })
+        val dest = File(tmp, "ext/Ping/big.bin")
+        assertEquals(128L, f.resumePart(dest, sha, 1_024).length())
+
+        // The attempt that adopted the part keeps downloading, then fails.
+        f.partOf(dest).writeBytes(ByteArray(400) { 1 })
+        f.keepPart(dest, sha, 1_024)
+        f.release(dest)
+
+        assertEquals(400L, f.hashPart(sha, 1_024)!!.length(), "the last acknowledged block is the one kept")
+    }
+
+    @Test
+    fun anOverLongPartIsNeverKeptForAResume() {
+        val sha = "e".repeat(64)
+        val f = files()
+        val dest = File(tmp, "ext/Ping/big.bin")
+        f.partOf(dest).apply {
+            parentFile!!.mkdirs()
+            writeBytes(ByteArray(2_048))
+        }
+
+        f.keepPart(dest, sha, 1_024)
+
+        assertFalse(f.hashPart(sha, 1_024)!!.exists(), "bytes past the end are not a prefix of anything")
+    }
 }

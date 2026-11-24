@@ -70,7 +70,9 @@ combinations are things a human hand actually does (`GestureNames` names about f
 attacker who can watch the phone and guess repeatedly is limited by the attempt budget, not by
 the size of the space: `ExchangeEngine.MAX_ATTEMPTS = 3` per swap window, `RoomHub.MAX_GUESSES =
 5` per guest connection, and the window itself closes after 30 s
-(`ExchangeEngine.WINDOW_SECONDS`). Three guesses out of a few hundred poses is roughly a 1 in
+(`ExchangeEngine.WINDOW_SECONDS`). Both counters are seeded from `AttemptBudget`, which persists
+across process death, so force-stopping Ping does not hand out fresh guesses. Three guesses out of
+a few hundred poses is roughly a 1 in
 100 chance per attempt *if* the attacker can also see the phone — which is why the gesture is
 not the only lock: **the human confirms the peer's name on screen before any card is written.**
 

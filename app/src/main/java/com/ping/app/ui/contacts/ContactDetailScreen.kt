@@ -7,7 +7,10 @@ import android.content.Intent
 import android.provider.ContactsContract
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
@@ -28,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -48,6 +53,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -56,10 +62,19 @@ import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
+import com.ping.app.data.ContactField
+import com.ping.app.data.ContactLabel
+import com.ping.app.data.ContactNote
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.EmptyState
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.PingIconButton
+import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.readyValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,9 +84,25 @@ fun ContactDetailScreen(
     viewModel: ContactDetailViewModel =
         hiltViewModel<ContactDetailViewModel, ContactDetailViewModel.Factory> { it.create(contactId) },
 ) {
-    val contact by viewModel.contact.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val extras by viewModel.extras.collectAsStateWithLifecycle()
+    val contact = state.readyValue
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
+
+    when (val current = state) {
+        is UiState.Loading -> LoadingState(stringResource(R.string.state_loading))
+        is UiState.Failed -> ErrorState(stringResource(R.string.contact_load_failed))
+        is UiState.Ready ->
+            if (current.value == null) {
+                EmptyState(
+                    title = stringResource(R.string.contact_not_found_title),
+                    body = stringResource(R.string.contact_not_found_body),
+                    actionLabel = stringResource(R.string.action_back),
+                    onAction = onBack,
+                )
+            }
+    }
 
     contact?.let { c ->
         if (editing) {
@@ -107,8 +138,10 @@ fun ContactDetailScreen(
             Column(
                 modifier =
                     Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(24.dp)
+                        .testTag("contact-scroll")
                         .verticalScroll(rememberScrollState()),
             ) {
                 Column(
@@ -163,6 +196,26 @@ fun ContactDetailScreen(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                LabelChips(labels = extras.labels, onToggle = viewModel::setLabel)
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                CustomFieldsSection(
+                    fields = extras.fields,
+                    onAdd = viewModel::setCustomField,
+                    onRemove = viewModel::removeCustomField,
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                NotesSection(
+                    notes = extras.notes,
+                    onAdd = viewModel::addNote,
+                    onDelete = viewModel::deleteNote,
+                )
 
                 Spacer(modifier = Modifier.height(24.dp))
 
@@ -264,23 +317,27 @@ fun ContactDetailScreen(
                         Text(stringResource(R.string.action_share_vcard))
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        viewModel.deleteContact(c)
-                        onBack()
-                    },
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null)
-                    Text(" " + stringResource(R.string.action_delete))
-                }
+            // Delete is destructive and one-handed: pinned below the scroll, so a long card cannot
+            // put it past the fold.
+            OutlinedButton(
+                onClick = {
+                    viewModel.deleteContact(c)
+                    onBack()
+                },
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)
+                        .testTag("contact-delete"),
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null)
+                Text(" " + stringResource(R.string.action_delete))
             }
         }
     }
@@ -297,6 +354,159 @@ private val StarOutline: ImageVector =
             ),
             fill = SolidColor(Color.Black),
         ).build()
+
+/** Chips for the fixed label set; tapping one toggles it, and every chip is named for a screen reader. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LabelChips(
+    labels: Set<ContactLabel>,
+    onToggle: (ContactLabel, Boolean) -> Unit,
+) {
+    SectionLabel(stringResource(R.string.contact_card_labels))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ContactLabel.entries.forEach { label ->
+            FilterChip(
+                selected = label in labels,
+                onClick = { onToggle(label, label !in labels) },
+                label = { Text(stringResource(labelName(label))) },
+            )
+        }
+    }
+}
+
+private fun labelName(label: ContactLabel): Int =
+    when (label) {
+        ContactLabel.WORK -> R.string.contact_label_work
+        ContactLabel.PERSONAL -> R.string.contact_label_personal
+        ContactLabel.FAMILY -> R.string.contact_label_family
+    }
+
+/** The owner's own label/value pairs, each removable, with two fields to add another. */
+@Composable
+private fun CustomFieldsSection(
+    fields: List<ContactField>,
+    onAdd: (String, String) -> Unit,
+    onRemove: (String) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var value by rememberSaveable { mutableStateOf("") }
+    SectionLabel(stringResource(R.string.contact_card_fields))
+    PingCard {
+        fields.forEachIndexed { i, field ->
+            if (i > 0) Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = field.name.uppercase(),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(text = field.value, style = MaterialTheme.typography.bodyLarge)
+                }
+                PingIconButton(onClick = { onRemove(field.name) }) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.contact_field_remove),
+                    )
+                }
+            }
+        }
+        if (fields.isNotEmpty()) Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text(stringResource(R.string.contact_field_name_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        OutlinedTextField(
+            value = value,
+            onValueChange = { value = it },
+            label = { Text(stringResource(R.string.contact_field_value_hint)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        TextButton(
+            onClick = {
+                onAdd(name, value)
+                name = ""
+                value = ""
+            },
+            enabled = name.isNotBlank() && value.isNotBlank(),
+        ) {
+            Text(stringResource(R.string.action_add_field))
+        }
+    }
+}
+
+/** Newest-first note history with a timestamp and a delete for each line. */
+@Composable
+private fun NotesSection(
+    notes: List<ContactNote>,
+    onAdd: (String) -> Unit,
+    onDelete: (Int) -> Unit,
+) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+    SectionLabel(stringResource(R.string.contact_card_notes))
+    PingCard {
+        if (notes.isEmpty()) {
+            Text(
+                text = stringResource(R.string.contact_notes_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        notes.forEachIndexed { i, note ->
+            if (i > 0) Spacer(modifier = Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = note.text, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        text =
+                            stringResource(
+                                R.string.contact_note_added,
+                                DateUtils.formatDateTime(
+                                    context,
+                                    note.at,
+                                    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or
+                                        DateUtils.FORMAT_SHOW_TIME,
+                                ),
+                            ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                PingIconButton(onClick = { onDelete(i) }) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.contact_note_delete),
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            label = { Text(stringResource(R.string.contact_note_hint)) },
+            minLines = 2,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        TextButton(
+            onClick = {
+                onAdd(draft)
+                draft = ""
+            },
+            enabled = draft.isNotBlank(),
+        ) {
+            Text(stringResource(R.string.action_add_note))
+        }
+    }
+}
 
 /** Edits every card field plus the private memo; blank cards cannot be saved. */
 @Composable

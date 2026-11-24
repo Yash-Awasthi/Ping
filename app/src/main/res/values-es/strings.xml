@@ -142,6 +142,7 @@
     <string name="room_retry">Reintentar</string>
     <string name="room_resume">Reanudar</string>
     <string name="room_receiving">Recibiendo…</string>
+    <string name="room_sending">Enviando…</string>
     <string name="room_open_file">Abrir</string>
     <string name="notif_room">La sala de archivos está abierta</string>
 
@@ -150,6 +151,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_done">Listo</string>
     <string name="exchange_gesture_locked">Gesto fijado: %1$s</string>
+    <string name="exchange_gesture_hold_again">Mantén el gesto otra vez, un poco más firme.</string>
     <string name="status_connecting">¡Coincidencia encontrada! Conectando…</string>
     <string name="status_exchanging">Intercambiando tarjetas…</string>
     <string name="exchange_completed">¡Intercambio con %1$s completado!</string>
@@ -258,6 +260,14 @@
         <item quantity="other">%1$d contactos restaurados</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Cargando</string>
+    <string name="profile_load_failed">No se pudo leer tu tarjeta.</string>
+    <string name="contacts_load_failed">No se pudieron leer tus contactos.</string>
+    <string name="contact_load_failed">No se pudo leer este contacto.</string>
+    <string name="contact_not_found_title">Contacto no encontrado</string>
+    <string name="contact_not_found_body">Esta tarjeta ya no está en este teléfono.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">Ping necesita algunos permisos</string>
     <string name="perm_rationale_subtitle">Permiten a Ping encontrar a la gente que tienes al lado e intercambiar tarjetas con ella. Nada sale de tu dispositivo.</string>
@@ -267,4 +277,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Buscando una coincidencia…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Emparejar manteniendo pulsado</string>
+    <string name="exchange_hold_entry_desc">Empareja sin un gesto de la mano. Ambos teléfonos confirman manteniendo pulsado; es más débil que el gesto.</string>
+    <string name="exchange_hold_weaker">Más débil que un gesto de la mano: el código es público, así que solo el nombre que ves y una pulsación reciente en ambos teléfonos protegen este emparejamiento.</string>
+    <string name="exchange_hold_action">Mantén pulsado este teléfono</string>
+    <string name="exchange_hold_confirmed">Confirmado</string>
+    <string name="exchange_hold_other_waiting">Esperando al otro teléfono</string>
+    <string name="exchange_hold_one_side">Un teléfono confirmado. El emparejamiento espera a ambos.</string>
+    <string name="exchange_hold_both">Ambos teléfonos confirmados. El emparejamiento puede continuar.</string>
 </resources>

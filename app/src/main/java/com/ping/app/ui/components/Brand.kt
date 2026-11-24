@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ping.app.ui.theme.BrandBrush
+import com.ping.app.ui.theme.LocalPingAccents
 
 /** A rounded, softly outlined surface used for every grouped block of content. */
 @Composable
@@ -173,14 +174,15 @@ fun FileBadge(
             .take(4)
             .uppercase()
             .ifEmpty { "FILE" }
+    val accents = LocalPingAccents.current
     val color =
         when (ext) {
-            "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> Color(0xFF34D399)
-            "MP4", "MOV", "MKV", "WEBM" -> Color(0xFFF472B6)
-            "MP3", "M4A", "WAV", "FLAC", "OGG" -> Color(0xFFFBBF24)
-            "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> Color(0xFF60A5FA)
-            "ZIP", "RAR", "7Z", "APK" -> Color(0xFFA78BFA)
-            else -> Color(0xFF94A3B8)
+            "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> accents.fileImage
+            "MP4", "MOV", "MKV", "WEBM" -> accents.fileVideo
+            "MP3", "M4A", "WAV", "FLAC", "OGG" -> accents.fileAudio
+            "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> accents.fileDocument
+            "ZIP", "RAR", "7Z", "APK" -> accents.fileArchive
+            else -> accents.fileUnknown
         }
     Box(
         modifier = modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(color.copy(alpha = 0.2f)),

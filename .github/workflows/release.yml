@@ -74,13 +74,13 @@ jobs:
           echo "variant=release" >> "$GITHUB_OUTPUT"
 
       - name: unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --configuration-cache
+        run: ./gradlew testPlayDebugUnitTest testFossDebugUnitTest --no-daemon --configuration-cache
 
       - name: assemble
         env:
           VARIANT: ${{ steps.sign.outputs.variant }}
         run: |
-          task="assemble${VARIANT^}"
+          task="assemblePlay${VARIANT^}"
           # -ParmOnlyNative drops the x86/x86_64 libraries dependencies ship: no released phone uses them.
           ./gradlew "$task" -ParmOnlyNative --no-daemon --configuration-cache
 
@@ -88,7 +88,7 @@ jobs:
       - name: verify the APK splits
         env:
           VARIANT: ${{ steps.sign.outputs.variant }}
-        run: ./gradlew verifySplits -ParmOnlyNative -PsplitsVariant="$VARIANT" --no-daemon --configuration-cache
+        run: ./gradlew verifySplits -ParmOnlyNative -PsplitsFlavor=play -PsplitsVariant="$VARIANT" --no-daemon --configuration-cache
 
       # A release with no notes is a release nobody can read: fail early instead of publishing empty.
       - name: check the changelog
@@ -109,8 +109,8 @@ jobs:
           set -euo pipefail
           version="${TAG#v}"
           mkdir -p dist
-          for apk in app/build/outputs/apk/"$VARIANT"/*.apk; do
-            abi=$(basename "$apk" .apk | sed -E "s/^app-//; s/-$VARIANT(-unsigned)?$//")
+          for apk in app/build/outputs/apk/play/"$VARIANT"/*.apk; do
+            abi=$(basename "$apk" .apk | sed -E "s/^app-play-//; s/-$VARIANT(-unsigned)?$//")
             cp "$apk" "dist/Ping-$version-$abi-$VARIANT.apk"
           done
           # The SBOM names the exact dependency set, so it travels with the binaries it describes.

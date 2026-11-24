@@ -30,6 +30,9 @@ import java.util.Collections
  * payloads that start with a length-prefixed [header] naming the file, so a stream identifies
  * itself no matter which payload arrives first. The file bytes are followed by their SHA-256.
  * Requests and stream headers name a byte offset to resume from; the digest always covers the whole file.
+ * A listing may also carry the owner's per-file SHA-256 as lowercase hex; peers that predate it omit the
+ * field and fall back to the digest in the stream trailer, and a file too large or unreadable to hash is
+ * listed with an empty one.
  */
 object RoomProtocol {
 
@@ -71,6 +74,11 @@ object RoomProtocol {
     private const val MAX_ID = 40
     private const val DIGEST_SIZE = 32
 
+    /** Files above this are shared without a digest: hashing a huge file would stall the listing. */
+    const val MAX_HASH = 64L * 1024 * 1024
+
+    private const val HEX = "0123456789abcdef"
+
     /** Copy buffer for file bytes; big enough that per-read overhead vanishes next to the radio. */
     const val BUFFER = 256 * 1024
 
@@ -79,7 +87,8 @@ object RoomProtocol {
 
     /**
      * A file a member offers: [id] is unique within that member only. [path] is the folder it
-     * sat in inside a shared folder, "" for a single file.
+     * sat in inside a shared folder, "" for a single file. [sha256] is lowercase hex, "" when the
+     * owner could not read the bytes before sharing.
      */
     @Serializable
     data class FileMeta(
@@ -87,6 +96,7 @@ object RoomProtocol {
         val name: String,
         val size: Long,
         val path: String = "",
+        val sha256: String = "",
     )
 
     /** A file as the whole room sees it; [id] is globally unique (see [globalId]). */
@@ -98,6 +108,7 @@ object RoomProtocol {
         val ownerKey: String,
         val ownerName: String,
         val path: String = "",
+        val sha256: String = "",
     )
 
     @Serializable
@@ -173,11 +184,13 @@ object RoomProtocol {
             buildList {
                 hostFiles.forEach {
                     add(
-                        RoomFile(globalId(HOST_KEY, it.id), it.name, it.size, HOST_KEY, hostName, it.path),
+                        RoomFile(globalId(HOST_KEY, it.id), it.name, it.size, HOST_KEY, hostName, it.path, it.sha256),
                     )
                 }
                 guests.forEach { g ->
-                    g.files.forEach { add(RoomFile(globalId(g.key, it.id), it.name, it.size, g.key, g.name, it.path)) }
+                    g.files.forEach {
+                        add(RoomFile(globalId(g.key, it.id), it.name, it.size, g.key, g.name, it.path, it.sha256))
+                    }
                 }
             }
         return Manifest(files, listOf(hostName) + guests.map { it.name })
@@ -262,7 +275,7 @@ object RoomProtocol {
                         it.id.none { c -> c == ':' || c.isWhitespace() } &&
                         it.size >= 0
                 }.take(MAX_FILES_PER_MEMBER)
-                .map { FileMeta(it.id, safeName(it.name), it.size, safePath(it.path)) }
+                .map { FileMeta(it.id, safeName(it.name), it.size, safePath(it.path), safeSha(it.sha256)) }
                 .toList()
         }
 
@@ -273,7 +286,14 @@ object RoomProtocol {
                 .asSequence()
                 .filter { it.size >= 0 && it.id.contains(':') && it.ownerKey.isNotBlank() && it.ownerName.isNotBlank() }
                 .take(MAX_ROOM_FILES)
-                .map { it.copy(name = safeName(it.name), ownerName = safeName(it.ownerName), path = safePath(it.path)) }
+                .map {
+                    it.copy(
+                        name = safeName(it.name),
+                        ownerName = safeName(it.ownerName),
+                        path = safePath(it.path),
+                        sha256 = safeSha(it.sha256),
+                    )
+                }
                 .toList()
         }
 
@@ -383,6 +403,39 @@ object RoomProtocol {
         } catch (_: EOFException) {
             false
         }
+
+    /**
+     * Lowercase hex SHA-256 of every byte [input] yields; "" when it cannot be read. The caller
+     * still owns [input], so it can hand the bytes on afterwards.
+     */
+    fun digestHex(input: InputStream): String =
+        runCatching {
+            val digest = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(BUFFER)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                digest.update(buf, 0, n)
+            }
+            hex(digest.digest())
+        }.getOrDefault("")
+
+    /** [bytes] as lowercase hex, two digits each. */
+    fun hex(bytes: ByteArray): String =
+        buildString(bytes.size * 2) {
+            bytes.forEach { b ->
+                val v = b.toInt() and 0xff
+                append(HEX[v ushr 4])
+                append(HEX[v and 0x0f])
+            }
+        }
+
+    /** A digest taken from a peer: 64 lowercase hex digits, else "". */
+    fun safeSha(raw: String?): String =
+        raw
+            .orEmpty()
+            .takeIf { it.length == DIGEST_SIZE * 2 && it.all { c -> c in '0'..'9' || c in 'a'..'f' } }
+            .orEmpty()
 
     /**
      * A file name taken from a peer is untrusted: it must not carry a path, hidden-file dots

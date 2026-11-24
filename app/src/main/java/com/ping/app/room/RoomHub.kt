@@ -7,6 +7,7 @@ import com.ping.app.data.ProfileRepository
 import com.ping.app.room.RoomProtocol.FileMeta
 import com.ping.app.room.RoomProtocol.HOST_KEY
 import com.ping.app.room.RoomProtocol.Note
+import com.ping.app.service.AttemptBudget
 import com.ping.app.service.NearbyTransport
 import com.ping.app.service.Pairing
 import com.ping.app.utils.Pake
@@ -45,6 +46,7 @@ class RoomHub
         @ApplicationContext private val context: Context,
         private val transport: NearbyTransport,
         private val profileRepo: ProfileRepository,
+        private val budget: AttemptBudget = AttemptBudget.None,
     ) {
         // Control state is mutated on this one thread; the maps are concurrent so stream readers can peek.
         private val controlThread =
@@ -197,8 +199,10 @@ class RoomHub
                     }
                 }
                 if (role == RoomRole.HOST) {
-                    _state.value = RoomState(role = role, phase = RoomPhase.OPEN, myKey = HOST_KEY)
-                    transport.startAdvertising(localAdvert, SERVICE_ID, star = true)
+                    // A restart must not refund the guesses this window already spent.
+                    val spent = links.seedGuesses(budget.failures(System.currentTimeMillis()))
+                    _state.value = RoomState(role = role, phase = RoomPhase.OPEN, myKey = HOST_KEY, guessing = spent)
+                    if (!spent) transport.startAdvertising(localAdvert, SERVICE_ID, star = true)
                 } else {
                     _state.value = RoomState(role = role, phase = RoomPhase.SEARCHING)
                     transport.startDiscovery(SERVICE_ID, star = true)
@@ -424,6 +428,8 @@ class RoomHub
 
         /** Host: too many failed gesture checks, so the room stops taking knocks. */
         private fun guessSpent() {
+            // Survives process death, so a restart does not buy five more knocks.
+            budget.record(System.currentTimeMillis())
             if (!links.spentGuess()) return
             Timber.w("Room stopped advertising: too many failed gesture checks")
             runCatching { transport.stopAdvertising() }

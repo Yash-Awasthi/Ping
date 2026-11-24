@@ -19,6 +19,9 @@ plugins {
     alias(libs.plugins.roborazzi)
     // Style gate: `ktlintCheck` blocks the build; the rule set is fixed in .editorconfig.
     alias(libs.plugins.ktlint)
+    // Baseline profile: `generateBaselineProfile` records the hot startup paths on a device and
+    // writes app/src/release/generated/baselineProfiles/baseline-prof.txt.
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // Release builds are arm-only: the release workflow passes -ParmOnlyNative (see the packaging block).
@@ -37,12 +40,26 @@ android {
 
     defaultConfig {
         applicationId = "com.ping.app"
-        minSdk = 26 // BLE + Nearby Connections baseline
+        minSdk = 26 // BLE + Nearby Connections baseline; the foss flavour raises it below
         targetSdk = 37
         versionCode = 8
         versionName = "0.7.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // Two builds of one app. `play` keeps Google Nearby Connections as the preferred transport;
+    // `foss` is what F-Droid builds and ships no Play Services code at all, so BLE L2CAP is its
+    // only transport and Android 10 is its floor.
+    flavorDimensions += "transport"
+    productFlavors {
+        create("play") {
+            dimension = "transport"
+        }
+        create("foss") {
+            dimension = "transport"
+            minSdk = 29 // BLE L2CAP arrived with Android 10; there is nothing else in this build.
+        }
     }
 
     // Release signing — reads keystore.properties (gitignored) if present. The repository root is
@@ -73,19 +90,6 @@ android {
             // are read from this report, and no shipped APK is instrumented.
             enableUnitTestCoverage = true
         }
-        // What the macrobenchmark module measures: the release configuration (R8, no debug
-        // instrumentation) with a debug key so it can be installed without the release keystore.
-        // A benchmark of the debug build measures the debugger, not the app.
-        create("benchmark") {
-            initWith(getByName("release"))
-            isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
-            buildConfigField("boolean", "ENABLE_LOGGING", "false")
-            // No coverage instrumentation: JaCoCo in the measured APK would slow every frame.
-            enableUnitTestCoverage = false
-        }
-
         release {
             // MediaPipe is kept whole in proguard-rules.pro; R8 once stripped its JNI-reached classes.
             isMinifyEnabled = true
@@ -126,7 +130,7 @@ android {
     }
 
     testOptions {
-        // Benchmarks run only on request: ./gradlew :app:testDebugUnitTest -Pbench
+        // Benchmarks run only on request: ./gradlew :app:testPlayDebugUnitTest -Pbench
         val bench = providers.gradleProperty("bench").isPresent
         unitTests.all { t -> t.useJUnitPlatform { if (!bench) excludeTags("bench") } }
         // Robolectric needs the merged resources to inflate themes and read strings.
@@ -180,8 +184,13 @@ kotlin {
 }
 
 dependencies {
+    // The generator that records the baseline profile (a device-only test module).
+    baselineProfile(project(":baselineprofile"))
+
     // Core
     implementation(libs.androidx.core.ktx)
+    // Installs the baseline profile at install time (API 28+) instead of waiting for a dexopt.
+    implementation(libs.profileinstaller)
 
     // Lifecycle
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
@@ -198,10 +207,10 @@ dependencies {
     // Coroutines
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.core)
-    implementation(libs.kotlinx.coroutines.play.services)
 
-    // Google Nearby Connections (offline BLE + Wi-Fi Direct transport)
-    implementation(libs.play.services.nearby)
+    // Google Nearby Connections (offline BLE + Wi-Fi Direct transport). Play Services is
+    // closed source, so only the play flavour sees it; foss packs the BLE L2CAP link instead.
+    "playImplementation"(libs.play.services.nearby)
 
     // Contact card and file-room wire JSON
     implementation(libs.kotlinx.serialization.json)
@@ -224,7 +233,7 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     // Screenshot tests: Robolectric renders the Compose screens on the JVM, Roborazzi writes the
-    // PNG. They run in testDebugUnitTest, so a layout regression fails CI without a device.
+    // PNG. They run in the unit-test task, so a layout regression fails CI without a device.
     testImplementation(libs.robolectric)
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
@@ -335,19 +344,23 @@ val verifySplits =
     tasks.register("verifySplits") {
         description = "Checks every APK of the released variant carries only the ABI its name promises."
         // The packaged variant: the release workflow ships debug-signed builds when it has no key.
+        val flavour = providers.gradleProperty("splitsFlavor").getOrElse("play")
         val variant = providers.gradleProperty("splitsVariant").getOrElse("release")
-        val abiSplit = layout.buildDirectory.dir("outputs/apk/$variant")
+        val abiSplit = layout.buildDirectory.dir("outputs/apk/$flavour/$variant")
         val promised = listOf("arm64-v8a", "armeabi-v7a")
         val armOnly = armOnlyNative
         // The APKs are read, not produced, so this only needs ordering, not input tracking.
-        dependsOn("assemble" + variant.replaceFirstChar { it.uppercase() })
+        dependsOn(
+            "assemble" + flavour.replaceFirstChar { it.uppercase() } + variant.replaceFirstChar { it.uppercase() },
+        )
         outputs.upToDateWhen { false }
         doLast {
             val dir = abiSplit.get().asFile
             val apks = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk") }.orEmpty().sortedBy { it.name }
             if (apks.isEmpty()) {
                 throw GradleException(
-                    "no $variant APKs in $dir — run assemble${variant.replaceFirstChar { it.uppercase() }} first",
+                    "no $flavour $variant APKs in $dir — run assemble${flavour.replaceFirstChar { it.uppercase() }}" +
+                        "${variant.replaceFirstChar { it.uppercase() }} first",
                 )
             }
             var universalSeen = false
@@ -368,7 +381,7 @@ val verifySplits =
                     if (universal && !armOnly) {
                         abis
                     } else {
-                        val abi = promised.firstOrNull { apk.name.removePrefix("app-").startsWith("$it-") }
+                        val abi = promised.firstOrNull { apk.name.removePrefix("app-$flavour-").startsWith("$it-") }
                         if (universal) promised.toSortedSet() else listOfNotNull(abi).toSortedSet()
                     }
                 if (expected.isEmpty()) throw GradleException("${apk.name}: no ABI in the file name matches $promised")
@@ -393,8 +406,8 @@ val verifySplits =
 val verifyCoverage =
     tasks.register("verifyCoverage") {
         description = "Fails when a package's unit-test line coverage drops below its floor."
-        val report = layout.buildDirectory.file("reports/coverage/test/debug/report.xml")
-        dependsOn("createDebugUnitTestCoverageReport")
+        val report = layout.buildDirectory.file("reports/coverage/test/play/debug/report.xml")
+        dependsOn("createPlayDebugUnitTestCoverageReport")
         outputs.upToDateWhen { false }
         doLast {
             // Inline so the task carries no script objects: the build runs with --configuration-cache.
@@ -407,7 +420,9 @@ val verifyCoverage =
                     "com/ping/app/model" to 100, // measured 100.0 — the vCard reader/writer
                 )
             val xml = report.get().asFile
-            if (!xml.isFile) throw GradleException("no coverage report at $xml — run createDebugUnitTestCoverageReport")
+            if (!xml.isFile) {
+                throw GradleException("no coverage report at $xml — run createPlayDebugUnitTestCoverageReport")
+            }
             val text = xml.readText()
             val lines = Regex("<package name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toSet()
 
@@ -443,9 +458,15 @@ val verifyCoverage =
     }
 
 // Screenshot baselines live in the source tree so a layout change is reviewed as a diff of two
-// PNGs. Record with `./gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
+// PNGs. Record with `./gradlew recordRoborazziPlayDebug`; CI runs `verifyRoborazziPlayDebug`.
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
+}
+
+// Baseline profile: the generator writes into src/release, so the profile is a reviewable
+// file in the tree instead of a build output that only exists on the machine that ran the device run.
+baselineProfile {
+    saveInSrc = true
 }
 
 // Dependency locking for this module's configurations (see the root build script for why this is
@@ -474,10 +495,14 @@ tasks.register("resolveAndLockAll") {
 // removes it with tools:node="remove", which is exactly what a careless dependency can undo.
 tasks.register("verifyNoInternet") {
     description = "Fails when a packaged APK asks for android.permission.INTERNET."
-    inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
-    // The APKs are packageDebug/packageRelease outputs: say so, or Gradle 9.9 fails the build on an
+    inputs.files(
+        listOf("play/debug", "play/release", "foss/debug", "foss/release").map {
+            layout.buildDirectory.dir("outputs/apk/$it")
+        },
+    )
+    // The APKs are package<Variant> outputs: say so, or Gradle 9.9 fails the build on an
     // implicit dependency between this check and the packaging it reads.
-    dependsOn("assembleDebug", "assembleRelease")
+    dependsOn("assemblePlayDebug", "assemblePlayRelease", "assembleFossDebug", "assembleFossRelease")
     doLast {
         // Everything the action needs comes from `inputs` and literals: a closure over a script
         // object would break the configuration cache, which every CI step runs with.
@@ -485,7 +510,9 @@ tasks.register("verifyNoInternet") {
             inputs.files.files.flatMap { dir ->
                 dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
             }
-        if (apks.isEmpty()) throw GradleException("no packaged APKs to check — run assembleDebug and assembleRelease")
+        if (apks.isEmpty()) {
+            throw GradleException("no packaged APKs to check — run assemblePlayDebug and assembleFossDebug")
+        }
         val offenders =
             apks.filter { apk ->
                 ZipFile(apk).use { zip ->
@@ -514,15 +541,55 @@ tasks.register("verifyNoInternet") {
     }
 }
 
+// F-Droid's build must carry no Play Services at all, and a dependency can arrive transitively, so
+// this reads the packaged dex of the foss flavour rather than trusting the dependency block.
+tasks.register("verifyNoPlayServices") {
+    description = "Fails when a foss APK carries a Google Play Services class."
+    inputs.files(listOf("foss/debug", "foss/release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    dependsOn("assembleFossDebug", "assembleFossRelease")
+    doLast {
+        val apks =
+            inputs.files.files.flatMap { dir ->
+                dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
+            }
+        if (apks.isEmpty()) throw GradleException("no foss APK to check — run assembleFossRelease")
+        val offenders = mutableListOf<String>()
+        apks.forEach { apk ->
+            ZipFile(apk).use { zip ->
+                val text =
+                    zip
+                        .entries()
+                        .asSequence()
+                        .filter { it.name.matches(Regex("classes[0-9]*[.]dex")) }
+                        .joinToString("\u0000") { dex ->
+                            zip.getInputStream(dex).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
+                        }
+                if (text.contains("com/google/android/gms/")) offenders += apk.name
+            }
+        }
+        if (offenders.isNotEmpty()) {
+            throw GradleException(
+                "Play Services is in ${offenders.joinToString(", ")}.\n" +
+                    "Keep it on a playImplementation line: the foss flavour is the F-Droid build.",
+            )
+        }
+        println("no Play Services classes in ${apks.size} foss APK(s)")
+    }
+}
+
 // The other half of the offline promise: no networking stack in the shipped code. Two checks,
 // because they catch different mistakes — a library that drags HTTP in (the DEX) and us writing it
 // by hand (the sources).
 tasks.register("verifyNoNetworkCode") {
     description = "Fails when a packaged APK carries a network client or the app's own code uses one."
-    inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
-    // The APKs are packageDebug/packageRelease outputs: say so, or Gradle 9.9 fails the build on an
+    inputs.files(
+        listOf("play/debug", "play/release", "foss/debug", "foss/release").map {
+            layout.buildDirectory.dir("outputs/apk/$it")
+        },
+    )
+    // The APKs are package<Variant> outputs: say so, or Gradle 9.9 fails the build on an
     // implicit dependency between this check and the packaging it reads.
-    dependsOn("assembleDebug", "assembleRelease")
+    dependsOn("assemblePlayDebug", "assemblePlayRelease", "assembleFossDebug", "assembleFossRelease")
     // A Directory provider, not a raw File: it is configuration-cache safe and still an input.
     val sourceRoot = layout.projectDirectory.dir("src/main/java")
     inputs.dir(sourceRoot)
@@ -556,7 +623,9 @@ tasks.register("verifyNoNetworkCode") {
             inputs.files.files.flatMap { dir ->
                 dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
             }
-        if (apks.isEmpty()) throw GradleException("no packaged APKs to check — run assembleDebug and assembleRelease")
+        if (apks.isEmpty()) {
+            throw GradleException("no packaged APKs to check — run assemblePlayDebug and assembleFossDebug")
+        }
         val offences = mutableListOf<String>()
         apks.forEach { apk ->
             val forbidden = if (apk.name.contains("release")) httpClients + sockets else httpClients
@@ -606,8 +675,8 @@ tasks.register("verifyNoNetworkCode") {
 // DEX and refuses the build when the classes the gesture pipeline needs are gone.
 tasks.register("verifyR8Keeps") {
     description = "Fails when R8 stripped a class the gesture pipeline loads."
-    inputs.files(listOf("release").map { layout.buildDirectory.dir("outputs/apk/$it") })
-    dependsOn("assembleRelease")
+    inputs.files(listOf("play/release", "foss/release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    dependsOn("assemblePlayRelease", "assembleFossRelease")
     doLast {
         // Type descriptors, as the DEX string pool stores them; the trailing semicolon keeps this
         // from matching a mention in a different class's constant pool.
@@ -622,7 +691,7 @@ tasks.register("verifyR8Keeps") {
             inputs.files.files.flatMap { dir ->
                 dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
             }
-        if (apks.isEmpty()) throw GradleException("no release APK to check — run assembleRelease")
+        if (apks.isEmpty()) throw GradleException("no release APK to check — run assembleFossRelease")
         val missing = mutableListOf<String>()
         apks.forEach { apk ->
             ZipFile(apk).use { zip ->

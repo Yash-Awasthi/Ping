@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 import com.ping.app.service.NearbyTransport
@@ -137,6 +138,40 @@ class RollCallTest {
     }
 
     @Test
+    fun `a seat cycles missing to present to late and back`() {
+        assertEquals(SeatState.PRESENT, SeatState.MISSING.next())
+        assertEquals(SeatState.LATE, SeatState.PRESENT.next())
+        assertEquals(SeatState.MISSING, SeatState.LATE.next())
+        assertEquals(SeatState.LATE, SeatState.of(Attendance("s", "A1", 0L, Attendance.FLAG_LATE)))
+        assertEquals(SeatState.PRESENT, SeatState.of(Attendance("s", "A1", 0L)))
+        assertEquals(SeatState.MISSING, SeatState.of(null))
+    }
+
+    @Test
+    fun `a late seat keeps the first seen time and exports as late`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann\nA2,Bob") }
+        val s = take()
+        answer("A1", "aaaaaaaa")
+        val first = dao.marks[s to "A1"]!!.seenAt
+        clock.advanceBy(60_000)
+        rollCall.setSeat(s, "A1", SeatState.LATE)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_LATE, dao.marks[s to "A1"]!!.flag)
+        assertEquals(first, dao.marks[s to "A1"]!!.seenAt)
+        val rows = runBlocking { rollCall.csv(s, dao.students.values.sortedBy { it.roll }) }.lines()
+        assertTrue(rows[1].startsWith("A1,Ann,late,") && rows[1].endsWith(",late"))
+        assertEquals("A2,Bob,absent,,", rows[2])
+
+        rollCall.setSeat(s, "A1", SeatState.PRESENT)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_MANUAL, dao.marks[s to "A1"]!!.flag)
+
+        rollCall.setSeat(s, "A1", SeatState.MISSING)
+        clock.runCurrent()
+        assertNull(dao.marks[s to "A1"])
+    }
+
+    @Test
     fun `stop ends the ack loop`() {
         take()
         answer("A1", "aaaaaaaa")
@@ -145,6 +180,30 @@ class RollCallTest {
         clock.advanceBy(RollCall.ACK_EVERY_MS * 3)
         assertEquals(starts, radio.starts)
         assertNull(radio.advertising)
+    }
+
+    @Test
+    fun `a manual mark is recorded as manual and exported as such`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann\nA2,Bob") }
+        val s = take()
+        rollCall.setPresent(s, "A2", true)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_MANUAL, dao.marks[s to "A2"]!!.flag)
+        val rows = runBlocking { rollCall.csv(s, dao.students.values.sortedBy { it.roll }) }.lines()
+        assertTrue(rows[2].startsWith("A2,Bob,present,") && rows[2].endsWith(",manual"))
+        rollCall.setPresent(s, "A2", false)
+        clock.runCurrent()
+        assertNull(dao.marks[s to "A2"])
+    }
+
+    @Test
+    fun `a manual mark never overwrites a check-in that already landed`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann") }
+        val s = take()
+        answer("A1", "aaaaaaaa")
+        rollCall.setPresent(s, "A1", true)
+        clock.runCurrent()
+        assertEquals("", dao.marks[s to "A1"]!!.flag)
     }
 }
 
@@ -285,6 +344,8 @@ private class FakeDao : RollCallDao {
     override fun observeAttendance(sessionId: String): Flow<List<Attendance>> = MutableStateFlow(emptyList())
 
     override suspend fun attendance(sessionId: String) = marks.values.filter { it.sessionId == sessionId }
+
+    override fun observeAllAttendance(): Flow<List<Attendance>> = MutableStateFlow(marks.values.toList())
 
     override suspend fun mark(attendance: Attendance) {
         marks.putIfAbsent(attendance.sessionId to attendance.roll, attendance)
