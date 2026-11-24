@@ -77,23 +77,70 @@ class ExchangeEngineTest {
         await("both stopped") { a.stopped.get() && b.stopped.get() }
     }
 
+    /** Gestures that advertise in the same bucket as [code] but are not it: each is one guess. */
+    private fun guesses(n: Int): List<String> = (0 until 500).map { "F${it}A1" }
+        .filter { it != code && Pairing.token(it) == Pairing.token(code) }
+        .take(n)
+
+    /** [a] spends [n] failed attempts on strangers, returning once the counter says so. */
+    private fun Peer.spend(n: Int, from: Int = 0) {
+        guesses(from + n).drop(from).forEachIndexed { i, gesture ->
+            val p = peer("w${from + i}").go(gesture)
+            await("attempt ${from + i + 1} failed") { engine.failures == from + i + 1 }
+            p.engine.close()
+            p.scope.cancel()
+        }
+    }
+
     @Test
     fun `wrong gestures up to the attempt limit end as a gesture mismatch`() {
         val a = peer("a").go()
-        val wrong = (0 until 500).map { "F${it}A1" }
-            .filter { it != code && Pairing.token(it) == Pairing.token(code) }
-            .take(ExchangeEngine.MAX_ATTEMPTS)
-        wrong.forEachIndexed { i, gesture ->
-            val p = peer("w$i").go(gesture)
-            await("attempt ${i + 1} failed") { a.engine.failures == i + 1 }
-            p.engine.close()
-            p.scope.cancel()
-            assertTrue(p.saved.isEmpty())
-        }
+        a.spend(ExchangeEngine.MAX_ATTEMPTS)
         await("no match") { a.state == State.NO_MATCH }
         assertEquals(Reason.GESTURE_MISMATCH, a.engine.session.value?.reason)
         assertTrue(a.saved.isEmpty())
         await("a stopped") { a.stopped.get() }
+    }
+
+    @Test
+    fun `the limit is per engine, so a fresh search still swaps on the next gesture`() {
+        val a = peer("a").go()
+        a.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("a gave up") { a.state == State.NO_MATCH }
+
+        // Nothing global was spent: a new engine (what a new gesture gets) starts from zero.
+        val b = peer("b").go()
+        assertEquals(0, b.engine.failures)
+        val c = peer("c").go()
+        await("the next gesture swaps") { b.state == State.COMPLETED && c.state == State.COMPLETED }
+        assertEquals(0, b.engine.failures)
+    }
+
+    @Test
+    fun `asking for the same gesture again keeps the attempts already spent`() {
+        val a = peer("a", windowMs = 120_000).go()
+        a.spend(2)
+        // The screen re-asks for the gesture it is already searching for; that is not a new search.
+        a.engine.begin(code)
+        Thread.sleep(200)
+        assertEquals(2, a.engine.failures)
+        a.spend(1, from = 2)
+        await("the third guess ends it") { a.state == State.NO_MATCH }
+        assertEquals(2 + 1, a.engine.failures)
+    }
+
+    @Test
+    fun `a restarted search starts clean, so the limit does not survive process death`() {
+        // Documents today's truth: the counter lives in the engine, so a restarted swap (a new
+        // process, or the service dropping the engine) begins with a full count again.
+        val first = peer("a").go()
+        first.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("first search gave up") { first.state == State.NO_MATCH }
+
+        val again = peer("a").go()
+        assertEquals(0, again.engine.failures)
+        val partner = peer("b").go()
+        await("the restarted search swaps") { again.state == State.COMPLETED && partner.state == State.COMPLETED }
     }
 
     @Test

@@ -122,7 +122,10 @@ the parts that break on real Android versions — are untested in CI.
 
 ### M1.4 Fix the conditions the code documents but does not test
 
-- [ ] Three-attempt limit: prove the counter is per-swap, resets on a new gesture, and survives a process restart in the same session. Test both directions. `[C]`
+- [x] Three-attempt limit: prove the counter is per search, that a new gesture gets a full count, and that a restarted search begins clean. `[C]`
+  - **Plan corrected by code:** the counter is in-memory in `ExchangeEngine` (`@Volatile internal var failures`), so it cannot survive process death, and `begin(sameCode)` on a live engine *keeps* it — that is the intended "one gesture, three guesses" rule. What is true and now tested: (a) three strangers end the search as `GESTURE_MISMATCH` with nothing saved; (b) the count is not global — a fresh engine starts at 0 and the next gesture swaps normally; (c) re-asking for the same gesture does not reset the count, so a third guess still ends it; (d) a restarted search (new process, or the service dropping the engine) starts at 0 — the limit does **not** carry over (see the gap item below).
+  - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.service.ExchangeEngineTest` → 17 tests, 0 failures. Mutation check: making `begin(sameCode)` reset `failures`/`tried` turned `asking for the same gesture again keeps the attempts already spent` red, then the file was restored (`git diff` empty).
+- [ ] **Gap found by m1.4.1:** persist failed swap attempts across process death, or a stranger who holds the phone can restart Ping for three fresh guesses (rooms have the same gap in `RoomHub.guesses`). Needs a small store keyed by the search window, and is a behaviour change, so it is left open. `[C]`
 - [ ] BLE tie-break when two phones discover each other simultaneously: extract the rule into a pure function and unit-test it (device test stays in M4.1). `[C]`
 - [ ] 1.5 s swap grace before the larger advertisement request: unit-test the state machine so it neither double-connects nor stalls. `[C]`
 - [ ] Camera bitmap reuse: assert no stale frame after a rotation or resolution change by hashing frames in a unit-level harness around the frame source. `[C]`
@@ -529,3 +532,4 @@ Carried from the absorbed roadmap; no agent can do these:
 - 2026-11-24 m1.2.3 [x] both FGS instrumented-tested; plan corrected — the swap service ends at its 30 s window, only the room service survives 60 s | proof: `./gradlew connectedDebugAndroidTest` → 8 tests, 0 failures | next: m1.2.4
 - 2026-11-24 m1.2.4 [x] per-permission denial coverage + the rationale screen rendered and asserted; needed USER_FIXED denials and a test-only compose-ui-test dep | proof: `./gradlew connectedDebugAndroidTest` → 10 tests, 0 failures | next: m1.3.1
 - 2026-11-24 m1.3.1+m1.3.2+m1.3.3 [x] one PROTOCOL_VERSION drives advert, service id and the mismatch message naming both versions; engine refuses a mismatched peer with no bytes; CHANGELOG matrix written | proof: `./gradlew testDebugUnitTest lintDebug assembleDebug` → 249 tests, 0 failures | next: m1.4.1
+- 2026-11-24 m1.4.1 [x] attempt limit proved per search, not global, not reset by re-asking; a restart starts clean, and that hole is written down as an open gap | proof: ExchangeEngineTest 17/17 green, mutation on `begin` turned one red | next: m1.4.2
