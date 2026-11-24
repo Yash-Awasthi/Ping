@@ -1,0 +1,12 @@
+BEGIN:VCARD
+VERSION:4.0
+KIND:individual
+N:Sharma;Aditya;;;
+FN:Aditya Sharma
+item1.TEL;TYPE=cell;VALUE=uri:tel:+919876543210
+item1.X-ABLabel:Mobile
+EMAIL;TYPE=work:aditya@work.example
+URL:https://ping.example/@aditya
+NICKNAME:Adi
+NOTE:Plays tabla; lives in Pune
+END:VCARD

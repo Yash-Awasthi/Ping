@@ -1,0 +1,26 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Aditya Sharma\, PhD
+N:Aditya Sharma\, PhD;;;;
+TEL:+91 98765 43210
+EMAIL:aditya@example.com
+URL:https://example.com/aditya
+NOTE:Met at the conference\nSecond line\; ok
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:आदित्य शर्मा
+N:आदित्य शर्मा;;;;
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:x@y.example
+N:x@y.example;;;;
+TEL:+1 415 555 0142
+EMAIL:x@y.example
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:Semi\; colon\, comma\\back
+N:Semi\; colon\, comma\\back;;;;
+END:VCARD

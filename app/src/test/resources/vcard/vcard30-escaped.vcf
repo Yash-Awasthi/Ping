@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Sharma;Aditya;K;Dr.;PhD
+FN:Dr. Aditya
+  Sharma\, PhD
+ORG:Sharma\, Rao & Co\; Mumbai
+TEL;TYPE=WORK,VOICE:+91-22-4000-1234
+EMAIL;TYPE=INTERNET:aditya.sharma@example.com
+URL:https://example.com/aditya?ref=ping
+NOTE:Line one\nLine two with a comma\, a semicolon\; and a backslash\\
+END:VCARD

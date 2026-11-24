@@ -1,0 +1,13 @@
+BEGIN:VCARD
+VERSION:3.0
+FN:Comma, Semicolon; Person
+N:Person;Semicolon\, Comma;;;
+TEL:+1 (415) 555-0142
+EMAIL:comma@example.com
+NOTE:Multi-line note\nspanning lines, with a semicolon; and a comma
+END:VCARD
+BEGIN:VCARD
+VERSION:3.0
+FN:O'Brien-Ñuñez
+TEL:tel:+34 600 000 000
+END:VCARD
