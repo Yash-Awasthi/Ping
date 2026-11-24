@@ -565,6 +565,9 @@ class RoomHub @Inject constructor(
      * Host: ask a guest for its file, resuming whatever part of it the cache already holds. Refused
      * when the cache would pass [relayCap] or the disk, counting what other relays still owe.
      */
+    // usableSpace is deliberately the conservative number: bytes another app could claim today are
+    // not counted, because a room stops pushing rather than promising space it cannot see.
+    @Suppress("UsableSpace")
     private fun push(file: RoomFile) {
         val offset = freshPart(cacheFile(file.id), file.size).length()
         val owed = relay.keys.sumOf { gid ->

@@ -62,7 +62,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
 
 /** Gradient circle with the first letters of [name]. */
 @Composable
-fun Avatar(name: String, size: Dp = 44.dp, modifier: Modifier = Modifier) {
+fun Avatar(name: String, modifier: Modifier = Modifier, size: Dp = 44.dp) {
     Box(
         modifier = modifier
             .size(size)

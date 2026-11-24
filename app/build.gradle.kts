@@ -122,6 +122,12 @@ android {
     lint {
         checkReleaseBuilds = true
         abortOnError = true
+        // A warning is a bug that has not bitten yet: treat them as errors so the tree stays
+        // clean instead of growing a baseline nobody reads.
+        warningsAsErrors = true
+        // Both only say a newer library exists. Upgrades are deliberate work items (M1.1 in
+        // plan.md), pinned in libs.versions.toml with the reason and the exit condition.
+        disable += listOf("GradleDependency", "NewerVersionAvailable")
     }
 
     packaging {

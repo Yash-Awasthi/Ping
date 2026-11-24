@@ -30,3 +30,7 @@ app/src/main/assets/*.task
 
 # JVM crash dumps (a killed Gradle daemon writes one)
 hs_err_pid*.log
+
+# Kotlin 2.x build session data and JVM replay logs (local only).
+.kotlin/
+replay_pid*.log
