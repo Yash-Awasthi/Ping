@@ -40,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -108,8 +109,8 @@ fun ExchangeScreen(
     var firstCode by rememberSaveable { mutableStateOf<String?>(null) }
     var fields by remember { mutableStateOf(loadFields(context)) }
     var lastStability by remember { mutableFloatStateOf(0f) }
-    var restartKey by remember { mutableStateOf(0) }
-    var remaining by remember { mutableStateOf(NearbyExchangeService.WINDOW_SECONDS) }
+    var restartKey by remember { mutableIntStateOf(0) }
+    var remaining by remember { mutableIntStateOf(NearbyExchangeService.WINDOW_SECONDS) }
     var memo by remember { mutableStateOf("") }
 
     val permissionLauncher = rememberLauncherForActivityResult(

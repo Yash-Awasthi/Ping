@@ -1,6 +1,7 @@
 package com.ping.app.rollcall
 
 import android.content.Context
+import androidx.core.content.edit
 import com.ping.app.service.NearbyTransport
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -41,7 +42,7 @@ interface RollCallPrefs {
 private class SharedRollCallPrefs(context: Context) : RollCallPrefs {
     private val prefs = context.getSharedPreferences("rollcall", Context.MODE_PRIVATE)
     override fun get(key: String) = prefs.getString(key, null)
-    override fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    override fun put(key: String, value: String) = prefs.edit { putString(key, value) }
 }
 
 /**

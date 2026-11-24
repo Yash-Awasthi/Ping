@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.ContactsContract
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -159,7 +159,7 @@ fun ContactDetailScreen(
                 Row(modifier = Modifier.fillMaxWidth()) {
                     Button(
                         onClick = {
-                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:${c.phone}")))
+                            context.startActivity(Intent(Intent.ACTION_DIAL, "tel:${c.phone}".toUri()))
                         },
                         enabled = c.phone.isNotBlank(),
                         modifier = Modifier.weight(1f),
@@ -170,7 +170,7 @@ fun ContactDetailScreen(
                     Spacer(modifier = Modifier.weight(0.1f))
                     Button(
                         onClick = {
-                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${c.email}")))
+                            context.startActivity(Intent(Intent.ACTION_SENDTO, "mailto:${c.email}".toUri()))
                         },
                         enabled = c.email.isNotBlank(),
                         modifier = Modifier.weight(1f),

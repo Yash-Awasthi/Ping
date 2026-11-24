@@ -27,7 +27,20 @@ object QuickLaunch {
     /** MainActivity is exported, so only these screens may be opened from outside. */
     private val allowed = mapOf(SWAP to Exchange, ROOM to Room, ROLL_CALL to RollCall, MY_CARD to ShareMyCard)
 
+    /** Dynamic shortcut ids by the screen each one opens, so a launch can be reported. */
+    private val shortcutIds: Map<NavKey, String> =
+        mapOf(Exchange to "swap", Room to "room", RollCall to "roll", ShareMyCard to "card")
+
     fun keyOf(intent: Intent?): NavKey? = intent?.getStringExtra(EXTRA_ROUTE)?.let(allowed::get)
+
+    /**
+     * Tells the launcher which dynamic shortcut was used, so its ranking learns from real use.
+     * Skipped when Ping was opened another way (notification, recents, a plain tap).
+     */
+    fun reportShortcut(context: Context, key: NavKey?) {
+        val id = shortcutIds[key] ?: return
+        runCatching { ShortcutManagerCompat.reportShortcutUsed(context, id) }
+    }
 
     fun intent(context: Context, route: String): Intent =
         Intent(context, MainActivity::class.java)
