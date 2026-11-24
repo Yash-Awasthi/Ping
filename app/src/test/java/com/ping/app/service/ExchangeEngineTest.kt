@@ -252,6 +252,41 @@ class ExchangeEngineTest {
     }
 
     @Test
+    fun `the smaller advertisement dials at once and the pair never double-connects`() {
+        val a = peer("a").go()
+        val b = peer("b").go()
+        await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+        // Whichever name sorted first dialled; the other never added a second link.
+        assertEquals(1, air.dials("a", "b").size + air.dials("b", "a").size, "one link per pair")
+    }
+
+    @Test
+    fun `the larger advertisement still dials after the grace when the peer stays silent`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        val mine = air.node("a").advertised!!
+        // A phone in our bucket whose name sorts below ours: it may only answer, never dial.
+        air.endpoint("quiet").startAdvertising(mine.dropLast(1), ExchangeEngine.SERVICE_ID)
+        val start = System.currentTimeMillis()
+        await("we dialled the silent peer", ms = 10_000) { air.dials("a", "quiet").isNotEmpty() }
+        val waited = air.dials("a", "quiet").first() - start
+        assertTrue(waited >= 1_200, "dialled after ${waited}ms, inside the 1.5s grace")
+    }
+
+    @Test
+    fun `a match we sort above dials immediately, not after the grace`() {
+        val a = peer("a").go()
+        await("searching") { a.state == State.SEARCHING }
+        val mine = air.node("a").advertised!!
+        // Sorts above ours, so the tie-break makes us the dialler.
+        air.endpoint("big").startAdvertising(mine + "00", ExchangeEngine.SERVICE_ID)
+        val start = System.currentTimeMillis()
+        await("we dialled at once", ms = 5_000) { air.dials("a", "big").isNotEmpty() }
+        val waited = air.dials("a", "big").first() - start
+        assertTrue(waited < 1_200, "dialled after ${waited}ms, so it waited for the grace")
+    }
+
+    @Test
     fun `a timeout leaves a transport another feature took over alone`() {
         val a = peer("a", windowMs = 500).go()
         await("searching") { a.state == State.SEARCHING }
