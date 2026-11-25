@@ -32,6 +32,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ping.app.ui.theme.BrandBrush
+import com.ping.app.ui.theme.PingColors
+import com.ping.app.ui.theme.SuccessGreen
 
 /** A rounded, softly outlined surface used for every grouped block of content. */
 @Composable
@@ -175,12 +177,12 @@ fun FileBadge(
             .ifEmpty { "FILE" }
     val color =
         when (ext) {
-            "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> Color(0xFF34D399)
-            "MP4", "MOV", "MKV", "WEBM" -> Color(0xFFF472B6)
-            "MP3", "M4A", "WAV", "FLAC", "OGG" -> Color(0xFFFBBF24)
-            "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> Color(0xFF60A5FA)
-            "ZIP", "RAR", "7Z", "APK" -> Color(0xFFA78BFA)
-            else -> Color(0xFF94A3B8)
+            "JPG", "JPEG", "PNG", "GIF", "WEBP", "HEIC" -> SuccessGreen
+            "MP4", "MOV", "MKV", "WEBM" -> PingColors.FileVideo
+            "MP3", "M4A", "WAV", "FLAC", "OGG" -> PingColors.Amber
+            "PDF", "DOC", "DOCX", "TXT", "PPT", "PPTX", "XLS", "XLSX", "CSV" -> PingColors.FileDocument
+            "ZIP", "RAR", "7Z", "APK" -> PingColors.FileArchive
+            else -> PingColors.FileUnknown
         }
     Box(
         modifier = modifier.size(44.dp).clip(MaterialTheme.shapes.small).background(color.copy(alpha = 0.2f)),

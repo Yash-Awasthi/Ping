@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -33,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ping.app.R
+import com.ping.app.ui.theme.PingColors
 
 /**
  * Connection state for the indicator.
@@ -54,19 +54,13 @@ enum class ConnectionState {
     IDLE,
 }
 
-private val ScanningBlue = Color(0xFF2196F3)
-private val ConnectingAmber = Color(0xFFFFA000)
-private val PairedGreen = Color(0xFF4CAF50)
-private val ErrorRed = Color(0xFFF44336)
-private val IdleGray = Color(0xFF9E9E9E)
-
 private val stateColors =
     mapOf(
-        ConnectionState.SCANNING to ScanningBlue,
-        ConnectionState.CONNECTING to ConnectingAmber,
-        ConnectionState.PAIRED to PairedGreen,
-        ConnectionState.ERROR to ErrorRed,
-        ConnectionState.IDLE to IdleGray,
+        ConnectionState.SCANNING to PingColors.StatusScanning,
+        ConnectionState.CONNECTING to PingColors.StatusConnecting,
+        ConnectionState.PAIRED to PingColors.StatusPaired,
+        ConnectionState.ERROR to PingColors.StatusError,
+        ConnectionState.IDLE to PingColors.StatusIdle,
     )
 
 private val stateLabels =
@@ -94,7 +88,7 @@ fun ConnectionStatusIndicator(
     modifier: Modifier = Modifier,
     size: Int = 48,
 ) {
-    val targetColor = stateColors[state] ?: IdleGray
+    val targetColor = stateColors[state] ?: PingColors.StatusIdle
     val animatedColor by animateColorAsState(
         targetValue = targetColor,
         animationSpec = tween(durationMillis = 400),
@@ -212,7 +206,7 @@ fun ConnectionStatusBadge(
     state: ConnectionState,
     modifier: Modifier = Modifier,
 ) {
-    val color = stateColors[state] ?: IdleGray
+    val color = stateColors[state] ?: PingColors.StatusIdle
     val animatedColor by animateColorAsState(
         targetValue = color,
         animationSpec = tween(300),
