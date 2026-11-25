@@ -27,14 +27,14 @@ nearby = "19.5.1"
 camerax = "1.7.0"
 mediapipe = "1.1.0"
 timber = "5.0.1"
-composeBom = "2026.10.00"
+composeBom = "2026.11.01"
 # Blocker: compose-bom-alpha 2026.10.00 pins ui-test to 1.13.0-beta01 but does not manage
 # ui-test-junit4 at all, so it is pinned to the BOM's own ui-test version to avoid skew.
 # Exit: the stable BOM move in M3.1.2, or a BOM that manages ui-test-junit4.
-composeUITest = "1.13.0-beta01"
+composeUITest = "1.13.0"
 # Blocker: uses the Compose alpha BOM for the Material3 APIs this UI is written against; the stable BOM (2026.11.01) does not carry them unverified.
 # Exit: move to stable compose-bom 2026.11.01 and pass the screenshot tests (M3.1.2).
-activityCompose = "1.14.0-alpha03"
+activityCompose = "1.13.0"
 junit = "6.1.3"
 # Screenshot tests: Roborazzi 1.79.0 on Robolectric 4.18.1 (checked on
 # repo1.maven.org io/github/takahirom/roborazzi and org/robolectric metadata on 2026-11-24).
@@ -95,7 +95,7 @@ timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "tim
 # Compose
 # Blocker: the stable BOM (2026.11.01) is not yet proven against this UI; the alpha BOM matches activity-compose 1.14 alpha.
 # Exit: stable compose-bom 2026.11.01 with the five screenshot tests green (M3.1.2).
-compose-bom = { group = "androidx.compose", name = "compose-bom-alpha", version.ref = "composeBom" }
+compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
