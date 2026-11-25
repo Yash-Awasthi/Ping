@@ -174,6 +174,7 @@
     <string name="gesture_no_hand">कोई हाथ नहीं दिखा — कैमरा अपने हाथ की ओर करें</string>
     <string name="gesture_detecting">%1$s — %2$d%% स्थिर</string>
     <string name="gesture_model_error">कैमरा मॉडल लोड नहीं हो सका — ऐप रीस्टार्ट करें।</string>
+    <string name="gesture_permission_lost">कैमरा एक्सेस बंद है। जेस्चर दिखाने के लिए इसे फिर से चालू करें।</string>
     <string name="gesture_camera_preview_desc">इशारा पहचानने के लिए कैमरा प्रीव्यू</string>
 
     <!-- Profile -->

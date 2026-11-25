@@ -174,6 +174,7 @@
     <string name="gesture_no_hand">Keine Hand erkannt – richte die Kamera auf deine Hand</string>
     <string name="gesture_detecting">%1$s – %2$d %% stabil</string>
     <string name="gesture_model_error">Das Kameramodell konnte nicht geladen werden – starte die App neu.</string>
+    <string name="gesture_permission_lost">Der Kamerazugriff ist aus. Schalte ihn wieder ein, um die Geste zu zeigen.</string>
     <string name="gesture_camera_preview_desc">Kameravorschau zur Gestenerkennung</string>
 
     <!-- Profile -->

@@ -191,7 +191,11 @@ fun ExchangeScreen(
 
     val res = LocalResources.current
     val gestureText =
-        if (twoStep && firstCode != null && cameraState !is GestureCamera.State.ModelError) {
+        if (twoStep &&
+            firstCode != null &&
+            cameraState !is GestureCamera.State.ModelError &&
+            cameraState !is GestureCamera.State.PermissionLost
+        ) {
             stringResource(R.string.exchange_second_gesture)
         } else {
             when (val state = cameraState) {
@@ -208,6 +212,7 @@ fun ExchangeScreen(
                         state.fingerprint.label(res),
                     )
                 is GestureCamera.State.ModelError -> stringResource(R.string.gesture_model_error)
+                is GestureCamera.State.PermissionLost -> stringResource(R.string.gesture_permission_lost)
             }
         }
 

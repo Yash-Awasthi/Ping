@@ -480,7 +480,13 @@ design constraint.
 - [ ] Wi-Fi Direct vs BLE selection: document the rule and test the fallback when Wi-Fi Direct is unavailable. `[D]`
 - [ ] Foreground-service notification content and stop paths; assert no orphaned service after a swap or room ends. `[D]`
 - [ ] Doze and battery-saver behaviour during a 10-minute roll call; assert the scan survives. `[D]`
-- [ ] Recovery when the camera is revoked mid-swap: state, message, and a clean retry. `[D]`
+- [x] Recovery when the camera is revoked mid-swap: state, message, and a clean retry. `[D]`
+    - `GestureCamera` gained `State.PermissionLost`, which is *not* `ModelError`: nothing is broken and the user has a way out. `start()` checks the permission **before** touching `ProcessCameraProvider` (a revoked permission must not reach the hardware), `cameraFailed()` maps `SecurityException` — or a failure while the permission is gone — to it, and a failed `bind()` now reports instead of only logging, which is the moment a revoke usually surfaces.
+    - The retry is the existing lifecycle: `start()` is called again on resume, so returning from the settings screen clears the state and rebinds with no restart. `clearStreak()` no longer wipes a failure the user must act on (it only resets `NoHand`/`Detecting`/`Locked`).
+    - Message: `gesture_permission_lost` ("Camera access is off. Turn it back on to show the gesture.") in `ExchangeScreen` and `RoomScreen`, and the two-step second-gesture prompt no longer claims to be waiting for a pose while the camera is unavailable. Translated in all five locale files (the lint `MissingTranslation` gate caught the first version without them).
+    - Tests: `GestureCameraPermissionTest` (Robolectric) — without the permission the screen is told and no preview surface is produced; granting it and asking again clears the failure without a restart.
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.auth.GestureCameraPermissionTest` → 2 tests, 0 failures; `lintDebug` green with `warningsAsErrors`.
+    - Not verified here: the real revoke during a live swap on a device (settings → revoke while the exchange screen is open). The state machine is tested, the device path is not; recorded as part of the M5 device work.
 
 ### M5.4 Interface craft
 

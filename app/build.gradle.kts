@@ -387,7 +387,7 @@ val verifyCoverage =
             // Inline so the task carries no script objects: the build runs with --configuration-cache.
             val coverageFloors =
                 mapOf(
-                    "com/ping/app/auth" to 58, // measured 59.7
+                    "com/ping/app/auth" to 59, // measured 59.7
                     "com/ping/app/utils" to 68, // measured 69.8 — PAKE and crypto helpers
                     "com/ping/app/room" to 62, // measured 63.8
                     "com/ping/app/rollcall" to 16, // measured 16.8, mostly UI
