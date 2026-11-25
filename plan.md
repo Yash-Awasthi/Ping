@@ -376,11 +376,23 @@ never re-checked against `minSdk 26`.
 deliberately kept.
 
 - **m3.4.1 CI actions and build flags**
-  - [ ] Bump the workflow actions in one PR: `actions/checkout` v5 → v7, `actions/setup-java` v5 (JDK 17) → v6 (JDK 25), `gradle/actions/setup-gradle` v4 → v6, `actions/upload-artifact` v4 → v7; keep `./gradlew test assembleDebug lint` green. `[F]`
-  - [ ] Enable Gradle configuration cache and add `--configuration-cache` to the CI steps once it holds. `[F]`
+  - [x] Bump the workflow actions in one PR: `actions/checkout` v5 → v7, `actions/setup-java` v5 (JDK 17) → v6 (JDK 25), `gradle/actions/setup-gradle` v4 → v6, `actions/upload-artifact` v4 → v7; keep `./gradlew test assembleDebug lint` green. `[F]`
+    - Already at the target majors by the time this item was picked up: `actions/checkout@v7.0.1`, `actions/setup-java@v6.0.1` (JDK 25, pinned to `25.0.4.1+1`), `gradle/actions/setup-gradle@v6.4.0`, `actions/upload-artifact@v7.0.2`, plus `actions/cache@v6.1.0` and `reactivecircus/android-emulator-runner@v2.38.0`. Nothing to bump; the check was that no workflow was left behind, in `build.yml`, `release.yml` and `stability.yml`.
+    - verified-here: `grep -n "uses:" .github/workflows/*.yml` → the versions above in all three files; `npx js-yaml` parses each workflow.
+  - [x] Enable Gradle configuration cache and add `--configuration-cache` to the CI steps once it holds. `[F]`
+    - `org.gradle.configuration-cache=true` in `gradle.properties`, and every Gradle invocation in `build.yml` (12/12) and `release.yml` (4/4) passes the flag explicitly so a runner default cannot drift. `scripts/stability.sh`, which drives the repeated test runs, now passes it too — it was the one remaining path without it.
+    - The cache is not just enabled but *used*: local runs report `Configuration cache entry reused` on the warm path (`scripts/buildtime.sh` warm 6 s against a cold 186 s).
+    - verified-here: `grep -c configuration-cache .github/workflows/build.yml` → 12 of 12 `gradlew` lines; `bash -n scripts/stability.sh` → clean.
 - **m3.4.2 Crypto and manifest hygiene**
-  - [ ] Decide `CryptoUtils.kt`'s hand-rolled HKDF: adopt Tink (`com.google.crypto.tink:tink-android`) for HKDF and AES-GCM, or keep the implementation and add test vectors that pin it. `[P]`
-  - [ ] Re-check the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` and location permissions against `minSdk 26`: still needed, or removable? `[P]`
+  - [x] Decide `CryptoUtils.kt`'s hand-rolled HKDF: adopt Tink (`com.google.crypto.tink:tink-android`) for HKDF and AES-GCM, or keep the implementation and add test vectors that pin it. `[P]`
+    - **Kept, and pinned.** Tink would add megabytes of shaded code to an app that ships two ARM ABIs to stay small, and the two primitives that matter already come from the platform (`HmacSHA256`, `AES/GCM/NoPadding` via JCE). The risk in a hand-written HKDF is not authorship, it is drifting from the standard, and that is answered by vectors, not by a library.
+    - `CryptoUtilsTest` now pins: RFC 5869 appendix A.1 and A.2 (both HKDF cases, already there), a PBKDF2-HMAC-SHA256 known vector (`password`/`salt`/1 iteration → `120fb6cf…`), salt sensitivity, AAD actually being authenticated (a different transcript fails to open), a fresh IV on every seal (64 seals, 64 distinct IVs), and the exact 28-byte blob for an empty plaintext (IV + tag, no body).
+    - The rationale is written in the source above `hkdfSha256`, so the next person does not have to re-litigate it.
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.utils.CryptoUtilsTest` → 10 tests, 0 failures; full suite 312 tests green.
+  - [x] Re-check the legacy `BLUETOOTH` / `BLUETOOTH_ADMIN` and location permissions against `minSdk 26`: still needed, or removable? `[P]`
+    - **Kept, because `minSdk` is 26.** `BLUETOOTH`/`BLUETOOTH_ADMIN` are the only way to scan on API 26–30 and are declared `maxSdkVersion="30"`; `ACCESS_COARSE/FINE_LOCATION` gate BLE and Wi-Fi scans before `NEARBY_WIFI_DEVICES` exists on API 33 and are declared `maxSdkVersion="32"`. Removing either would break a supported version, which is exactly what the declaration already prevents: the platform drops them past their ceiling.
+    - That claim is enforced rather than described: `ManifestTest` expects the full set **with** each `maxSdkVersion` and filters the expectation by the device's API level, so on API 34 the installed app must not request them. It also pins that INTERNET is absent.
+    - verified-here: `ManifestTest` → 3 tests green on API 34; `AndroidManifest.xml` lines 13–25 for the ceilings.
 
 
 ## Phase 4 — Widening: more of what works offline
