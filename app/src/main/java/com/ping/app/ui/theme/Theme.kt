@@ -18,6 +18,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 
 // Brand palette, shared with the launcher icon: indigo depth, violet body, magenta glow, cyan beacon.
+
+/** The smallest a control may be and still be hit by a finger. */
+val MinimumTouchTarget = 48.dp
+
 val PingViolet = Color(0xFF8B5CF6)
 val PingIndigo = Color(0xFF2A1B8F)
 val PingMagenta = Color(0xFFD946EF)
@@ -34,10 +38,12 @@ val SuccessGreen = Color(0xFF34D399)
 /** Diagonal brand gradient used for hero buttons and avatars. */
 val BrandBrush: Brush = Brush.linearGradient(listOf(PingIndigo, PingViolet, PingMagenta))
 
-private val PingDarkColorScheme =
+/** The one shipped palette; `internal` so ContrastTest measures exactly what ships. */
+internal val PingColorScheme =
     darkColorScheme(
         primary = PingViolet,
-        onPrimary = Color.White,
+        // Ink on the brand violet: white on #8B5CF6 is 4.23:1, below the 4.5:1 floor for body text.
+        onPrimary = Ink,
         primaryContainer = PingIndigo,
         onPrimaryContainer = Color(0xFFE4DBFF),
         secondary = PingCyan,
@@ -53,7 +59,8 @@ private val PingDarkColorScheme =
         onSurfaceVariant = Muted,
         surfaceContainer = Card,
         surfaceContainerHigh = CardHigh,
-        outline = Color(0xFF4B4577),
+        // Light enough to be seen as a border/divider: #4B4577 was 2.24:1 on the background.
+        outline = Color(0xFF7A73B5),
         outlineVariant = Color(0xFF322D5A),
         error = ErrorRed,
         onError = Color(0xFF3B0014),
@@ -126,7 +133,7 @@ fun PingTheme(content: @Composable () -> Unit) {
     }
 
     MaterialTheme(
-        colorScheme = PingDarkColorScheme,
+        colorScheme = PingColorScheme,
         shapes = PingShapes,
         typography = PingTypography,
         content = content,

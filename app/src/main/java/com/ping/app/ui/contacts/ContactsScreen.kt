@@ -30,7 +30,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -60,6 +59,7 @@ import com.ping.app.R
 import com.ping.app.model.Contact
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.PingCard
+import com.ping.app.ui.components.PingIconButton
 import com.ping.app.ui.components.SectionLabel
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
@@ -161,7 +161,7 @@ fun ContactsScreen(
                 }
             }
             Box {
-                IconButton(onClick = { menuOpen = true }) {
+                PingIconButton(onClick = { menuOpen = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.contacts_more))
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
