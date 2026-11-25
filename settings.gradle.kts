@@ -19,3 +19,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Ping"
 include(":app")
+include(":benchmark")

@@ -73,6 +73,19 @@ android {
             // are read from this report, and no shipped APK is instrumented.
             enableUnitTestCoverage = true
         }
+        // What the macrobenchmark module measures: the release configuration (R8, no debug
+        // instrumentation) with a debug key so it can be installed without the release keystore.
+        // A benchmark of the debug build measures the debugger, not the app.
+        create("benchmark") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("boolean", "ENABLE_LOGGING", "false")
+            // No coverage instrumentation: JaCoCo in the measured APK would slow every frame.
+            enableUnitTestCoverage = false
+        }
+
         release {
             // MediaPipe is kept whole in proguard-rules.pro; R8 once stripped its JNI-reached classes.
             isMinifyEnabled = true
