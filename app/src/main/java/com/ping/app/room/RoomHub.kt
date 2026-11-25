@@ -3,22 +3,16 @@ package com.ping.app.room
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
-import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import com.ping.app.data.ProfileRepository
 import com.ping.app.room.RoomProtocol.FileMeta
-import com.ping.app.room.RoomProtocol.GuestShare
 import com.ping.app.room.RoomProtocol.HOST_KEY
-import com.ping.app.room.RoomProtocol.Manifest
 import com.ping.app.room.RoomProtocol.Note
-import com.ping.app.room.RoomProtocol.RoomFile
 import com.ping.app.service.NearbyTransport
 import com.ping.app.service.Pairing
 import com.ping.app.utils.Pake
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelChildren
@@ -29,24 +23,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 import timber.log.Timber
-import java.io.ByteArrayInputStream
-import java.io.File
-import java.io.FileInputStream
-import java.io.FileOutputStream
-import java.io.IOException
 import java.io.InputStream
-import java.io.RandomAccessFile
-import java.io.SequenceInputStream
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
-import java.nio.file.StandardOpenOption
-import java.security.MessageDigest
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -67,24 +46,6 @@ class RoomHub
         private val transport: NearbyTransport,
         private val profileRepo: ProfileRepository,
     ) {
-        private class GuestInfo(
-            var name: String,
-            var approved: Boolean = false,
-            var files: List<FileMeta> = emptyList(),
-        ) {
-            var named = false
-            val pages = RoomProtocol.PageSet<FileMeta>()
-        }
-
-        /** One gesture check per connection; [verified] once the peer's tag checked out. */
-        private class Link(
-            val session: Pake.Session,
-            val context: ByteArray,
-        ) {
-            var keys: Pake.Keys? = null
-            var verified = false
-        }
-
         // Control state is mutated on this one thread; the maps are concurrent so stream readers can peek.
         private val controlThread =
             Executors.newSingleThreadExecutor {
@@ -99,64 +60,59 @@ class RoomHub
         private val _state = MutableStateFlow(RoomState())
         val state: StateFlow<RoomState> = _state
 
-        private val guests = ConcurrentHashMap<String, GuestInfo>()
-        private val sharedOpeners = ConcurrentHashMap<String, () -> InputStream?>()
-        private val wanted: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        // Every half-finished link, knock and search timer lives in RoomLinks.
+        private val links =
+            RoomLinks(
+                transport = transport,
+                scope = scope,
+                session = { session },
+                host =
+                    object : RoomLinks.Host {
+                        override fun state() = _state.value
 
-        /** Files asked for while [MAX_PARALLEL] were already on their way, in the order asked; control thread only. */
-        private val backlog = ArrayDeque<String>()
+                        override fun update(f: (RoomState) -> RoomState) = _state.update(f)
 
-        /** Host: guest files on their way into the cache, and who waits for them from which offset. */
-        private val relay = ConcurrentHashMap<String, ConcurrentHashMap<String, Long>>()
+                        override fun code() = code
 
-        /** Host: the size each relay passed the disk check at; the owner cannot grow it after. */
-        private val admitted = ConcurrentHashMap<String, Long>()
-        private val cache = ConcurrentHashMap<String, File>()
+                        override fun localAdvert() = localAdvert
 
-        /** Host: relayed files still landing in the cache, which requesters already read as they grow. */
-        private val landing = ConcurrentHashMap<String, Landing>()
-        private val linkTokens = ConcurrentHashMap<String, ByteArray>()
+                        override fun myName() = myName
 
-        /**
-         * The token of the connection we are accepting, captured when it was initiated. The PAKE
-         * context is built from it rather than from [linkTokens], because a disconnect from the
-         * *previous* connection to the same endpoint can arrive late and wipe that map — which used
-         * to change one side's context, make the handshake disagree, and report a slow link as a
-         * different gesture (2 of 3 full-suite runs before this).
-         */
-        private val acceptTokens = ConcurrentHashMap<String, ByteArray>()
-        private val links = ConcurrentHashMap<String, Link>()
-        private val earlyShares = ConcurrentHashMap<String, ByteArray>()
+                        override fun verifyMs() = this@RoomHub.verifyMs
 
-        /** Guest: where each requested file lands; its `.part` survives a failed attempt for a resume. */
-        private val partials = ConcurrentHashMap<String, File>()
+                        override fun hostEndpoint() = this@RoomHub.hostEndpoint
 
-        /** Files that already fell back from a resume to a full download this attempt. */
-        private val restarted: MutableSet<String> = ConcurrentHashMap.newKeySet()
+                        override fun setHostEndpoint(endpointId: String?) {
+                            this@RoomHub.hostEndpoint = endpointId
+                        }
 
-        /** Guest: rooms whose gesture check failed, never retried this search. */
-        private val tried: MutableSet<String> = ConcurrentHashMap.newKeySet()
+                        override fun guestCount() = roster.size()
 
-        /** Guest: rooms that went quiet or dropped once without a gesture check, which get one more knock. */
-        private val missed: MutableSet<String> = ConcurrentHashMap.newKeySet()
+                        override fun addGuest(endpointId: String) = roster.add(endpointId)
 
-        /** Guest: bumped per knock and per connect, so only the latest timer may hang up. */
-        private var knock = 0
+                        override fun removeGuest(endpointId: String) {
+                            roster.remove(endpointId)
+                        }
 
-        /** When each wanted or relayed file last made progress, for the idle timeout. */
-        private val lastBytes = ConcurrentHashMap<String, Long>()
+                        override fun guestVerified() = roster.refreshPending()
 
-        /** Streams being read per file; a result only counts while its stream is still the one listed. */
-        private val inflight = ConcurrentHashMap<String, InputStream>()
+                        override fun hostVerified(endpointId: String) {
+                            transport.stopDiscovery()
+                            _state.update { it.copy(phase = RoomPhase.WAITING_APPROVAL) }
+                            transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_HELLO, myName))
+                        }
+
+                        override fun spendGuess() = guessSpent()
+
+                        override fun noRoom() = stopRadio()
+
+                        override fun onSearchTimeout(block: () -> Unit) = Unit
+                    },
+            )
 
         /** Bumped on every reset so work from an earlier room drops its results. */
         @Volatile private var epoch = 0
         private var session = SupervisorJob()
-        private var nextLocalId = 1
-
-        /** Revision of the listing this phone last sent, so receivers can tell its pages apart. */
-        private var listingRev = 0
-        private var manifestPages = RoomProtocol.PageSet<RoomFile>()
 
         @Volatile private var code = ""
 
@@ -164,22 +120,19 @@ class RoomHub
 
         @Volatile private var hostEndpoint: String? = null
         private var localAdvert = ""
-        private var searchJob: Job? = null
 
-        /** Rooms already heard while the guest was still making the gesture; endpointId to advertisement. */
-        private val seen = ConcurrentHashMap<String, String>()
+        internal var idleMs: Long
+            get() = transfers.idleMs
+            set(value) {
+                transfers.idleMs = value
+            }
 
-        /** Host: links accepted but not yet connected, which count toward [RoomProtocol.MAX_GUESTS]. */
-        private val accepting: MutableSet<String> = ConcurrentHashMap.newKeySet()
+        internal var relayCap: Long
+            get() = transfers.relayCap
+            set(value) {
+                transfers.relayCap = value
+            }
 
-        /** Host: gesture checks failed in this room. */
-        private var guesses = 0
-
-        /** Guest: some room this search reached held a different gesture. */
-        private var mismatched = false
-
-        internal var idleMs = IDLE_MS
-        internal var relayCap = RELAY_CAP
         internal var verifyMs = VERIFY_MS
         internal var searchMs = SEARCH_MS
 
@@ -203,7 +156,7 @@ class RoomHub
         fun prewarm() {
             scope.launch {
                 if (_state.value.role != null) return@launch
-                seen.clear()
+                links.stopSearch()
                 transport.onEndpointFound = onFound
                 transport.onEndpointLost = onLost
                 transport.startDiscovery(SERVICE_ID, star = true)
@@ -215,7 +168,7 @@ class RoomHub
         }
 
         private fun dropPrewarm() {
-            seen.clear()
+            links.stopSearch()
             if (transport.onEndpointFound !== onFound) return
             unwireCallbacks()
             runCatching { transport.stopDiscovery() }
@@ -240,7 +193,7 @@ class RoomHub
                 launch(session) {
                     while (true) {
                         delay(IDLE_TICK_MS)
-                        checkIdle()
+                        transfers.checkIdle()
                     }
                 }
                 if (role == RoomRole.HOST) {
@@ -249,12 +202,8 @@ class RoomHub
                 } else {
                     _state.value = RoomState(role = role, phase = RoomPhase.SEARCHING)
                     transport.startDiscovery(SERVICE_ID, star = true)
-                    knockNext()
-                    searchJob =
-                        launch(session) {
-                            delay(searchMs)
-                            if (_state.value.phase == RoomPhase.SEARCHING) noRoom()
-                        }
+                    links.knockNext()
+                    links.startSearch(searchMs)
                 }
             }
         }
@@ -286,440 +235,156 @@ class RoomHub
             session.cancel()
             session = SupervisorJob()
             unwireCallbacks()
-            guests.clear()
-            sharedOpeners.clear()
-            wanted.clear()
-            backlog.clear()
-            relay.clear()
-            admitted.clear()
-            cache.clear()
-            landing.values.forEach { it.end(false) }
-            landing.clear()
-            inflight.values.forEach { runCatching { it.close() } }
-            inflight.clear()
-            lastBytes.clear()
-            linkTokens.clear()
-            acceptTokens.clear()
-            links.clear()
-            earlyShares.clear()
-            tried.clear()
-            missed.clear()
-            accepting.clear()
-            guesses = 0
-            mismatched = false
-            partials.values.forEach { partOf(it).delete() }
-            partials.clear()
-            restarted.clear()
-            cacheDir().deleteRecursively()
+            roster.reset()
+            sharing.reset()
+            transfers.reset()
+            links.reset()
             hostEndpoint = null
-            nextLocalId = 1
-            manifestPages = RoomProtocol.PageSet()
         }
 
-        // Sharing
+        /** The files this phone offers; the listing itself lives in RoomSharing. */
+        fun addFiles(uris: List<Uri>) = sharing.addFiles(uris)
 
-        fun addFiles(uris: List<Uri>) {
-            scope.launch {
-                for (uri in uris) {
-                    val meta = describe(uri) ?: continue
-                    addShared(meta) { context.contentResolver.openInputStream(uri) }
-                }
-            }
-        }
+        fun addFolder(tree: Uri) = sharing.addFolder(tree)
 
-        /**
-         * Offers every file under a picked folder, subfolders included, up to the per-member cap.
-         * Each file keeps its folder path, starting with the picked folder's own name.
-         */
-        fun addFolder(tree: Uri) {
-            scope.launch {
-                val files = withContext(Dispatchers.IO) { listTree(tree) }
-                files.forEach { (doc, meta) -> addShared(meta) { context.contentResolver.openInputStream(doc) } }
-            }
-        }
-
-        private fun listTree(tree: Uri): List<Pair<Uri, FileMeta>> {
-            val out = mutableListOf<Pair<Uri, FileMeta>>()
-            val rootId = DocumentsContract.getTreeDocumentId(tree)
-            val columns =
-                arrayOf(
-                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                    DocumentsContract.Document.COLUMN_MIME_TYPE,
-                    DocumentsContract.Document.COLUMN_SIZE,
-                )
-            val rootName =
-                runCatching {
-                    context.contentResolver
-                        .query(
-                            DocumentsContract.buildDocumentUriUsingTree(tree, rootId),
-                            columns,
-                            null,
-                            null,
-                            null,
-                        )?.use { c -> if (c.moveToFirst()) c.getString(1) else null }
-                }.getOrNull()
-            val pending = ArrayDeque(listOf(rootId to RoomProtocol.childPath("", rootName)))
-            while (pending.isNotEmpty() && out.size < RoomProtocol.MAX_FILES_PER_MEMBER) {
-                val (dirId, path) = pending.removeFirst()
-                val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, dirId)
-                runCatching {
-                    context.contentResolver.query(children, columns, null, null, null)?.use { c ->
-                        while (c.moveToNext() && out.size < RoomProtocol.MAX_FILES_PER_MEMBER) {
-                            val id = c.getString(0)
-                            if (c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                pending += id to RoomProtocol.childPath(path, c.getString(1))
-                                continue
-                            }
-                            val size = if (c.isNull(3)) continue else c.getLong(3)
-                            out += DocumentsContract.buildDocumentUriUsingTree(tree, id) to
-                                FileMeta("", RoomProtocol.safeName(c.getString(1)), size, path)
-                        }
-                    }
-                }.onFailure { Timber.w(it, "Could not list folder") }
-            }
-            return out
-        }
-
-        /** Offers a file whose bytes come from [opener] each time someone asks for it. */
         internal fun addShared(
             meta: FileMeta,
             opener: () -> InputStream?,
-        ) {
-            scope.launch {
-                if (sharedOpeners.size >= RoomProtocol.MAX_FILES_PER_MEMBER) return@launch
-                val id = "f${nextLocalId++}"
-                sharedOpeners[id] = opener
-                _state.update { it.copy(shared = it.shared + meta.copy(id = id)) }
-                sharedChanged()
-            }
-        }
+        ) = sharing.addShared(meta, opener)
 
-        fun removeShared(localId: String) {
-            scope.launch {
-                sharedOpeners.remove(localId)
-                _state.update { s -> s.copy(shared = s.shared.filterNot { it.id == localId }) }
-                sharedChanged()
-            }
-        }
+        fun removeShared(localId: String) = sharing.removeShared(localId)
 
         private fun sharedChanged() {
             when (_state.value.role) {
-                RoomRole.HOST -> broadcastManifest()
-                RoomRole.GUEST -> sendManifestUp()
+                RoomRole.HOST -> roster.broadcast(_state.value.shared)
+                RoomRole.GUEST -> hostEndpoint?.let { roster.sendUp(it, _state.value.shared) }
                 null -> Unit
             }
         }
 
-        private fun describe(uri: Uri): FileMeta? =
-            runCatching {
-                var name: String? = null
-                var size = -1L
-                context.contentResolver.query(uri, null, null, null, null)?.use { c ->
-                    if (c.moveToFirst()) {
-                        c
-                            .getColumnIndex(
-                                OpenableColumns.DISPLAY_NAME,
-                            ).takeIf { it >= 0 }
-                            ?.let { name = c.getString(it) }
-                        c.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 && !c.isNull(it) }?.let {
-                            size =
-                                c.getLong(it)
-                        }
-                    }
-                }
-                if (size < 0) size = context.contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
-                if (size < 0) null else FileMeta("", RoomProtocol.safeName(name ?: uri.lastPathSegment), size)
-            }.getOrNull()
-
-        // Host decisions
+        // Host decisions live in RoomRoster; a guest catching up on the notes is a room concern.
 
         fun decide(
             endpointId: String,
             allow: Boolean,
-        ) {
-            scope.launch {
-                val g = guests[endpointId] ?: return@launch
-                if (links[endpointId]?.verified != true) return@launch
-                if (allow) {
-                    g.approved = true
-                    transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_APPROVED, endpointId))
-                    refreshPending()
-                    broadcastManifest()
-                    _state.value.notes.forEach { sendNote(endpointId, it) }
-                } else {
-                    transport.sendBytes(endpointId, RoomProtocol.frame(RoomProtocol.T_DENIED))
-                    guests.remove(endpointId)
-                    refreshPending()
-                    delay(DISCONNECT_GRACE_MS)
-                    transport.disconnect(endpointId)
-                }
-            }
-        }
+        ) = roster.decide(endpointId, allow)
 
         /** Host: let every waiting guest in at once. */
-        fun approveAll() {
-            scope.launch { guests.filterValues { !it.approved }.keys.forEach { decide(it, true) } }
-        }
+        fun approveAll() = roster.approveAll()
 
         /** Guest or host: queue every room file not already here or on its way. */
         fun downloadAll() {
             scope.launch {
                 val s = _state.value
                 s.manifest.files
-                    .filter { it.ownerKey != s.myKey && s.transfers[it.id]?.status !in ACTIVE + Transfer.Status.DONE }
-                    .forEach { download(it.id) }
+                    .filter {
+                        it.ownerKey != s.myKey &&
+                            s.transfers[it.id]?.status !in RoomTransfers.ACTIVE + Transfer.Status.DONE
+                    }.forEach { download(it.id) }
             }
         }
 
-        private fun refreshPending() {
-            val pending =
-                guests
-                    .filter { !it.value.approved && links[it.key]?.verified == true }
-                    .map { PendingGuest(it.key, it.value.name) }
-            _state.update { it.copy(pending = pending) }
-        }
+        /** Posts [text] to the room; the notes themselves live in RoomNotes. */
+        fun postNote(text: String) = notes.post(text)
 
-        private fun broadcastManifest() {
-            val s = _state.value
-            val approved = guests.filterValues { it.approved }
-            val manifest =
-                RoomProtocol.merge(
-                    myName,
-                    s.shared,
-                    approved.map { GuestShare(it.key, it.value.name, it.value.files) },
-                )
-            _state.update { it.copy(manifest = manifest) }
-            val frames =
-                RoomProtocol
-                    .manifestPages(manifest, ++listingRev)
-                    .map { RoomProtocol.frameText(RoomProtocol.T_MANIFEST_DOWN, it) }
-            approved.keys.forEach { id -> frames.forEach { transport.sendBytes(id, it) } }
-        }
+        private val notes: RoomNotes =
+            RoomNotes(
+                transport = transport,
+                scope = scope,
+                host =
+                    object : RoomNotes.Host {
+                        override fun state() = _state.value
 
-        /** Posts [text] to the room: the host shares it at once, a guest sends it up for the host to share. */
-        fun postNote(text: String) {
-            scope.launch {
-                if (!RoomProtocol.noteFits(text)) return@launch
-                val s = _state.value
-                when {
-                    s.role == RoomRole.HOST -> shareNote(Note(myName, text))
-                    s.phase == RoomPhase.IN_ROOM -> hostEndpoint?.let { sendNote(it, Note(myName, text)) }
-                }
-            }
-        }
+                        override fun update(f: (RoomState) -> RoomState) = _state.update(f)
 
-        // ponytail: no rate limit, a guest can flood notes; per-guest throttle if rooms get hostile.
-        private fun shareNote(note: Note) {
-            _state.update { it.copy(notes = (it.notes + note).takeLast(MAX_NOTES)) }
-            guests.filter { it.value.approved && links[it.key]?.verified == true }.keys.forEach { sendNote(it, note) }
-        }
+                        override fun myName() = myName
 
-        private fun sendNote(
-            endpointId: String,
-            note: Note,
-        ) = transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_NOTE, RoomProtocol.encodeNote(note)))
+                        override fun hostEndpoint() = this@RoomHub.hostEndpoint
 
-        private fun sendManifestUp() {
-            val host = hostEndpoint ?: return
-            if (_state.value.phase != RoomPhase.IN_ROOM) return
-            RoomProtocol
-                .metaPages(_state.value.shared, ++listingRev)
-                .forEach { transport.sendBytes(host, RoomProtocol.frameText(RoomProtocol.T_MANIFEST_UP, it)) }
-        }
-
-        // Downloads
-
-        /**
-         * Ask for [globalId]; the file arrives as a stream and lands in [RoomState.transfers]. After a
-         * failed attempt this resumes from the bytes already kept.
-         */
-        fun download(globalId: String) {
-            scope.launch {
-                val s = _state.value
-                val file = s.manifest.files.firstOrNull { it.id == globalId } ?: return@launch
-                if (file.ownerKey == s.myKey || s.transfers[globalId]?.status in ACTIVE) return@launch
-                restarted -= globalId
-                if (wanted.size < MAX_PARALLEL) return@launch fetch(file)
-                backlog += globalId
-                setTransfer(globalId, Transfer(Transfer.Status.QUEUED, keptBytes(globalId), file.size))
-            }
-        }
-
-        /** Starts held-back downloads while a slot is free; a file that left the room fails instead. */
-        private fun pump() {
-            while (wanted.size < MAX_PARALLEL) {
-                val gid = backlog.removeFirstOrNull() ?: return
-                _state.value.manifest.files
-                    .firstOrNull { it.id == gid }
-                    ?.let(::fetch) ?: failTransfer(gid)
-            }
-        }
-
-        private fun fetch(file: RoomFile) {
-            val gid = file.id
-            wanted += gid
-            touch(gid)
-            if (_state.value.role == RoomRole.HOST) {
-                setTransfer(gid, Transfer(Transfer.Status.QUEUED, keptBytes(gid), file.size))
-                serve(HOST_KEY, gid, 0)
-                return
-            }
-            val dest = partials.getOrPut(gid) { downloadFile(file.name, file.path) }
-            val offset = freshPart(dest, file.size).length()
-            setTransfer(gid, Transfer(Transfer.Status.QUEUED, offset, file.size))
-            hostEndpoint?.let {
-                transport.sendBytes(
-                    it,
-                    RoomProtocol.frameText(RoomProtocol.T_REQUEST, RoomProtocol.request(gid, offset)),
-                )
-            }
-        }
-
-        /** Host: get [globalId] from byte [offset] to [requester] (an endpoint id, or [HOST_KEY] for the host itself). */
-        private fun serve(
-            requester: String,
-            globalId: String,
-            offset: Long,
-        ) {
-            val file =
-                _state.value.manifest.files
-                    .firstOrNull { it.id == globalId } ?: return refuse(requester, globalId)
-            val owner = file.ownerKey
-            when {
-                owner == HOST_KEY -> if (requester != HOST_KEY) sendShared(requester, globalId, offset)
-                cache[globalId]?.exists() == true -> deliver(requester, globalId, cache.getValue(globalId), offset)
-                requester != HOST_KEY && landing[globalId] != null ->
-                    forward(requester, globalId, landing.getValue(globalId), admitted[globalId] ?: file.size, offset)
-                guests.containsKey(owner) -> {
-                    val fresh = relay[globalId] == null
-                    relay.getOrPut(globalId) { ConcurrentHashMap() }[requester] = offset
-                    if (fresh) push(file)
-                }
-                else -> refuse(requester, globalId)
-            }
-        }
-
-        /** Host: [gid] will not reach [who], which frees the download slot it holds. */
-        private fun refuse(
-            who: String,
-            gid: String,
-        ) {
-            if (who == HOST_KEY) {
-                failTransfer(gid)
-            } else {
-                transport.sendBytes(who, RoomProtocol.frameText(RoomProtocol.T_FAILED, gid))
-            }
-        }
-
-        /**
-         * Host: ask a guest for its file, resuming whatever part of it the cache already holds. Refused
-         * when the cache would pass [relayCap] or the disk, counting what other relays still owe.
-         *
-         * `usableSpace` is deliberately the conservative number: bytes another app could claim today
-         * are not counted, because a room stops pushing rather than promising space it cannot see.
-         */
-        @Suppress("UsableSpace")
-        private fun push(file: RoomFile) {
-            val offset = freshPart(cacheFile(file.id), file.size).length()
-            val owed =
-                relay.keys.sumOf { gid ->
-                    val size = if (gid == file.id) file.size else admitted[gid] ?: 0
-                    (size - partOf(cacheFile(gid)).length()).coerceAtLeast(0)
-                }
-            val onDisk = cacheDir().listFiles().orEmpty().sumOf { it.length() }
-            if (onDisk + owed > relayCap || cacheDir().usableSpace <= owed) return relayFailed(file.id)
-            admitted[file.id] = file.size
-            touch(file.id)
-            transport.sendBytes(
-                file.ownerKey,
-                RoomProtocol.frameText(
-                    RoomProtocol.T_PUSH,
-                    RoomProtocol.request(RoomProtocol.localIdOf(file.id), offset),
-                ),
+                        override fun audience() = roster.audience()
+                    },
             )
+
+        private val sharing =
+            RoomSharing(
+                resolver = { context.contentResolver },
+                scope = scope,
+                host =
+                    object : RoomSharing.Host {
+                        override fun state() = _state.value
+
+                        override fun setShared(shared: List<FileMeta>) = _state.update { it.copy(shared = shared) }
+
+                        override fun listingChanged() = sharedChanged()
+                    },
+            )
+
+        private val roster: RoomRoster =
+            RoomRoster(
+                transport = transport,
+                scope = scope,
+                host =
+                    object : RoomRoster.Host {
+                        override fun state() = _state.value
+
+                        override fun update(f: (RoomState) -> RoomState) = _state.update(f)
+
+                        override fun myName() = myName
+
+                        override fun verified(endpointId: String) = links.verified(endpointId)
+
+                        override fun hangUp(endpointId: String) {
+                            runCatching { transport.disconnect(endpointId) }
+                        }
+
+                        override fun admitted(endpointId: String) {
+                            notes.sendTo(endpointId, _state.value.notes)
+                        }
+                    },
+            )
+
+        private val transfers =
+            RoomTransfers(
+                transport = transport,
+                scope = scope,
+                io = io,
+                cacheRoot = context.cacheDir,
+                downloadRoot = { context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir },
+                host = TransferHost(),
+            )
+
+        /** The room as the transfer state machine sees it. */
+        private inner class TransferHost : RoomTransfers.Host {
+            override fun state() = _state.value
+
+            override fun epoch() = epoch
+
+            override fun setTransfer(
+                gid: String,
+                t: Transfer,
+            ) = _state.update { it.copy(transfers = it.transfers + (gid to t)) }
+
+            override fun isGuest(endpointId: String) = roster.member(endpointId) != null
+
+            override fun sharedOpener(localId: String) = sharing.opener(localId)
+
+            override fun hostEndpoint() = this@RoomHub.hostEndpoint
         }
 
-        /** Host: a relayed file will not come; everyone waiting for it hears so. */
-        private fun relayFailed(gid: String) {
-            admitted.remove(gid)
-            relay.remove(gid)?.keys?.forEach { refuse(it, gid) }
-        }
-
-        /** Host: stream a relayed file to [who] while it still lands; a part already gone fails instead. */
-        private fun forward(
-            who: String,
-            gid: String,
-            growing: Landing,
-            size: Long,
-            from: Long,
-        ) {
-            val input = runCatching { growing.open() }.getOrNull() ?: return refuse(who, gid)
-            streamOut(who, gid, input, size, from)
-        }
-
-        private fun deliver(
-            requester: String,
-            globalId: String,
-            file: File,
-            offset: Long,
-        ) {
-            val e = epoch
-            if (requester == HOST_KEY) {
-                io.launch { if (e == epoch) finish(globalId, file) }
-            } else {
-                streamOut(requester, globalId, FileInputStream(file), file.length(), offset)
-            }
-        }
-
-        /** Sends our own file; when it cannot, the other end hears so, as either end holds a slot until it does. */
-        private fun sendShared(
-            endpointId: String,
-            globalId: String,
-            offset: Long,
-        ) {
-            val localId = RoomProtocol.localIdOf(globalId)
-            val meta = _state.value.shared.firstOrNull { it.id == localId }
-            val input = sharedOpeners[localId]?.let { runCatching { it() }.getOrNull() }
-            if (meta == null || input == null) {
-                transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_FAILED, globalId))
-                return
-            }
-            streamOut(endpointId, globalId, input, meta.size, offset)
-        }
-
-        private fun streamOut(
-            endpointId: String,
-            globalId: String,
-            body: InputStream,
-            size: Long,
-            offset: Long,
-        ) {
-            val skip = offset.coerceIn(0, size)
-            val stream =
-                SequenceInputStream(
-                    ByteArrayInputStream(RoomProtocol.header(globalId, skip)),
-                    RoomProtocol.withDigest(body, skip),
-                )
-            if (!transport.sendStream(endpointId, stream, size - skip)) {
-                runCatching { body.close() }
-                transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_FAILED, globalId))
-            }
-        }
-
+        /** Ask for [globalId]; the file arrives as a stream and lands in [RoomState.transfers]. */
+        fun download(globalId: String) = transfers.download(globalId)
         // Incoming. The transport is shared with the swap, so these are fixed objects reset can recognise.
 
         private val onFound: (String, String) -> Unit = { endpointId, remoteName ->
-            seen[endpointId] = remoteName
-            scope.launch { if (_state.value.role == RoomRole.GUEST) knockNext() }
+            scope.launch { links.onFound(endpointId, remoteName) }
         }
-        private val onLost: (String) -> Unit = { seen.remove(it) }
-        private val onToken: (String, ByteArray) -> Unit = { endpointId, token -> linkTokens[endpointId] = token }
+        private val onLost: (String) -> Unit = { links.onLost(it) }
+        private val onToken: (String, ByteArray) -> Unit = { endpointId, token -> links.token(endpointId, token) }
         private val onInitiated: (String, String) -> Unit = { endpointId, remoteName ->
-            scope.launch { initiated(endpointId, remoteName) }
+            scope.launch { links.initiated(endpointId, remoteName) }
         }
         private val onLinked: (String, String, Boolean) -> Unit = { endpointId, remoteName, _ ->
-            scope.launch { connected(endpointId, remoteName) }
+            scope.launch { links.connected(endpointId, remoteName) }
         }
         private val onDropped: (String) -> Unit = { scope.launch { onGone(it) } }
         private val onBytes: (
@@ -729,7 +394,7 @@ class RoomHub
         private val onStreamIn: (
             String,
             InputStream,
-        ) -> Unit = { endpointId, stream -> io.launch { onStream(endpointId, stream) } }
+        ) -> Unit = { endpointId, stream -> io.launch { transfers.onStream(endpointId, stream) } }
 
         private fun wireCallbacks() {
             transport.onEndpointLost = onLost
@@ -757,206 +422,28 @@ class RoomHub
                 }
             }
 
-        private fun initiated(
-            endpointId: String,
-            remoteName: String,
-        ) {
-            val s = _state.value
-            val ok =
-                Pairing.matches(code, remoteName) &&
-                    when (s.role) {
-                        // Accepted links count before they connect, or a burst of knocks could pass the cap.
-                        RoomRole.HOST -> !s.guessing && guests.size + accepting.size < RoomProtocol.MAX_GUESTS
-                        RoomRole.GUEST -> endpointId == hostEndpoint && endpointId !in tried
-                        null -> false
-                    }
-            if (!ok) return transport.rejectConnection(endpointId)
-            // The token this connection was announced with, kept until it is connected: see [acceptTokens].
-            acceptTokens[endpointId] = linkTokens[endpointId] ?: ByteArray(0)
-            if (s.role == RoomRole.HOST) {
-                accepting += endpointId
-                expectVerified(endpointId) { endpointId in accepting }
-            }
-            transport.acceptConnection(endpointId)
-        }
-
-        private fun connected(
-            endpointId: String,
-            remoteName: String,
-        ) {
-            val role = _state.value.role
-            when (role) {
-                RoomRole.HOST ->
-                    if (accepting.remove(
-                            endpointId,
-                        )
-                    ) {
-                        guests[endpointId] = GuestInfo(name = "…")
-                    } else {
-                        return
-                    }
-                RoomRole.GUEST -> if (endpointId != hostEndpoint) return
-                null -> return
-            }
-            val link =
-                Link(
-                    Pake.Session(Pake.generator(code)),
-                    Pake.context(localAdvert, remoteName, acceptTokens.remove(endpointId) ?: linkTokens[endpointId]),
-                )
-            links[endpointId] = link
-            if (role == RoomRole.HOST) {
-                expectVerified(endpointId) { links[endpointId] === link && !link.verified }
-            } else {
-                // The knock's timer covered reaching the room; the gesture check gets its own full window.
-                val k = ++knock
-                expectVerified(endpointId) {
-                    knock == k &&
-                        hostEndpoint == endpointId &&
-                        _state.value.phase == RoomPhase.SEARCHING
-                }
-            }
-            transport.sendBytes(endpointId, RoomProtocol.frame(RoomProtocol.T_SHARE, link.session.share))
-            earlyShares.remove(endpointId)?.let { onShare(endpointId, link, it) }
-        }
-
-        /** Guest: connect to the first room in our gesture's bucket we have not already failed with. */
-        private fun knockNext() {
-            if (hostEndpoint != null || _state.value.phase != RoomPhase.SEARCHING) return
-            val (id, _) = Pairing.firstMatch(code, seen, tried) ?: return
-            hostEndpoint = id
-            val k = ++knock
-            transport.requestConnection(localAdvert, id)
-            // A request that fails never calls back, so a silent knock counts as a failed one.
-            expectVerified(id) { knock == k && hostEndpoint == id && _state.value.phase == RoomPhase.SEARCHING }
-        }
-
-        /** Hangs up on [endpointId] unless its gesture checked out within [verifyMs]; [still] says it did not. */
-        private fun expectVerified(
-            endpointId: String,
-            still: () -> Boolean,
-        ) {
-            scope.launch(session) {
-                delay(verifyMs)
-                if (still()) gestureFailed(endpointId)
-            }
-        }
-
-        private fun onShare(
-            endpointId: String,
-            link: Link,
-            share: ByteArray,
-        ) {
-            if (link.keys != null) return
-            val keys = link.session.finish(share, link.context) ?: return gestureFailed(endpointId, wrongGesture = true)
-            link.keys = keys
-            transport.sendBytes(endpointId, RoomProtocol.frame(RoomProtocol.T_CONFIRM, keys.myTag))
-        }
-
-        private fun onConfirm(
-            endpointId: String,
-            link: Link,
-            tag: ByteArray,
-        ) {
-            val keys = link.keys ?: return
-            if (link.verified) return
-            if (!keys.verify(tag)) return gestureFailed(endpointId, wrongGesture = true)
-            link.verified = true
-            if (_state.value.role == RoomRole.HOST) {
-                refreshPending()
-            } else {
-                searchJob?.cancel()
-                transport.stopDiscovery()
-                _state.update { it.copy(phase = RoomPhase.WAITING_APPROVAL) }
-                transport.sendBytes(endpointId, RoomProtocol.frameText(RoomProtocol.T_HELLO, myName))
-            }
-        }
-
-        // Host: any link let in that never proved the gesture spent a guess, however it ended,
-        // or a silent peer could re-knock and hold guest slots without ever tripping [guessSpent].
-        private fun unproven(endpointId: String) = endpointId in accepting || links[endpointId]?.verified == false
-
-        /** Drops what we kept for one link; true when it swapped keys but never verified, a wrong gesture. */
-        private fun forget(endpointId: String): Boolean {
-            // The link token is deliberately kept. A teardown can arrive after the peer has already
-            // dialled again, and deleting the token then left the fresh handshake without one: the two
-            // ends derived different keys and a slow link was reported as a different gesture (2 of 3
-            // full-suite runs). The next connection overwrites its own token, and a relay's mismatched
-            // one still fails the check.
-            earlyShares.remove(endpointId)
-            accepting.remove(endpointId)
-            val link = links.remove(endpointId)
-            return link?.keys != null && !link.verified
-        }
-
-        /** The peer does not hold this room's gesture, or is guessing it: hang up, and a guest tries the next room. */
-        private fun gestureFailed(
-            endpointId: String,
-            wrongGesture: Boolean = false,
-        ) {
-            Timber.w("Gesture check with %s failed", endpointId)
-            val unproven = unproven(endpointId)
-            // A link that got the peer's share but never its tag is a slow link, not a wrong gesture: the
-            // guest used to read that timeout as "different gesture" and gave up on the right room.
-            val mismatch = forget(endpointId) && wrongGesture
-            runCatching { transport.disconnect(endpointId) }
-            if (_state.value.role == RoomRole.HOST) {
-                guests.remove(endpointId)
-                if (unproven) guessSpent()
-                refreshPending()
-            } else if (endpointId == hostEndpoint) {
-                knockFailed(endpointId, mismatch)
-            }
-        }
-
-        /** Host: past [MAX_GUESSES] someone is likely guessing the gesture, so the room stops taking knocks. */
+        /** Host: too many failed gesture checks, so the room stops taking knocks. */
         private fun guessSpent() {
-            if (++guesses < MAX_GUESSES || _state.value.guessing) return
-            Timber.w("Room stopped advertising after %d failed gesture checks", guesses)
+            if (!links.spentGuess()) return
+            Timber.w("Room stopped advertising: too many failed gesture checks")
             runCatching { transport.stopAdvertising() }
             _state.update { it.copy(guessing = true) }
         }
 
-        /** Guest: this room did not let us in; try the next, or give up after [MAX_JOIN_ATTEMPTS]. */
-        private fun knockFailed(
-            endpointId: String,
-            mismatch: Boolean,
-        ) {
-            if (mismatch) mismatched = true
-            hostEndpoint = null
-            // Only a failed gesture check is final; a slow or dropped link to the right room gets another go.
-            if (mismatch || !missed.add(endpointId)) tried += endpointId
-            if (tried.size >= MAX_JOIN_ATTEMPTS) noRoom() else knockNext()
-        }
-
-        private fun noRoom() {
-            _state.update { it.copy(phase = RoomPhase.NO_ROOM, gestureMismatch = mismatched) }
-            stopRadio()
-        }
-
         private fun onGone(endpointId: String) {
             val s = _state.value
-            val unproven = s.role == RoomRole.HOST && unproven(endpointId)
-            val mismatch = forget(endpointId)
+            val unproven = s.role == RoomRole.HOST && links.unproven(endpointId)
+            val mismatch = links.forget(endpointId)
             if (s.role == RoomRole.HOST) {
                 if (unproven) guessSpent()
-                val g = guests.remove(endpointId) ?: return
-                relay.values.forEach { it.remove(endpointId) }
-                relay.keys.filter { RoomProtocol.ownerOf(it) == endpointId }.forEach(::relayFailed)
-                refreshPending()
-                if (g.approved) broadcastManifest()
+                val g = roster.remove(endpointId) ?: return
+                transfers.dropEndpoint(endpointId)
+                roster.refreshPending()
+                if (g.approved) roster.broadcast(_state.value.shared)
             } else if (endpointId == hostEndpoint && s.phase == RoomPhase.SEARCHING) {
-                knockFailed(endpointId, mismatch)
+                links.knockFailed(endpointId, mismatch)
             } else if (endpointId == hostEndpoint && s.phase != RoomPhase.DENIED) {
-                backlog.clear()
-                _state.update { st ->
-                    st.copy(
-                        phase = RoomPhase.CLOSED,
-                        transfers =
-                            st.transfers.mapValues { (_, t) ->
-                                if (t.status in ACTIVE) t.copy(status = Transfer.Status.FAILED) else t
-                            },
-                    )
-                }
+                _state.update { st -> st.copy(phase = RoomPhase.CLOSED, transfers = transfers.abandonAll()) }
             }
         }
 
@@ -966,22 +453,21 @@ class RoomHub
         ) {
             if (data.isEmpty()) return
             val body = data.copyOfRange(1, data.size)
-            val link = links[endpointId]
             when (data[0]) {
                 RoomProtocol.T_SHARE -> {
-                    if (link != null) {
-                        onShare(endpointId, link, body)
+                    if (links.awaiting(endpointId) != null) {
+                        links.onShare(endpointId, body)
                     } else if (body.size == Pake.SHARE_SIZE) {
-                        earlyShares[endpointId] = body
+                        links.earlyShare(endpointId, body)
                     }
                     return
                 }
                 RoomProtocol.T_CONFIRM -> {
-                    link?.let { onConfirm(endpointId, it, body) }
+                    links.onConfirm(endpointId, body)
                     return
                 }
             }
-            if (link?.verified != true) return
+            if (!links.verified(endpointId)) return
             val text = body.toString(Charsets.UTF_8)
             if (_state.value.role ==
                 RoomRole.HOST
@@ -997,32 +483,30 @@ class RoomHub
             type: Byte,
             text: String,
         ) {
-            val g = guests[endpointId] ?: return
+            val g = roster.member(endpointId) ?: return
             when (type) {
-                RoomProtocol.T_HELLO ->
-                    if (!g.named) {
-                        g.named = true
-                        g.name = RoomProtocol.safeName(text).take(MAX_NAME)
-                        refreshPending()
-                    }
+                RoomProtocol.T_HELLO -> roster.named(endpointId, text)
                 RoomProtocol.T_MANIFEST_UP ->
-                    if (g.approved) {
-                        val listing = RoomProtocol.decodeMetaPage(text)?.let(g.pages::add) ?: return
-                        g.files = listing.files.take(RoomProtocol.MAX_FILES_PER_MEMBER)
-                        broadcastManifest()
-                    }
+                    if (roster.collectMeta(endpointId, text)) roster.broadcast(_state.value.shared)
                 RoomProtocol.T_REQUEST ->
                     if (g.approved) {
-                        RoomProtocol.parseRequest(text)?.let { (gid, offset) -> serve(endpointId, gid, offset) }
+                        RoomProtocol.parseRequest(text)?.let { (gid, offset) ->
+                            transfers.serve(endpointId, gid, offset)
+                        }
                     }
-                RoomProtocol.T_FAILED -> if (g.approved && RoomProtocol.ownerOf(text) == endpointId) relayFailed(text)
+                RoomProtocol.T_FAILED ->
+                    if (g.approved &&
+                        RoomProtocol.ownerOf(text) == endpointId
+                    ) {
+                        transfers.relayFailed(text)
+                    }
                 // The host names the author; a guest cannot post as someone else.
                 RoomProtocol.T_NOTE ->
                     if (g.approved) {
                         RoomProtocol
                             .decodeNote(
                                 text,
-                            )?.let { shareNote(Note(g.name, it.text)) }
+                            )?.let { notes.share(Note(g.name, it.text)) }
                     }
             }
         }
@@ -1036,22 +520,21 @@ class RoomHub
             when (type) {
                 RoomProtocol.T_APPROVED -> {
                     _state.update { it.copy(phase = RoomPhase.IN_ROOM, myKey = text) }
-                    sendManifestUp()
+                    hostEndpoint?.let { roster.sendUp(it, _state.value.shared) }
                 }
                 RoomProtocol.T_DENIED -> _state.update { it.copy(phase = RoomPhase.DENIED) }
                 RoomProtocol.T_MANIFEST_DOWN ->
                     if (_state.value.phase == RoomPhase.IN_ROOM) {
-                        val listing = RoomProtocol.decodeManifestPage(text)?.let(manifestPages::add) ?: return
-                        val m = Manifest(listing.files.take(RoomProtocol.MAX_ROOM_FILES), listing.members)
+                        val m = roster.collectManifest(text) ?: return
                         _state.update { it.copy(manifest = m) }
                     }
                 RoomProtocol.T_PUSH ->
                     if (_state.value.phase == RoomPhase.IN_ROOM) {
                         val s = _state.value
                         val (localId, offset) = RoomProtocol.parseRequest(text) ?: return
-                        sendShared(endpointId, RoomProtocol.globalId(s.myKey, localId), offset)
+                        transfers.sendShared(endpointId, RoomProtocol.globalId(s.myKey, localId), offset)
                     }
-                RoomProtocol.T_FAILED -> if (text in wanted) failTransfer(text)
+                RoomProtocol.T_FAILED -> if (transfers.isWanted(text)) transfers.failTransfer(text)
                 RoomProtocol.T_NOTE ->
                     if (_state.value.phase == RoomPhase.IN_ROOM) {
                         val note = RoomProtocol.decodeNote(text) ?: return
@@ -1068,343 +551,6 @@ class RoomHub
             scope.launch { if (e == epoch) block() }
         }
 
-        private fun onStream(
-            endpointId: String,
-            stream: InputStream,
-        ) {
-            val e = epoch
-            stream.use { input ->
-                val (gid, offset) = RoomProtocol.readHeader(input)?.let(RoomProtocol::parseRequest) ?: return
-                val s = _state.value
-                val file = s.manifest.files.firstOrNull { it.id == gid }
-                if (s.role == RoomRole.GUEST) {
-                    if (endpointId != hostEndpoint || gid !in wanted) return
-                    val dest = partials[gid]
-                    if (file == null || dest == null) return onControl(e) { failTransfer(gid) }
-                    inflight[gid] = input
-                    val outcome = receive(input, dest, gid, file.size, offset, e)
-                    onControl(e) {
-                        if (!inflight.remove(gid, input)) return@onControl
-                        when (outcome) {
-                            Outcome.DONE -> {
-                                partials.remove(gid)
-                                finish(gid, dest)
-                            }
-                            Outcome.CUT -> failTransfer(gid)
-                            Outcome.BAD ->
-                                if (offset > 0 && restarted.add(gid)) {
-                                    fetch(file)
-                                } else {
-                                    partials.remove(gid)
-                                    failTransfer(gid)
-                                }
-                        }
-                    }
-                } else {
-                    if (file == null) {
-                        if (endpointId == RoomProtocol.ownerOf(gid)) onControl(e) { relayFailed(gid) }
-                        return
-                    }
-                    // The host only takes bytes from the guest that owns the file, and only if someone asked.
-                    if (endpointId != file.ownerKey || relay[gid].isNullOrEmpty()) return
-                    // A listing re-sent after the push could claim a larger size than the disk check allowed.
-                    val size = admitted[gid]?.takeIf { it == file.size } ?: return onControl(e) { relayFailed(gid) }
-                    val dest = cacheFile(gid)
-                    val growing = Landing(partOf(dest), dest)
-                    landing[gid] = growing
-                    inflight[gid] = input
-                    // Guests already waiting read the file as it lands instead of after it is whole.
-                    onControl(e) {
-                        val waiting = relay[gid] ?: return@onControl
-                        waiting.keys.filter { it != HOST_KEY }.forEach { who ->
-                            waiting.remove(who)?.let { from -> forward(who, gid, growing, size, from) }
-                        }
-                    }
-                    var outcome = Outcome.CUT
-                    try {
-                        outcome = receive(input, dest, gid, size, offset, e, growing)
-                    } finally {
-                        growing.end(outcome == Outcome.DONE)
-                    }
-                    onControl(e) {
-                        landing.remove(gid, growing)
-                        if (!inflight.remove(gid, input)) return@onControl
-                        when (outcome) {
-                            Outcome.DONE -> {
-                                cache[gid] = dest
-                                admitted.remove(gid)
-                                relay.remove(gid)?.forEach { (who, from) -> deliver(who, gid, dest, from) }
-                            }
-                            Outcome.CUT -> relayFailed(gid)
-                            Outcome.BAD ->
-                                if (offset > 0 &&
-                                    !relay[gid].isNullOrEmpty() &&
-                                    restarted.add(gid)
-                                ) {
-                                    push(file)
-                                } else {
-                                    relayFailed(gid)
-                                }
-                        }
-                    }
-                }
-            }
-        }
-
-        private enum class Outcome { DONE, CUT, BAD }
-
-        /**
-         * A relayed file growing in the cache. Readers see bytes as they land and fail at the end
-         * unless the upstream's checksum held, so a forwarded copy is never better than the cache.
-         */
-        private class Landing(
-            private val part: File,
-            private val dest: File,
-        ) {
-            private var landed = 0L
-            private var ok: Boolean? = null
-            private var moved = false
-
-            @Synchronized fun grew(to: Long) {
-                landed = to
-                (this as Object).notifyAll()
-            }
-
-            @Synchronized fun end(passed: Boolean) {
-                ok = passed
-                (this as Object).notifyAll()
-            }
-
-            /** Under the lock so [open] never looks for the part after it moved; open readers keep the file. */
-            @Synchronized fun move() {
-                Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                moved = true
-            }
-
-            /** The whole file from byte 0, blocking for bytes still on their way. */
-            @Synchronized fun open(): InputStream {
-                val channel = FileChannel.open((if (moved) dest else part).toPath(), StandardOpenOption.READ)
-                return object : InputStream() {
-                    private var pos = 0L
-
-                    override fun read(): Int =
-                        ByteArray(1).let {
-                            if (read(it, 0, 1) <
-                                0
-                            ) {
-                                -1
-                            } else {
-                                it[0].toInt() and 0xff
-                            }
-                        }
-
-                    override fun read(
-                        b: ByteArray,
-                        off: Int,
-                        len: Int,
-                    ): Int {
-                        if (len == 0) return 0
-                        val ready = ready(pos)
-                        if (ready < 0) return -1
-                        val n = channel.read(ByteBuffer.wrap(b, off, minOf(len.toLong(), ready).toInt()), pos)
-                        if (n > 0) pos += n
-                        return n
-                    }
-
-                    override fun close() = channel.close()
-                }
-            }
-
-            /** Bytes readable past [pos], or -1 once a checked file ends; throws when the upstream failed. */
-            @Synchronized private fun ready(pos: Long): Long {
-                while (pos >= landed && ok == null) (this as Object).wait()
-                return when {
-                    pos < landed -> landed - pos
-                    ok == true -> -1
-                    else -> throw IOException("relay upstream failed")
-                }
-            }
-        }
-
-        /**
-         * Writes the bytes after [offset] into [dest]'s part file and checks the whole file's SHA-256.
-         * A stream that stops early keeps the part for a resume; wrong or extra bytes delete it.
-         */
-        private fun receive(
-            input: InputStream,
-            dest: File,
-            gid: String,
-            size: Long,
-            offset: Long,
-            e: Int,
-            growing: Landing? = null,
-        ): Outcome {
-            val hostWaiting = _state.value.role == RoomRole.GUEST || relay[gid]?.containsKey(HOST_KEY) == true
-            val part = partOf(dest)
-            if (offset > size || offset > part.length()) {
-                part.delete()
-                return Outcome.BAD
-            }
-            val started = System.currentTimeMillis()
-            var count = offset
-            val outcome =
-                try {
-                    val digest = MessageDigest.getInstance("SHA-256")
-                    val buf = ByteArray(BUFFER)
-                    RandomAccessFile(part, "rw").use { it.setLength(offset) }
-                    growing?.grew(offset)
-                    part.inputStream().use { prefix ->
-                        var n = prefix.read(buf)
-                        while (n >= 0) {
-                            digest.update(buf, 0, n)
-                            n = prefix.read(buf)
-                        }
-                    }
-                    if (hostWaiting) {
-                        setTransfer(
-                            gid,
-                            Transfer(Transfer.Status.RECEIVING, count, size, startedAt = started, from = offset),
-                        )
-                    }
-                    var lastReport = System.nanoTime()
-                    FileOutputStream(part, true).use { out ->
-                        while (count < size && e == epoch) {
-                            val n = input.read(buf, 0, minOf(buf.size.toLong(), size - count).toInt())
-                            if (n < 0) break
-                            touch(gid)
-                            count += n
-                            digest.update(buf, 0, n)
-                            out.write(buf, 0, n)
-                            growing?.grew(count)
-                            if (hostWaiting && System.nanoTime() - lastReport >= REPORT_NANOS) {
-                                lastReport = System.nanoTime()
-                                setTransfer(
-                                    gid,
-                                    Transfer(
-                                        Transfer.Status.RECEIVING,
-                                        count,
-                                        size,
-                                        startedAt = started,
-                                        from = offset,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                    when {
-                        count < size || e != epoch -> Outcome.CUT
-                        !RoomProtocol.trailerMatches(input, digest.digest()) -> Outcome.BAD
-                        else -> {
-                            if (growing != null) {
-                                growing.move()
-                            } else {
-                                Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                            }
-                            Outcome.DONE
-                        }
-                    }
-                } catch (e: Exception) {
-                    Timber.w(e, "Room transfer %s stopped at %d of %d", gid, count, size)
-                    Outcome.CUT
-                }
-            if (outcome == Outcome.BAD) {
-                Timber.w("Room transfer %s failed its checksum", gid)
-                part.delete()
-            }
-            return outcome
-        }
-
-        private fun finish(
-            gid: String,
-            file: File,
-        ) {
-            // Host copying a relayed file out of the cache; guests already wrote straight to the download.
-            val meta =
-                _state.value.manifest.files
-                    .firstOrNull { it.id == gid }
-            val dest =
-                if (file.parentFile == cacheDir()) {
-                    downloadFile(meta?.name ?: "file", meta?.path.orEmpty()).also {
-                        val part = partOf(it).toPath()
-                        // A hard link costs nothing where cache and downloads share a file system; else a native copy.
-                        runCatching {
-                            Files.deleteIfExists(part)
-                            Files.createLink(part, file.toPath())
-                        }.getOrElse { Files.copy(file.toPath(), part, StandardCopyOption.REPLACE_EXISTING) }
-                        Files.move(part, it.toPath(), StandardCopyOption.REPLACE_EXISTING)
-                    }
-                } else {
-                    file
-                }
-            wanted -= gid
-            restarted -= gid
-            setTransfer(gid, Transfer(Transfer.Status.DONE, dest.length(), dest.length(), dest.path))
-            scope.launch { pump() }
-        }
-
-        private fun touch(gid: String) {
-            lastBytes[gid] = System.currentTimeMillis()
-        }
-
-        /** Fails files that made no progress for [idleMs], whatever stopped them, so their slots free up. */
-        private fun checkIdle() {
-            val stale = System.currentTimeMillis() - idleMs
-            lastBytes.filterValues { it < stale }.keys.forEach { gid ->
-                lastBytes.remove(gid)
-                inflight.remove(gid)?.let { runCatching { it.close() } }
-                if (relay.containsKey(gid)) relayFailed(gid)
-                if (gid in wanted) failTransfer(gid)
-            }
-        }
-
-        private fun failTransfer(gid: String) {
-            wanted -= gid
-            val total =
-                _state.value.manifest.files
-                    .firstOrNull { it.id == gid }
-                    ?.size ?: 0
-            setTransfer(gid, Transfer(Transfer.Status.FAILED, keptBytes(gid), total))
-            scope.launch { pump() }
-        }
-
-        /** Bytes of [gid] already on disk from earlier attempts. */
-        private fun keptBytes(gid: String): Long {
-            val dest = if (_state.value.role == RoomRole.HOST) cacheFile(gid) else partials[gid] ?: return 0
-            return partOf(dest).length()
-        }
-
-        private fun setTransfer(
-            gid: String,
-            t: Transfer,
-        ) = _state.update { it.copy(transfers = it.transfers + (gid to t)) }
-
-        // Files: the naming rules live in RoomFiles, which is pure file logic and has its own tests.
-
-        private val files =
-            RoomFiles(
-                cacheRoot = context.cacheDir,
-                downloadRoot = { context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir },
-                inUse = { partials.values },
-            )
-
-        private fun cacheDir() = files.cacheDir()
-
-        private fun cacheFile(gid: String) = files.cacheFile(gid)
-
-        private fun partOf(dest: File) = files.partOf(dest)
-
-        private fun freshPart(
-            dest: File,
-            size: Long,
-        ) = files.freshPart(dest, size)
-
-        private fun downloadDir() = files.downloadDir()
-
-        private fun downloadFile(
-            name: String,
-            path: String,
-        ) = files.downloadFile(name, path)
-
         internal companion object {
             const val SERVICE_ID = "com.ping.app.room.v2"
 
@@ -1420,20 +566,8 @@ class RoomHub
             const val MAX_NOTES = 50
             const val SEARCH_MS = 30_000L
 
-            /** A transfer with no new bytes for this long gives up its slot. */
-            const val IDLE_MS = 30_000L
             const val IDLE_TICK_MS = 1_000L
 
-            // ponytail: no eviction, the relay cache only empties when the room closes; LRU if rooms run long.
-            const val RELAY_CAP = 2L shl 30
             const val DISCONNECT_GRACE_MS = 500L
-
-            /** Downloads in flight at once: enough to hide each request's round trip, few enough to keep streams fast. */
-            const val MAX_PARALLEL = 3
-            const val BUFFER = RoomProtocol.BUFFER
-
-            /** Progress by time, not bytes: a fast link would otherwise rebuild the state many times a second. */
-            const val REPORT_NANOS = 200_000_000L
-            val ACTIVE = setOf(Transfer.Status.QUEUED, Transfer.Status.RECEIVING)
         }
     }
