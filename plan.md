@@ -281,7 +281,12 @@ baseline. Nothing here needed a product change: both failures were test defects.
   - The corrected assertion is also the more meaningful one. A service is *supposed* to run while its screen is open, so "no stuck service" is checked on the stop path: press back, then the service must be gone within 20 s. That is the assertion that would catch an orphaned foreground service.
   - Measured, API 34 emulator, full run (~46 min): scan 1800 s with PSS 152 836 → 157 700 kB and never above 160 MB, the exchange service alive throughout and gone within a second of leaving the screen, then 10/10 swap lifecycles each ending with 0 services. **Final PSS 156 842 kB, +2.6% over the baseline** — no leak. `SOAK PASSED: 1800s scan and 10 swaps, PSS 152836 -> 156842 kB, no stuck service`.
   - verified-here: `bash scripts/soak.sh` → the line above; log kept in `.tmp-logs/soak/soak-20261125-095028.txt` (gitignored, numbers quoted here).
-- [ ] Battery measurement protocol (screen on, scan 10 min, room 10 min) with results recorded per release. `[P]`
+- [x] Battery measurement protocol (screen on, scan 10 min, room 10 min) with results recorded per release. `[P]`
+  - `scripts/battery.sh`: per phase it resets `dumpsys batterystats`, pins the screen on (`svc power stayon true`), opens the phase's screen (exchange / room), waits 600 s, and reads the app's attributed drain by uid. Results append to `benchmarks/battery.json` with model, API, phase length and a `representative` flag. `--quick` runs 60 s per phase so the harness itself can be checked.
+  - Getting the uid right took two fixes worth keeping: `dumpsys package` prints `uid=10314` (not `userId=`) once per permission block, and `batterystats` names that uid `u0a314`, i.e. `uid - 10000`, not the raw number.
+  - Run on API 34 here: screen on, 600 s scanning then 600 s in a room. **Both phases read 0 mAh** — an emulator has no battery model, so `batterystats` attributes nothing (`Computed drain: 0`, no per-UID entries). The record is marked `representative: false`, the doc says plainly that 0 here means "unmeasurable", not "free", and the script prints that sentence when both phases are 0.
+  - verified-here: `bash scripts/battery.sh` → `benchmarks/battery.json` entry for api 34, 600 s, scan 0 mAh, room 0 mAh, `representative: false`; `docs/battery.md` carries the same row.
+  - needs-verify: a real phone. This is the measurement the plan actually wants, and no emulator can substitute for it.
 
 ---
 
