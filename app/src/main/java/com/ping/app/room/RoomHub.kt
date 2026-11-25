@@ -51,64 +51,6 @@ import java.util.concurrent.Executors
 import javax.inject.Inject
 import javax.inject.Singleton
 
-enum class RoomRole { HOST, GUEST }
-
-enum class RoomPhase {
-    IDLE,
-
-    /** Host: advertising, guests may knock. */
-    OPEN,
-
-    /** Guest: looking for a room holding the same gesture. */
-    SEARCHING,
-
-    /** Guest: connected, waiting for the host to let us in. */
-    WAITING_APPROVAL,
-    IN_ROOM,
-    DENIED,
-    NO_ROOM,
-
-    /** The host closed the room or the link dropped. */
-    CLOSED,
-}
-
-/** A guest that proved the room's gesture and waits for the host's decision. */
-data class PendingGuest(
-    val endpointId: String,
-    val name: String,
-)
-
-data class Transfer(
-    val status: Status,
-    val bytes: Long = 0,
-    val total: Long = 0,
-    val path: String? = null,
-    /** When bytes started arriving, for speed and time left. */
-    val startedAt: Long = 0,
-    /** Bytes already on disk when this attempt started; a failed transfer with bytes can resume. */
-    val from: Long = 0,
-) {
-    enum class Status { QUEUED, RECEIVING, DONE, FAILED }
-}
-
-data class RoomState(
-    val role: RoomRole? = null,
-    val phase: RoomPhase = RoomPhase.IDLE,
-    /** Our owner key in the manifest: [HOST_KEY] for the host, the endpoint id the host gave us otherwise. */
-    val myKey: String = "",
-    /** Host only: guests that connected and wait for a decision. */
-    val pending: List<PendingGuest> = emptyList(),
-    val manifest: Manifest = Manifest(emptyList(), emptyList()),
-    /** Files this phone offers to the room. */
-    val shared: List<FileMeta> = emptyList(),
-    val transfers: Map<String, Transfer> = emptyMap(),
-    /** Guest, with [RoomPhase.NO_ROOM]: a room was reached but its gesture check failed. */
-    val gestureMismatch: Boolean = false,
-    /** Host: too many failed gesture checks, so the room stopped advertising. */
-    val guessing: Boolean = false,
-    val notes: List<Note> = emptyList(),
-)
-
 /**
  * The file room: one host phone at the centre of a star, guests as spokes.
  *
@@ -210,7 +152,6 @@ class RoomHub
         /** Bumped on every reset so work from an earlier room drops its results. */
         @Volatile private var epoch = 0
         private var session = SupervisorJob()
-        private val downloadLock = Any()
         private var nextLocalId = 1
 
         /** Revision of the listing this phone last sent, so receivers can tell its pages apart. */
@@ -1437,64 +1378,32 @@ class RoomHub
             t: Transfer,
         ) = _state.update { it.copy(transfers = it.transfers + (gid to t)) }
 
-        // Files
+        // Files: the naming rules live in RoomFiles, which is pure file logic and has its own tests.
 
-        private fun cacheDir() = File(context.cacheDir, "room").apply { mkdirs() }
+        private val files =
+            RoomFiles(
+                cacheRoot = context.cacheDir,
+                downloadRoot = { context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir },
+                inUse = { partials.values },
+            )
 
-        /** Peer-chosen ids never reach the file system; the cache name only derives from them. */
-        private fun cacheFile(gid: String) = File(cacheDir(), UUID.nameUUIDFromBytes(gid.toByteArray()).toString())
+        private fun cacheDir() = files.cacheDir()
 
-        private fun partOf(dest: File) = File(dest.path + ".part")
+        private fun cacheFile(gid: String) = files.cacheFile(gid)
 
-        /** [dest]'s part file, emptied when it is longer than the file can be. */
+        private fun partOf(dest: File) = files.partOf(dest)
+
         private fun freshPart(
             dest: File,
             size: Long,
-        ): File =
-            partOf(dest).apply {
-                if (!exists() || length() > size) writeBytes(ByteArray(0))
-            }
+        ) = files.freshPart(dest, size)
 
-        private fun downloadDir() =
-            (context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir)
-                .resolve("Ping")
-                .apply { mkdirs() }
+        private fun downloadDir() = files.downloadDir()
 
-        /**
-         * A path inside [downloadDir], under the file's folder [path] when it has one, that no earlier
-         * or concurrent download uses. The empty part file created here holds the name until the
-         * transfer completes or gives up.
-         */
         private fun downloadFile(
             name: String,
             path: String,
-        ): File =
-            synchronized(downloadLock) {
-                val root = downloadDir()
-                val dir =
-                    RoomProtocol
-                        .safePath(path)
-                        .takeIf { it.isNotEmpty() }
-                        ?.let { File(root, it) }
-                        ?.takeIf {
-                            it.canonicalPath.startsWith(root.canonicalPath + File.separator) &&
-                                (it.isDirectory || it.mkdirs())
-                        }
-                        ?: root
-                val files = dir.list().orEmpty().toSet()
-                val taken = files.map { it.removeSuffix(".part") }.toSet()
-                // An unfinished transfer of this exact name resumes where it stopped, even after the
-                // app was restarted: the part file is the record of it. Only a transfer this session is
-                // already using is off limits, and only a finished file with that name forces a new one.
-                val adopted = RoomProtocol.safeName(name)
-                val inUse = partials.values.mapTo(HashSet()) { partOf(it).canonicalPath }
-                val part = File(dir, "$adopted.part")
-                if (adopted !in files && part.isFile && part.canonicalPath !in inUse) return File(dir, adopted)
-                File(
-                    dir,
-                    RoomProtocol.uniqueName(adopted, taken),
-                ).also { partOf(it).createNewFile() }
-            }
+        ) = files.downloadFile(name, path)
 
         internal companion object {
             const val SERVICE_ID = "com.ping.app.room.v2"

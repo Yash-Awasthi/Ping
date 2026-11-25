@@ -54,14 +54,19 @@ class StorageBoundaryTest {
      */
     @Test
     fun appPrivateExternalStorageIsUsedInOneReviewedPlace() {
+        // The download root moved into RoomFiles when the file rules were extracted from RoomHub. The
+        // context call stays in the host, which hands RoomFiles a directory rather than a Context.
         val users = filesMentioning("getExternalFilesDir").map { relative(it) }
         assertTrue(users == listOf("com/ping/app/room/RoomHub.kt"), "getExternalFilesDir moved: $users")
-        val body =
-            File(module, "src/main/java/com/ping/app/room/RoomHub.kt")
-                .readText()
+        val rules = File(module, "src/main/java/com/ping/app/room/RoomFiles.kt").readText()
         assertTrue(
-            body.contains("getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)") && body.contains("resolve(\"Ping\")"),
+            rules.contains("downloadRoot().resolve(PING)"),
             "a room download no longer lands in a Ping folder under the app's own files dir",
+        )
+        val hub = File(module, "src/main/java/com/ping/app/room/RoomHub.kt").readText()
+        assertTrue(
+            hub.contains("getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)"),
+            "RoomHub must pass the downloads directory into RoomFiles rather than invent one",
         )
     }
 }
