@@ -72,6 +72,10 @@ class NearbyExchangeService : Service() {
                     stopSelf()
                 },
                 session = _session,
+                budget =
+                    PrefsAttemptBudget(
+                        getSharedPreferences("ping_attempts", MODE_PRIVATE),
+                    ),
             ).also { engine = it }
         e.scan()
         if (code != null) {
