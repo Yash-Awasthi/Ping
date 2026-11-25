@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The benchmark build is the release configuration, so it is not debuggable: Macrobenchmark can
+  only profile an app that says it may be profiled. Kept out of the shipped manifest on purpose -
+  nothing a user installs needs to be profileable.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <profileable
+            android:shell="true"
+            tools:targetApi="29" />
+    </application>
+</manifest>
