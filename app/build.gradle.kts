@@ -133,6 +133,9 @@ android {
         // Both only say a newer library exists. Upgrades are deliberate work items (M1.1 in
         // plan.md), pinned in libs.versions.toml with the reason and the exit condition.
         disable += listOf("GradleDependency", "NewerVersionAvailable")
+        // Dead strings and drawables have no other guard: the build would happily ship them. Enabled
+        // explicitly so a future `disable` edit cannot take the check away without saying so.
+        enable += listOf("UnusedResources")
     }
 
     packaging {
@@ -575,5 +578,52 @@ tasks.register("verifyNoNetworkCode") {
             )
         }
         println("no network client in ${apks.size} packaged APK(s) or in src/main/java")
+    }
+}
+
+// R8 is the one build step that can delete the product without breaking the build. MediaPipe's
+// landmarker is reached through JNI and string lookups, so a too-narrow keep rule does not fail
+// compilation — it fails at the first gesture, on a phone, in someone's hand. This reads the release
+// DEX and refuses the build when the classes the gesture pipeline needs are gone.
+tasks.register("verifyR8Keeps") {
+    description = "Fails when R8 stripped a class the gesture pipeline loads."
+    inputs.files(listOf("release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    doLast {
+        // Type descriptors, as the DEX string pool stores them; the trailing semicolon keeps this
+        // from matching a mention in a different class's constant pool.
+        val needed =
+            listOf(
+                "Lcom/google/mediapipe/tasks/vision/handlandmarker/HandLandmarker;",
+                "Lcom/google/mediapipe/tasks/vision/handlandmarker/HandLandmarkerResult;",
+                "Lcom/google/mediapipe/tasks/core/BaseOptions;",
+                "Lcom/google/mediapipe/framework/image/BitmapImageBuilder;",
+            )
+        val apks =
+            inputs.files.files.flatMap { dir ->
+                dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
+            }
+        if (apks.isEmpty()) throw GradleException("no release APK to check — run assembleRelease")
+        val missing = mutableListOf<String>()
+        apks.forEach { apk ->
+            ZipFile(apk).use { zip ->
+                val text =
+                    zip
+                        .entries()
+                        .asSequence()
+                        .filter { it.name.matches(Regex("classes[0-9]*[.]dex")) }
+                        .joinToString("\u0000") { dex ->
+                            // Latin-1 maps every byte to one char, so no string-pool byte is lost.
+                            zip.getInputStream(dex).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
+                        }
+                needed.filterNot { text.contains(it) }.forEach { missing += "${apk.name} lost $it" }
+            }
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "R8 removed part of the gesture pipeline:\n" + missing.joinToString("\n") { "  $it" } +
+                    "\nProGuard rules in app/proguard-rules.pro must keep it.",
+            )
+        }
+        println("gesture classes survive R8 in ${apks.size} release APK(s)")
     }
 }

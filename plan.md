@@ -338,8 +338,16 @@ build carries dead resources.
 **Done when:** a reader can defend each R8 rule and each large file has one job.
 
 - **m3.3.1 Build**
-  - [ ] R8: consolidate `proguard-rules.pro` to the minimum that keeps MediaPipe and JNI entry points, with a comment per rule naming what it protects. `[F]`
-  - [ ] Remove dead resources and unused strings; assert `lint --check UnusedResources` is clean. `[F]`
+  - [x] R8: consolidate `proguard-rules.pro` to the minimum that keeps MediaPipe and JNI entry points, with a comment per rule naming what it protects. `[F]`
+    - Five `-keep class com.google.mediapipe.<subtree>` rules plus a `-keepclassmembers` catch-all collapsed into one `-keep class com.google.mediapipe.** { *; }`, with the comment saying why the whole tree rather than five named subtrees: the JNI edges are string lookups, so a library bump that adds a package would silently lose it. Cost measured, not guessed: arm64 release APK 25 129 486 → 25 195 022 bytes (+65.5 KB, +0.26%).
+    - The `-dontwarn` rules stay, each now naming what it protects. Dropping `-dontwarn com.google.mediapipe.**` while widening the keep is what taught this: R8 immediately failed on `com.google.ai.edge.litertlm.Backend$CPU`, a sibling package the Tasks Vision artifact references and does not ship. Those paths are unreachable from the hand landmarker, so the warning is the right answer, not a rule adding the class.
+    - New `verifyR8Keeps` task reads the release DEX and fails when a type descriptor the gesture pipeline needs is gone: `HandLandmarker`, `HandLandmarkerResult`, `BaseOptions`, `BitmapImageBuilder`. Wired into CI after `verifyNoNetworkCode` and into the README gate list.
+    - Red-before, and the reason this task exists: deleting the MediaPipe keep rule entirely still produces a **successful `assembleRelease`** — and then `verifyR8Keeps` fails with `app-arm64-v8a-release-unsigned.apk lost Lcom/google/mediapipe/tasks/vision/handlandmarker/HandLandmarker;` and the other three. R8 removes the product without breaking the build; only an artefact check sees it.
+    - verified-here: `./gradlew verifyR8Keeps` → `gesture classes survive R8 in 3 release APK(s)`; the red-before run above; `assembleRelease` green with the consolidated rules.
+  - [x] Remove dead resources and unused strings; assert `lint --check UnusedResources` is clean. `[F]`
+    - Nothing was dead when checked (the lint report for `debug` has zero issues), so the work here is making the check impossible to lose: `UnusedResources` is now listed explicitly under `lint { enable += … }` with a comment saying dead strings and drawables have no other guard.
+    - Red-before: adding `<color name="dead_probe">#123456</color>` to `colors.xml` fails lint with `The resource R.color.dead_probe appears to be unused [UnusedResources]`; a probe string fails first with `MissingTranslation` across the five translation files this app ships (`de`, `es`, `fr`, `hi`, `pt-rBR`), which is the other half of the same promise — nothing user-facing is added without translations.
+    - verified-here: `./gradlew lintDebug` with the probe → the two errors above; without it → `BUILD SUCCESSFUL`, `0 issues` in `lint-results-debug.xml`.
 - **m3.3.2 Code shape**
   - [~] Split the largest files (>600 lines) by responsibility; `Practice` and `Room` screens are the usual candidates. `[F]`
     - Re-measured rather than assumed: the two files over 600 lines are `RoomHub.kt` (1530) and `rollcall/RollCallScreen.kt` (871); Practice is 246 and the exchange screen 561, so the plan's "usual candidates" were stale.
