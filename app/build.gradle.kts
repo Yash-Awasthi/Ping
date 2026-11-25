@@ -315,114 +315,116 @@ tasks.configureEach {
 // size and could load the wrong machine code, and the universal build must cover exactly the ABIs
 // the release promises (arm-only when -ParmOnlyNative is set). Fails the build rather than
 // trusting the packaging.
-val verifySplits = tasks.register("verifySplits") {
-    description = "Checks every APK of the released variant carries only the ABI its name promises."
-    // The packaged variant: the release workflow ships debug-signed builds when it has no key.
-    val variant = providers.gradleProperty("splitsVariant").getOrElse("release")
-    val abiSplit = layout.buildDirectory.dir("outputs/apk/$variant")
-    val promised = listOf("arm64-v8a", "armeabi-v7a")
-    val armOnly = armOnlyNative
-    // The APKs are read, not produced, so this only needs ordering, not input tracking.
-    dependsOn("assemble" + variant.replaceFirstChar { it.uppercase() })
-    outputs.upToDateWhen { false }
-    doLast {
-        val dir = abiSplit.get().asFile
-        val apks = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk") }.orEmpty().sortedBy { it.name }
-        if (apks.isEmpty()) {
-            throw GradleException(
-                "no $variant APKs in $dir — run assemble${variant.replaceFirstChar { it.uppercase() }} first",
-            )
-        }
-        var universalSeen = false
-        apks.forEach { apk ->
-            val abis =
-                ZipFile(apk).use { zip ->
-                    zip
-                        .entries()
-                        .asSequence()
-                        .map { it.name }
-                        .filter { it.startsWith("lib/") }
-                        .mapNotNull { it.split('/').getOrNull(1)?.takeIf { abi -> abi.isNotBlank() } }
-                        .toSortedSet()
-                }
-            val universal = apk.name.contains("-universal-")
-            universalSeen = universalSeen || universal
-            val expected =
-                if (universal && !armOnly) {
-                    abis
-                } else {
-                    val abi = promised.firstOrNull { apk.name.removePrefix("app-").startsWith("$it-") }
-                    if (universal) promised.toSortedSet() else listOfNotNull(abi).toSortedSet()
-                }
-            if (expected.isEmpty()) throw GradleException("${apk.name}: no ABI in the file name matches $promised")
-            if (abis != expected) {
+val verifySplits =
+    tasks.register("verifySplits") {
+        description = "Checks every APK of the released variant carries only the ABI its name promises."
+        // The packaged variant: the release workflow ships debug-signed builds when it has no key.
+        val variant = providers.gradleProperty("splitsVariant").getOrElse("release")
+        val abiSplit = layout.buildDirectory.dir("outputs/apk/$variant")
+        val promised = listOf("arm64-v8a", "armeabi-v7a")
+        val armOnly = armOnlyNative
+        // The APKs are read, not produced, so this only needs ordering, not input tracking.
+        dependsOn("assemble" + variant.replaceFirstChar { it.uppercase() })
+        outputs.upToDateWhen { false }
+        doLast {
+            val dir = abiSplit.get().asFile
+            val apks = dir.listFiles { f -> f.isFile && f.name.endsWith(".apk") }.orEmpty().sortedBy { it.name }
+            if (apks.isEmpty()) {
                 throw GradleException(
-                    "${apk.name} carries native libraries for $abis, expected $expected" +
-                        if (universal && !armOnly) "" else " (run with -ParmOnlyNative for a release)",
+                    "no $variant APKs in $dir — run assemble${variant.replaceFirstChar { it.uppercase() }} first",
                 )
             }
-            println("${apk.name}: lib/ for $abis")
-        }
-        if (!universalSeen) {
-            throw GradleException(
-                "no universal APK in $dir: the release ships one for phones whose ABI is unclear",
-            )
+            var universalSeen = false
+            apks.forEach { apk ->
+                val abis =
+                    ZipFile(apk).use { zip ->
+                        zip
+                            .entries()
+                            .asSequence()
+                            .map { it.name }
+                            .filter { it.startsWith("lib/") }
+                            .mapNotNull { it.split('/').getOrNull(1)?.takeIf { abi -> abi.isNotBlank() } }
+                            .toSortedSet()
+                    }
+                val universal = apk.name.contains("-universal-")
+                universalSeen = universalSeen || universal
+                val expected =
+                    if (universal && !armOnly) {
+                        abis
+                    } else {
+                        val abi = promised.firstOrNull { apk.name.removePrefix("app-").startsWith("$it-") }
+                        if (universal) promised.toSortedSet() else listOfNotNull(abi).toSortedSet()
+                    }
+                if (expected.isEmpty()) throw GradleException("${apk.name}: no ABI in the file name matches $promised")
+                if (abis != expected) {
+                    throw GradleException(
+                        "${apk.name} carries native libraries for $abis, expected $expected" +
+                            if (universal && !armOnly) "" else " (run with -ParmOnlyNative for a release)",
+                    )
+                }
+                println("${apk.name}: lib/ for $abis")
+            }
+            if (!universalSeen) {
+                throw GradleException(
+                    "no universal APK in $dir: the release ships one for phones whose ABI is unclear",
+                )
+            }
         }
     }
-}
 
 // Coverage floors per package, measured on 2026-11-24 (275 unit tests) and only ever raised: a
 // change that lowers one of these numbers has removed tests, and the release path must not drift.
-val verifyCoverage = tasks.register("verifyCoverage") {
-    description = "Fails when a package's unit-test line coverage drops below its floor."
-    val report = layout.buildDirectory.file("reports/coverage/test/debug/report.xml")
-    dependsOn("createDebugUnitTestCoverageReport")
-    outputs.upToDateWhen { false }
-    doLast {
-        // Inline so the task carries no script objects: the build runs with --configuration-cache.
-        val coverageFloors =
-            mapOf(
-                "com/ping/app/auth" to 58, // measured 59.7
-                "com/ping/app/utils" to 68, // measured 69.8 — PAKE and crypto helpers
-                "com/ping/app/room" to 62, // measured 63.8
-                "com/ping/app/rollcall" to 16, // measured 16.8, mostly UI
-                "com/ping/app/model" to 100, // measured 100.0 — the vCard reader/writer
-            )
-        val xml = report.get().asFile
-        if (!xml.isFile) throw GradleException("no coverage report at $xml — run createDebugUnitTestCoverageReport")
-        val text = xml.readText()
-        val lines = Regex("<package name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toSet()
+val verifyCoverage =
+    tasks.register("verifyCoverage") {
+        description = "Fails when a package's unit-test line coverage drops below its floor."
+        val report = layout.buildDirectory.file("reports/coverage/test/debug/report.xml")
+        dependsOn("createDebugUnitTestCoverageReport")
+        outputs.upToDateWhen { false }
+        doLast {
+            // Inline so the task carries no script objects: the build runs with --configuration-cache.
+            val coverageFloors =
+                mapOf(
+                    "com/ping/app/auth" to 58, // measured 59.7
+                    "com/ping/app/utils" to 68, // measured 69.8 — PAKE and crypto helpers
+                    "com/ping/app/room" to 62, // measured 63.8
+                    "com/ping/app/rollcall" to 16, // measured 16.8, mostly UI
+                    "com/ping/app/model" to 100, // measured 100.0 — the vCard reader/writer
+                )
+            val xml = report.get().asFile
+            if (!xml.isFile) throw GradleException("no coverage report at $xml — run createDebugUnitTestCoverageReport")
+            val text = xml.readText()
+            val lines = Regex("<package name=\"([^\"]+)\"").findAll(text).map { it.groupValues[1] }.toSet()
 
-        fun pct(pkg: String): Double? {
-            val start = text.indexOf("<package name=\"$pkg\"")
-            if (start < 0) return null
-            val end = text.indexOf("</package>", start)
-            if (end < 0) return null
-            val counter =
-                Regex("<counter type=\"LINE\" missed=\"([0-9]+)\" covered=\"([0-9]+)\"/>")
-                    .findAll(text.substring(start, end))
-                    .lastOrNull() ?: return null
-            val missed = counter.groupValues[1].toDouble()
-            val covered = counter.groupValues[2].toDouble()
-            if (missed + covered == 0.0) return null
-            return 100.0 * covered / (missed + covered)
-        }
-        val violations =
-            coverageFloors.mapNotNull { (pkg, floor) ->
-                val pct = pct(pkg) ?: return@mapNotNull "$pkg is missing from the report"
-                println("%-24s %5.1f%% (floor %d%%)".format(pkg, pct, floor))
-                if (pct + 0.05 < floor) "$pkg at %.1f%%, floor %d%%".format(pct, floor) else null
+            fun pct(pkg: String): Double? {
+                val start = text.indexOf("<package name=\"$pkg\"")
+                if (start < 0) return null
+                val end = text.indexOf("</package>", start)
+                if (end < 0) return null
+                val counter =
+                    Regex("<counter type=\"LINE\" missed=\"([0-9]+)\" covered=\"([0-9]+)\"/>")
+                        .findAll(text.substring(start, end))
+                        .lastOrNull() ?: return null
+                val missed = counter.groupValues[1].toDouble()
+                val covered = counter.groupValues[2].toDouble()
+                if (missed + covered == 0.0) return null
+                return 100.0 * covered / (missed + covered)
             }
-        // A package that fell out of the report entirely is also a regression.
-        if (lines.isEmpty()) throw GradleException("coverage report $xml lists no packages")
-        if (violations.isNotEmpty()) {
-            throw GradleException(
-                "coverage fell below the floors:\n" + violations.joinToString("\n") { "  $it" } +
-                    "\nAdd tests; raise a floor only with a measured reason in plan.md.",
-            )
+            val violations =
+                coverageFloors.mapNotNull { (pkg, floor) ->
+                    val pct = pct(pkg) ?: return@mapNotNull "$pkg is missing from the report"
+                    println("%-24s %5.1f%% (floor %d%%)".format(pkg, pct, floor))
+                    if (pct + 0.05 < floor) "$pkg at %.1f%%, floor %d%%".format(pct, floor) else null
+                }
+            // A package that fell out of the report entirely is also a regression.
+            if (lines.isEmpty()) throw GradleException("coverage report $xml lists no packages")
+            if (violations.isNotEmpty()) {
+                throw GradleException(
+                    "coverage fell below the floors:\n" + violations.joinToString("\n") { "  $it" } +
+                        "\nAdd tests; raise a floor only with a measured reason in plan.md.",
+                )
+            }
         }
     }
-}
 
 // Screenshot baselines live in the source tree so a layout change is reviewed as a diff of two
 // PNGs. Record with `./gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
