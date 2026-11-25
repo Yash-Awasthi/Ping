@@ -511,7 +511,8 @@ Method: `design-ux` §1/§5 — screenshot each screen at 360/412/768 dp, measur
 three candidate fixes per problem, score, implement, re-shoot.
 
 - [ ] Baseline screenshots for the five main screens into `docs/screenshots/before/`. `[D]`
-- [ ] One Compose theme with tokens (spacing, type, colour, radius, motion); no raw `Color(0x…)` outside it. `[D]`
+- [x] One Compose theme with tokens (spacing, type, colour, radius, motion); no raw `Color(0x…)` outside it. `[D]`
+  - verified-here: ./gradlew :app:assembleDebug --rerun-tasks -> BUILD SUCCESSFUL, 45 tasks executed; ./gradlew ktlintCheck --rerun-tasks -> BUILD SUCCESSFUL, 19 tasks executed; ./gradlew :app:testDebugUnitTest --rerun-tasks -> BUILD SUCCESSFUL, suites=42 tests=356 failures=0
 - [ ] Every screen has loading, empty, error and permission-denied states. `[D]`
 - [ ] Connection status has one source of truth and one animation, reduced-motion aware. `[D]`
 - [ ] TalkBack pass over every screen: labels on every icon button, content descriptions on the status and progress, focus order sane. `[D]`

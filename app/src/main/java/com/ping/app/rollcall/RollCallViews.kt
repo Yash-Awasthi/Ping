@@ -79,6 +79,7 @@ import com.ping.app.ui.ConnectionStatusIndicator
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.ErrorRed
+import com.ping.app.ui.theme.PingColors
 import com.ping.app.ui.theme.SuccessGreen
 import com.ping.app.utils.vibrateDouble
 
@@ -289,7 +290,7 @@ internal fun flagText(flag: String) =
 internal fun rateColor(fraction: Float): Color =
     when {
         fraction < 0.5f -> ErrorRed
-        fraction < 0.75f -> Color(0xFFFBBF24)
+        fraction < 0.75f -> PingColors.Amber
         else -> SuccessGreen
     }
 
