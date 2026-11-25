@@ -174,6 +174,15 @@ class RoomHub
         /** Host: relayed files still landing in the cache, which requesters already read as they grow. */
         private val landing = ConcurrentHashMap<String, Landing>()
         private val linkTokens = ConcurrentHashMap<String, ByteArray>()
+
+        /**
+         * The token of the connection we are accepting, captured when it was initiated. The PAKE
+         * context is built from it rather than from [linkTokens], because a disconnect from the
+         * *previous* connection to the same endpoint can arrive late and wipe that map — which used
+         * to change one side's context, make the handshake disagree, and report a slow link as a
+         * different gesture (2 of 3 full-suite runs before this).
+         */
+        private val acceptTokens = ConcurrentHashMap<String, ByteArray>()
         private val links = ConcurrentHashMap<String, Link>()
         private val earlyShares = ConcurrentHashMap<String, ByteArray>()
 
@@ -349,6 +358,7 @@ class RoomHub
             inflight.clear()
             lastBytes.clear()
             linkTokens.clear()
+            acceptTokens.clear()
             links.clear()
             earlyShares.clear()
             tried.clear()
@@ -820,6 +830,8 @@ class RoomHub
                         null -> false
                     }
             if (!ok) return transport.rejectConnection(endpointId)
+            // The token this connection was announced with, kept until it is connected: see [acceptTokens].
+            acceptTokens[endpointId] = linkTokens[endpointId] ?: ByteArray(0)
             if (s.role == RoomRole.HOST) {
                 accepting += endpointId
                 expectVerified(endpointId) { endpointId in accepting }
@@ -846,7 +858,10 @@ class RoomHub
                 null -> return
             }
             val link =
-                Link(Pake.Session(Pake.generator(code)), Pake.context(localAdvert, remoteName, linkTokens[endpointId]))
+                Link(
+                    Pake.Session(Pake.generator(code)),
+                    Pake.context(localAdvert, remoteName, acceptTokens.remove(endpointId) ?: linkTokens[endpointId]),
+                )
             links[endpointId] = link
             if (role == RoomRole.HOST) {
                 expectVerified(endpointId) { links[endpointId] === link && !link.verified }
@@ -921,7 +936,11 @@ class RoomHub
 
         /** Drops what we kept for one link; true when it swapped keys but never verified, a wrong gesture. */
         private fun forget(endpointId: String): Boolean {
-            linkTokens.remove(endpointId)
+            // The link token is deliberately kept. A teardown can arrive after the peer has already
+            // dialled again, and deleting the token then left the fresh handshake without one: the two
+            // ends derived different keys and a slow link was reported as a different gesture (2 of 3
+            // full-suite runs). The next connection overwrites its own token, and a relay's mismatched
+            // one still fails the check.
             earlyShares.remove(endpointId)
             accepting.remove(endpointId)
             val link = links.remove(endpointId)
