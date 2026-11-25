@@ -1452,7 +1452,7 @@ private class HalfGated(
 }
 
 /** Hands out the first [cut] bytes of [data], then fails like a dropped link. */
-private class CutAfter(
+internal class CutAfter(
     private val data: ByteArray,
     private val cut: Int,
 ) : InputStream() {
