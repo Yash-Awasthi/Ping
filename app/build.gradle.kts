@@ -121,7 +121,7 @@ android {
     }
 
     sourceSets {
-        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+        getByName("androidTest").assets.directories.add("$projectDir/schemas")
     }
 
     lint {
@@ -315,7 +315,7 @@ tasks.configureEach {
 // size and could load the wrong machine code, and the universal build must cover exactly the ABIs
 // the release promises (arm-only when -ParmOnlyNative is set). Fails the build rather than
 // trusting the packaging.
-val verifySplits by tasks.registering {
+val verifySplits = tasks.register("verifySplits") {
     description = "Checks every APK of the released variant carries only the ABI its name promises."
     // The packaged variant: the release workflow ships debug-signed builds when it has no key.
     val variant = providers.gradleProperty("splitsVariant").getOrElse("release")
@@ -373,7 +373,7 @@ val verifySplits by tasks.registering {
 
 // Coverage floors per package, measured on 2026-11-24 (275 unit tests) and only ever raised: a
 // change that lowers one of these numbers has removed tests, and the release path must not drift.
-val verifyCoverage by tasks.registering {
+val verifyCoverage = tasks.register("verifyCoverage") {
     description = "Fails when a package's unit-test line coverage drops below its floor."
     val report = layout.buildDirectory.file("reports/coverage/test/debug/report.xml")
     dependsOn("createDebugUnitTestCoverageReport")

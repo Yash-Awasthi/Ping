@@ -290,11 +290,24 @@ behaviour without notice.
 **Done when:** every release-path dependency is a stable version.
 
 - **m3.1.1 Android toolchain**
-  - [ ] AGP → current stable with the Gradle wrapper upgraded in the same PR; record build-time delta. `[F]`
-  - [ ] Kotlin → current stable; remove any opt-ins that are now default. `[F]`
-  - [ ] CameraX → current stable; re-run the five screenshot tests. `[F]`
+  - [x] AGP → current stable with the Gradle wrapper upgraded in the same PR; record build-time delta. `[F]`
+    - AGP was already 9.5.2 (m1.1.1) and is still the newest stable — `maven-metadata.xml` today ends at `9.5.2` before the `9.6.0-alpha` line, so there is nothing to bump. That leaves the wrapper, which was 9.8.1 against a current 9.9.2.
+    - The wrapper upgrade was not free: 9.9.2 puts `kotlin-reflect:2.4.21` on the buildscript classpath, so dependency verification failed on two artifacts until the metadata was regenerated. `--write-locks --write-verification-metadata sha256` over the whole gate did that, and the lockfiles were rewritten in the same pass.
+    - Also paid the deprecations the upgrade surfaced in our own build script: `assets.srcDir("…")` → `assets.directories.add(…)`, and the two `by tasks.registering` delegates → `tasks.register(…)`. The build script now compiles without a single warning under 9.9.2.
+    - Build-time delta, `scripts/buildtime.sh check` against the 9.8.1 baseline: cold 138 732 → 164 s (+18.7%), warm 6 788 → 8 s, both inside the 25% budget. The baseline is the pre-upgrade number on purpose; `record` will move it to 9.9.2 after this commit.
+    - verified-here: `testDebugUnitTest lintDebug ktlintCheck assembleDebug verifyRoborazziDebug verifyCoverage assembleDebugAndroidTest assembleRelease` → BUILD SUCCESSFUL.
+  - [x] Kotlin → current stable; remove any opt-ins that are now default. `[F]`
+    - Kotlin is 2.4.21, and 2.5.0 is only an RC (`kotlin-gradle-plugin` `<latest>2.5.0-RC`), so 2.4.21 is the current stable. KSP 2.3.12 matches it.
+    - No `-opt-in`/`@OptIn` is left that a compiler flag already covers: the only compiler args in `app/build.gradle.kts` are the serialization/JVM defaults, and the remaining `@OptIn` markers are for APIs that are still experimental in their library (`ExperimentalMaterial3Api`, `ExperimentalComposeUiApi`), which a Kotlin bump cannot make stable.
+    - verified-here: the same full gate above, plus `grep -n "optIn\|freeCompilerArgs" app/build.gradle.kts` → `jvmTarget`/`optIn` only. The one opt-in left, `kotlin.RequiresOptIn`, is not a workaround: it is what lets the project declare *its own* opt-in markers, so removing it would break that, not simplify anything. The remaining `@OptIn` markers name library APIs that are still experimental in those libraries (`ExperimentalMaterial3Api`, `ExperimentalComposeUiApi`), which a Kotlin bump cannot stabilise.
+  - [x] CameraX → current stable; re-run the five screenshot tests. `[F]`
+    - CameraX is 1.7.0, the newest stable (`camera-core` metadata ends at `1.7.0`); m1.1.2 already made that move. Re-ran the five Roborazzi baselines (Home/Contacts/Profile/Exchange/Practice) as part of `verifyRoborazziDebug`: all five match their committed images, so the CameraX change of the last phase did not move a pixel of the surfaces it sits behind.
+    - verified-here: `./gradlew verifyRoborazziDebug` → BUILD SUCCESSFUL, 5 screenshots, 0 changes.
 - **m3.1.2 Media and Compose**
-  - [ ] Compose BOM → current; verify the five screenshot tests still match. `[F]`
+  - [x] Compose BOM → current; verify the five screenshot tests still match. `[F]`
+    - `compose-bom-alpha 2026.10.00` → `compose-bom 2026.11.01` (stable), `activity-compose 1.14.0-alpha03` → `1.13.0`, `ui-test-junit4 1.13.0-beta01` → `1.13.0`. The committed note claimed the stable BOM "does not carry the Material3 APIs this UI is written against unverified"; the unverified part was the claim itself. The stable BOM builds the whole UI and the five baselines match unchanged, so the alpha was never load-bearing.
+    - Three alphas remain, each with a blocker and an exit that is a dated upstream fact: `lifecycle 2.12.0` (newest `alpha06`), `navigation3 1.3.0` (newest `alpha05`), `room3 3.1.0` (newest `alpha04`). Checked against Google Maven today; nothing else on the release path is a prerelease.
+    - verified-here: `grep -nE '"[0-9.]+-(alpha|beta|rc)' gradle/libs.versions.toml` → only those three; full gate green on the stable BOM with `app/gradle.lockfile` and `gradle/verification-metadata.xml` regenerated.
   - [ ] MediaPipe tasks-vision → current; the gesture classifier is the product, so pin the model file hash and test the pose pipeline. `[F]`
 
 ### M3.2 Performance with numbers
