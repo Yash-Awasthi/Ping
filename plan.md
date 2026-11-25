@@ -577,6 +577,7 @@ report.
 - **m6.3.2 Support**
   - [x] Support runbook: how a user exports a diagnostic log (local only), what it contains, and what to check first. `[E]`
     - verified-here: ./gradlew :app:assembleDebug + :app:testDebugUnitTest -> BUILD SUCCESSFUL; suite 356 tests 0 failures; DiagnosticsTest 4/4; no socket or INTERNET code added
+    - verified-here: ./gradlew recordRoborazziDebug -> BUILD SUCCESSFUL, only ScreenshotTest.profile.png rewritten; ./gradlew verifyRoborazziDebug --rerun-tasks -> BUILD SUCCESSFUL, 43 tasks executed
 - **m6.3.3 Distribution**
   - [ ] F-Droid readiness: reproducible builds, no proprietary blobs in the APK, licence headers on every source file. `[E]`
 
