@@ -33,6 +33,22 @@ class RoomFilesTest {
     }
 
     @Test
+    fun twoClaimsOfOneNameGetTwoDestinations() {
+        // Regression: the adoption branch returned the plain name without reserving it, so a second
+        // download started at the same moment picked the same file and both reported DONE for one
+        // file. The part file is the reservation; a live transfer's part is what makes it "busy".
+        val f = files()
+        val first = f.downloadFile("same.txt", "")
+        busy += first
+        val second = f.downloadFile("same.txt", "")
+
+        assertEquals("same.txt", first.name)
+        assertEquals("same (2).txt", second.name)
+        assertTrue(f.partOf(first).isFile, "the first claim must leave a reservation behind")
+        assertTrue(f.partOf(second).isFile, "the second claim reserves its own name")
+    }
+
+    @Test
     fun aPartBesideAnUnfinishedTransferIsAdoptedInsteadOfDuplicated() {
         val f = files()
         File(tmp, "ext/Ping").mkdirs()
