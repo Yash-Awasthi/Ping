@@ -269,7 +269,12 @@ baseline. Nothing here needed a product change: both failures were test defects.
 
 ### M2.4 Device matrix and soak
 
-- [ ] Document the supported matrix (API 26–37, arm64 + arm32, at least two OEMs) and add one cheap emulator smoke per level. `[P]`
+- [x] Document the supported matrix (API 26–37, arm64 + arm32, at least two OEMs) and add one cheap emulator smoke per level. `[P]`
+  - `docs/supported-devices.md` states the matrix and, per level, the *reason* it is in it (26 = `minSdk`, 31 = `BLUETOOTH_*` split and service types, 33 = `NEARBY_WIFI_DEVICES`, 34/36 = foreground-service enforcement, 37 = `targetSdk`), plus the two ARM ABIs and why x86 is not supported (MediaPipe ships no x86 native library). A promise that is only a table is worth nothing, so the next column is what has actually been run.
+  - The smoke is `SmokeTest`: grant the permissions, start `MainActivity`, wait for the home tagline, assert the activity did not finish itself. One test, no navigation, 40–70 s with the Gradle round trip — it catches a missing permission, an unresolvable Hilt graph, an absent native library for the ABI and a `minSdk` accident, none of which the JVM tests can see. Two things had to be fixed to make it mean anything: the first version failed with `No compose hierarchies found`, because the permission dialog had not been dismissed (the test now grants first), and the wait has to tolerate an empty hierarchy on the early frames.
+  - `benchmarks/device-matrix.json` is the promise (levels, ABIs, OEMs, notes); `scripts/matrix.sh` turns it into evidence: `--list` prints what this machine can boot, the run boots a `ping_api<level>` AVD or reuses an already-attached device, runs the smoke, kills the emulator, and writes `benchmarks/device-matrix-results.json` (level → pass/fail/seconds/date). A level with no AVD is recorded as `missing`, never as a pass.
+  - verified-here: `scripts/matrix.sh --list` → `api 34: attached device emulator-5556`, the other six `MISSING`; `scripts/matrix.sh 34 36` after creating `ping_api36` from the installed `android-36` image → `api 34 pass in 67s` and `api 36 pass in 43s`, both recorded in `benchmarks/device-matrix-results.json`.
+  - needs-verify: 26, 28, 31, 33 and 37 have no boot image on this machine, and no OEM device exists here at all. The doc says so instead of implying otherwise.
 - [ ] Soak script: 30-minute continuous scan and 10 swaps in a loop on one emulator; assert no leak in memory and no stuck service. `[P]`
 - [ ] Battery measurement protocol (screen on, scan 10 min, room 10 min) with results recorded per release. `[P]`
 
