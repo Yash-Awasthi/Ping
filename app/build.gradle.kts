@@ -450,3 +450,45 @@ tasks.register("resolveAndLockAll") {
         }
     }
 }
+
+// The privacy claim is a manifest fact, so it is checked on the artefact rather than on the source:
+// every packaged APK's own AndroidManifest.xml is scanned for the INTERNET permission. The source
+// removes it with tools:node="remove", which is exactly what a careless dependency can undo.
+tasks.register("verifyNoInternet") {
+    description = "Fails when a packaged APK asks for android.permission.INTERNET."
+    inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    doLast {
+        // Everything the action needs comes from `inputs` and literals: a closure over a script
+        // object would break the configuration cache, which every CI step runs with.
+        val apks =
+            inputs.files.files.flatMap { dir ->
+                dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
+            }
+        if (apks.isEmpty()) throw GradleException("no packaged APKs to check — run assembleDebug and assembleRelease")
+        val offenders =
+            apks.filter { apk ->
+                ZipFile(apk).use { zip ->
+                    val entry =
+                        zip.getEntry("AndroidManifest.xml")
+                            ?: throw GradleException("$apk has no AndroidManifest.xml")
+                    val manifest = zip.getInputStream(entry).use { it.readBytes() }
+                    // Binary XML keeps its string pool in UTF-8 or UTF-16LE (the header says which),
+                    // and permission names are raw strings there, so both encodings are searched.
+                    listOf(Charsets.UTF_8, Charsets.UTF_16LE).any { enc ->
+                        val needle = "android.permission.INTERNET".toByteArray(enc)
+                        (0..(manifest.size - needle.size)).any { i ->
+                            needle.indices.all { k -> manifest[i + k] == needle[k] }
+                        }
+                    }
+                }
+            }
+        if (offenders.isNotEmpty()) {
+            throw GradleException(
+                "android.permission.INTERNET is in ${offenders.joinToString(", ") { it.name }}.\n" +
+                    "Ping is an offline app: keep the tools:node=\"remove\" line in AndroidManifest.xml " +
+                    "and drop the dependency that declares it.",
+            )
+        }
+        println("no INTERNET permission in ${apks.size} packaged APK(s)")
+    }
+}
