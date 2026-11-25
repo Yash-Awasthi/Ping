@@ -730,8 +730,8 @@ class RoomHubTest {
                 mostSeen = maxOf(mostSeen, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
                 Thread.sleep(10)
             }
-            assertEquals(RoomHub.MAX_PARALLEL, mostSeen, "requests in flight while the host stalls")
-            assertEquals(RoomHub.MAX_PARALLEL, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
+            assertEquals(RoomTransfers.MAX_PARALLEL, mostSeen, "requests in flight while the host stalls")
+            assertEquals(RoomTransfers.MAX_PARALLEL, air.texts("g", "h", RoomProtocol.T_REQUEST).size)
             // Whatever the in-flight ones are called, the other two are waiting their turn.
             assertEquals(
                 2,
