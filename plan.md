@@ -341,7 +341,13 @@ build carries dead resources.
   - [ ] R8: consolidate `proguard-rules.pro` to the minimum that keeps MediaPipe and JNI entry points, with a comment per rule naming what it protects. `[F]`
   - [ ] Remove dead resources and unused strings; assert `lint --check UnusedResources` is clean. `[F]`
 - **m3.3.2 Code shape**
-  - [ ] Split the largest files (>600 lines) by responsibility; `Practice` and `Room` screens are the usual candidates. `[F]`
+  - [~] Split the largest files (>600 lines) by responsibility; `Practice` and `Room` screens are the usual candidates. `[F]`
+    - Re-measured rather than assumed: the two files over 600 lines are `RoomHub.kt` (1530) and `rollcall/RollCallScreen.kt` (871); Practice is 246 and the exchange screen 561, so the plan's "usual candidates" were stale.
+    - `RollCallScreen.kt` → `RollCallScreen.kt` (456) + `RollCallViews.kt` (466). The seat tile, student row, progress ring, live badge, flag text, rate colour and the two student dialogs moved verbatim; only their visibility changed from `private` to `internal`, since a package-private helper cannot be used across files. The five baselines are unchanged, which is the proof that the split moved code and nothing else.
+    - `RoomHub.kt` → `RoomHub.kt` (1439) + `RoomModels.kt` (64) + `RoomFiles.kt` (110). The models were pure data; the disk rules became a class taking directories and the busy parts instead of a Context and a hub, which is what made ten of those rules testable — `RoomFilesTest` now pins adoption, collision naming, the never-overwrite rule, path escape, part truncation and cache-name derivation without starting a room.
+    - Still open, deliberately: RoomHub is 1439 lines, so this item is **not** done. The remaining bulk is one transfer state machine whose fields (`links`, `partials`, `wanted`, `relay`, `landing`, `admitted`, `epoch`) are written from radio callbacks and read from stream handlers; making it smaller means moving the transfer subsystem behind a collaborator interface, which is a redesign with a real regression risk on a protocol that currently has 100+ green tests. Tracked as m3.3.3 rather than claimed here.
+    - verified-here: `wc -l` on the four files; `testDebugUnitTest` → 307 tests, 0 failed; `verifyRoborazziDebug` → five baselines unchanged; `ktlintCheck`, `lintDebug`, `verifyCoverage` green.
+  - [ ] m3.3.3 Split `RoomHub`'s transfer subsystem behind a collaborator (`RoomTransfers`) so no file is over 600 lines; the hub keeps the radio link lifecycle and message routing. `[F]`
 
 
 ---
