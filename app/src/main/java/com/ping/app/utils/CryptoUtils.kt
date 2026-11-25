@@ -11,6 +11,14 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Symmetric half of a Ping swap: HKDF-SHA256 for key derivation and AES-256-GCM to seal the
  * card. The key itself comes from the gesture-keyed exchange in [Pake].
+ *
+ * Deliberate: the HKDF below stays hand-written rather than moving to Tink. Tink is a few megabytes
+ * of shaded code in an app that ships two ABIs to be small, and the two constructs that matter already
+ * come from the platform (HmacSHA256, AES/GCM via JCE). What makes a hand-written HKDF safe is not
+ * trust in the author but a test that pins it to the standard: `CryptoUtilsTest` checks the RFC 5869
+ * vectors from appendix A.1 and A.2, so a change to this function fails against the RFC rather than
+ * against someone's opinion. PBKDF2 and AES-GCM are pinned the same way (a known vector and the
+ * authenticated-AAD cases).
  */
 object CryptoUtils {
 
