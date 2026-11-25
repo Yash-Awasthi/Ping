@@ -416,7 +416,8 @@ design constraint.
 
 - [ ] Room for more than two: three-plus simultaneous swaps in one scan, with a per-peer progress row. `[W]`
 - [ ] Two-gesture passwords become first-class: choose, save, share the recipe as two named poses (spoken, not shown as a code). `[W]`
-- [ ] Gesture library: browse all ~40 named poses with a one-frame demo, filter by one-hand/two-hand/motion. `[W]`
+- [x] Gesture library: browse all ~40 named poses with a one-frame demo, filter by one-hand/two-hand/motion. `[W]`
+    - verified-here: `./gradlew :app:testDebugUnitTest --tests com.ping.app.auth.GestureLibraryTest` -> 5 tests, 0 failures; 40 named poses, 29 one-hand, 4 two-hand, 7 motion.
 - [ ] Practice mode score: today it shows raw numbers; add "hold steady" feedback and a per-gesture pass/fail before a real swap. `[W]`
 - [ ] Accessibility route to pairing that does not require a precise hand pose (long-press confirm on both phones) with the same PAKE, clearly labelled weaker. `[W]`
 
