@@ -254,4 +254,9 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Looking for a match…</string>
+
+    <!-- Diagnostics export -->
+    <string name="profile_export_diagnostics">Export diagnostics</string>
+    <string name="profile_export_diagnostics_chooser">Share diagnostics</string>
+    <string name="profile_export_failed">Could not write the diagnostics file.</string>
 </resources>

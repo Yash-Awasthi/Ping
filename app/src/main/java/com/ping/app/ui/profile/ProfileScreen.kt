@@ -1,5 +1,6 @@
 package com.ping.app.ui.profile
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
@@ -41,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
@@ -215,6 +217,47 @@ fun ProfileScreen(
             Icon(Icons.Default.Share, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
             Text(stringResource(R.string.profile_share_card))
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                scope.launch {
+                    val file = viewModel.exportDiagnostics()
+                    if (file == null) {
+                        Toast.makeText(context, R.string.profile_export_failed, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                    try {
+                        val uri = FileProvider.getUriForFile(context, context.packageName + ".files", file)
+                        val send =
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                putExtra(Intent.EXTRA_SUBJECT, "Ping diagnostics")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                        context.startActivity(
+                            Intent.createChooser(
+                                send,
+                                context.getString(R.string.profile_export_diagnostics_chooser),
+                            ),
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(context, R.string.profile_export_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            },
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+        ) {
+            Icon(Icons.Default.Info, contentDescription = null)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(stringResource(R.string.profile_export_diagnostics))
         }
     }
 }

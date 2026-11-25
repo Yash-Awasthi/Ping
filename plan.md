@@ -573,7 +573,8 @@ report.
 - **m6.3.1 Disclosure**
   - [ ] Security disclosure path (`SECURITY.md`): how to report a pairing or crypto issue, response time, and a supported-version window. `[E]`
 - **m6.3.2 Support**
-  - [ ] Support runbook: how a user exports a diagnostic log (local only), what it contains, and what to check first. `[E]`
+  - [x] Support runbook: how a user exports a diagnostic log (local only), what it contains, and what to check first. `[E]`
+    - verified-here: ./gradlew :app:assembleDebug + :app:testDebugUnitTest -> BUILD SUCCESSFUL; suite 356 tests 0 failures; DiagnosticsTest 4/4; no socket or INTERNET code added
 - **m6.3.3 Distribution**
   - [ ] F-Droid readiness: reproducible builds, no proprietary blobs in the APK, licence headers on every source file. `[E]`
 

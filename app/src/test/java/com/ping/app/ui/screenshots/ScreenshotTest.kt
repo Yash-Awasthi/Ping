@@ -108,8 +108,8 @@ class ScreenshotTest {
 
     @Test
     fun profile() {
-        val (profiles, _) = repositories(profile, contacts)
-        val viewModel = ProfileViewModel(profiles)
+        val (profiles, contactRepository) = repositories(profile, contacts)
+        val viewModel = ProfileViewModel(profiles, contactRepository, context)
         compose.setContent {
             PingTheme { ProfileScreen(viewModel = viewModel) }
         }
