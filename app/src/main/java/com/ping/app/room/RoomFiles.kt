@@ -68,7 +68,14 @@ internal class RoomFiles(
             val adopted = RoomProtocol.safeName(name)
             val busy = inUse().mapTo(HashSet()) { partOf(it).canonicalPath }
             val part = File(dir, adopted + PART)
-            if (adopted !in files && part.isFile && part.canonicalPath !in busy) return File(dir, adopted)
+            if (adopted !in files && part.canonicalPath !in busy) {
+                // Claim the name even when there is nothing to resume: the part file is what stops a
+                // second, concurrent download of the same name from picking the same destination. Two
+                // finished transfers used to report DONE for one file because only the collision
+                // branch reserved anything.
+                if (!part.isFile) part.createNewFile()
+                return File(dir, adopted)
+            }
             File(
                 dir,
                 RoomProtocol.uniqueName(adopted, taken),
