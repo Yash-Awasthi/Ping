@@ -62,6 +62,15 @@ class GestureCamera
             data class ModelError(
                 val message: String,
             ) : State()
+
+            /**
+             * The camera permission is gone - revoked in settings while a swap was open, or never
+             * granted. Distinct from [ModelError]: nothing is broken, the user has a way out, and
+             * [start] must retry instead of leaving the screen stuck on a failure message.
+             */
+            data class PermissionLost(
+                val message: String,
+            ) : State()
         }
 
         private val _state = MutableStateFlow<State>(State.NoHand)
@@ -93,6 +102,14 @@ class GestureCamera
         private var generation = 0
 
         fun start(owner: LifecycleOwner) {
+            // Checked before the provider: a revoked permission must not reach camera hardware, and
+            // this is also the clean retry path - the screen calls start() again on resume, so coming
+            // back from the settings screen recovers without a restart.
+            if (!granted()) {
+                _state.value = State.PermissionLost("camera permission not granted")
+                return
+            }
+            if (_state.value is State.PermissionLost) _state.value = State.NoHand
             val gen = ++generation
             cameraProvider?.unbindAll()
             executor?.shutdown()
@@ -141,12 +158,20 @@ class GestureCamera
 
         private fun cameraFailed(e: Throwable) {
             Timber.e(e, "Camera unavailable")
-            _state.value = State.ModelError(e.message ?: "camera unavailable")
+            _state.value = failureState(e, granted())
         }
+
+        /** Whether this app may open the camera right now. */
+        private fun granted() =
+            ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
 
         private fun clearStreak() {
             forget()
-            if (_state.value !is State.ModelError) _state.value = State.NoHand
+            val shown = _state.value
+            if (shown is State.NoHand || shown is State.Detecting || shown is State.Locked) {
+                _state.value = State.NoHand
+            }
         }
 
         private fun forget() {
@@ -210,6 +235,7 @@ class GestureCamera
                 provider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
             } catch (e: Exception) {
                 Timber.e(e, "Camera bind failed")
+                cameraFailed(e)
             }
         }
 
@@ -348,4 +374,18 @@ class GestureCamera
             private const val MODEL_ASSET = "hand_landmarker.task"
             private const val PALM_VOTES = 9
         }
+    }
+
+/**
+ * Which failure to show: a permission that is gone is something the user can fix, anything else is
+ * the model failing to load. Kept pure so both branches are testable without camera hardware.
+ */
+internal fun failureState(
+    e: Throwable,
+    granted: Boolean,
+): GestureCamera.State =
+    if (e is SecurityException || !granted) {
+        GestureCamera.State.PermissionLost(e.message ?: "camera permission not granted")
+    } else {
+        GestureCamera.State.ModelError(e.message ?: "camera unavailable")
     }

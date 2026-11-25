@@ -226,6 +226,7 @@ private fun GestureLock(
                         c.fingerprint.label(LocalResources.current),
                     )
                 is GestureCamera.State.ModelError -> stringResource(R.string.gesture_model_error)
+                is GestureCamera.State.PermissionLost -> stringResource(R.string.gesture_permission_lost)
             },
         style = MaterialTheme.typography.bodyMedium,
     )
