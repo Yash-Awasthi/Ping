@@ -253,6 +253,7 @@ Before pushing, the gates CI runs are:
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ./gradlew ktlintCheck   # style, with the rule set fixed in .editorconfig
 ./gradlew verifyNoInternet   # no packaged APK may ask for INTERNET
+./gradlew verifyNoNetworkCode   # no HTTP client in the shipped dex, none in our sources
 ./gradlew verifyCoverage   # per-package coverage floors, only ever raised
 ./gradlew verifyRoborazziDebug # the five main screens, pixel for pixel
 ./gradlew connectedDebugAndroidTest   # needs an emulator or a phone

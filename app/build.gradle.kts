@@ -492,3 +492,86 @@ tasks.register("verifyNoInternet") {
         println("no INTERNET permission in ${apks.size} packaged APK(s)")
     }
 }
+
+// The other half of the offline promise: no networking stack in the shipped code. Two checks,
+// because they catch different mistakes — a library that drags HTTP in (the DEX) and us writing it
+// by hand (the sources).
+tasks.register("verifyNoNetworkCode") {
+    description = "Fails when a packaged APK carries a network client or the app's own code uses one."
+    inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    // A Directory provider, not a raw File: it is configuration-cache safe and still an input.
+    val sourceRoot = layout.projectDirectory.dir("src/main/java")
+    inputs.dir(sourceRoot)
+    doLast {
+        // A bundled HTTP client is the mistake to catch: okhttp, ktor, retrofit and the Apache
+        // client all bring their own sockets and TLS, and none of them has any business here.
+        val httpClients =
+            listOf(
+                "okhttp3/",
+                "okio/",
+                "io/ktor/",
+                "retrofit2/",
+                "org/apache/http/",
+                "com/squareup/",
+            )
+        // In release, no socket either. Today R8 strips every one of them from Play Services, so
+        // this is the shipped truth and worth pinning. Debug is exempt on purpose: Nearby's WifiLan
+        // transport ships socket code for a link-local HTTP server, which cannot reach anything
+        // without INTERNET — the permission check is the real gate, this task keeps the *release*
+        // DEX free of the API surface.
+        val sockets =
+            listOf(
+                "javax/net/ssl/",
+                "java/net/Socket",
+                "java/net/ServerSocket",
+                "java/net/DatagramSocket",
+                "java/net/MulticastSocket",
+                "java/nio/channels/SocketChannel",
+            )
+        val apks =
+            inputs.files.files.flatMap { dir ->
+                dir.listFiles { f -> f.name.endsWith(".apk") }.orEmpty().toList()
+            }
+        if (apks.isEmpty()) throw GradleException("no packaged APKs to check — run assembleDebug and assembleRelease")
+        val offences = mutableListOf<String>()
+        apks.forEach { apk ->
+            val forbidden = if (apk.name.contains("release")) httpClients + sockets else httpClients
+            ZipFile(apk).use { zip ->
+                val dexes = zip.entries().asSequence().filter { it.name.matches(Regex("classes[0-9]*[.]dex")) }
+                val text =
+                    dexes.joinToString("\u0000") { dex ->
+                        // Latin-1 maps every byte to one char, so no string-pool byte is lost.
+                        zip.getInputStream(dex).use { it.readBytes() }.toString(Charsets.ISO_8859_1)
+                    }
+                forbidden.filter { text.contains(it) }.forEach { offences += "${apk.name} references $it" }
+                // The one known exception has to stay attributable: a URL reference with no
+                // datatransport class in the same APK means some other library brought networking.
+                val urlish = text.contains("java/net/URL") || text.contains("java/net/HttpURLConnection")
+                if (urlish && !text.contains("datatransport")) {
+                    offences += "${apk.name} references java.net.URL/HttpURLConnection but no datatransport class"
+                }
+            }
+        }
+        // Our own code: a source-level check, so a new import fails here rather than after a build.
+        val sourceForbidden =
+            // IP only: android.bluetooth.BluetoothServerSocket and friends are the radio link, not the internet.
+            listOf("java.net.", "javax.net.", "okhttp3.", "io.ktor.", "retrofit2.", "HttpURLConnection")
+        sourceRoot
+            .asFile
+            .walkTopDown()
+            .filter { it.isFile && it.name.endsWith(".kt") }
+            .forEach { file ->
+                val body = file.readText()
+                sourceForbidden.filter { body.contains(it) }.forEach {
+                    offences += "${file.relativeTo(sourceRoot.asFile)} uses $it"
+                }
+            }
+        if (offences.isNotEmpty()) {
+            throw GradleException(
+                "network code found in an offline app:\n" + offences.joinToString("\n") { "  $it" } +
+                    "\nNobody sends anything: keep the radio link the only transport.",
+            )
+        }
+        println("no network client in ${apks.size} packaged APK(s) or in src/main/java")
+    }
+}
