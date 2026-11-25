@@ -535,7 +535,10 @@ three candidate fixes per problem, score, implement, re-shoot.
 **Done when:** both claims are written down and checked.
 
 - **m6.2.1 Privacy**
-  - [ ] Privacy statement that matches the manifest: no internet, no analytics, no crash upload; plus the data-safety answers ready for store submission. `[E]`
+  - [x] Privacy statement that matches the manifest: no internet, no analytics, no crash upload; plus the data-safety answers ready for store submission. `[E]`
+    - `docs/privacy.md` is written from the artefact, not from intent: a table of what is held and where (Room database, app-private files, prefs), a permission table that names each `maxSdkVersion` ceiling and why it exists, an explicit "not collected" list (no account, no device id, no location, no crash reports), the two user controls that matter (delete a contact, wipe on uninstall) and the Play Console data-safety answers those facts produce.
+    - Checked against the code rather than assumed: `ManifestTest` pins the 17-permission set, `verifyNoInternet`/`verifyNoNetworkCode` prove there is no socket to send anything through, `StorageBoundaryTest` proves nothing is written outside app-private storage, and release logging is compiled out (`ENABLE_LOGGING = false`), so "no analytics" is a property of the APK rather than a promise.
+    - verified-here: `./gradlew testDebugUnitTest --tests 'com.ping.app.ManifestTest'` (device) and the permission/socket/storage gates → green; `docs/privacy.md` matches the manifest it cites.
 - **m6.2.2 Accessibility and localisation**
   - [ ] Accessibility conformance statement (WCAG 2.2 AA where applicable to a native app, TalkBack path documented). `[E]`
   - [ ] Localisation governance: one source language, translation file format, a check that no user-facing string is hardcoded. `[E]`
