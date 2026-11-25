@@ -516,9 +516,18 @@ three candidate fixes per problem, score, implement, re-shoot.
 **Done when:** a third party can verify the artefact and the version rule is written.
 
 - **m6.1.1 Release policy**
-  - [ ] Semver, protocol versioning, an upgrade note per release, and the "both phones must match" rule stated in the app. `[E]`
+  - [x] Semver, protocol versioning, an upgrade note per release, and the "both phones must match" rule stated in the app. `[E]`
+    - New `docs/release.md` writes the rule down in terms of *what a phone can do after installing*: MAJOR when two phones can no longer swap or an old backup cannot be read, MINOR for a new capability on the same wire, PATCH for fixes, `versionCode` bumped with every release. `PROTOCOL_VERSION` is documented as a different number with its own rule (bump only when a build cannot speak to the previous one, never reuse a value, always keep the previous number readable as "outdated").
+    - "Both phones must match" was already implemented, and the doc now points at it: the advertisement carries the wire version, `Pairing.mismatchedPeerVersion` finds a peer on another one, and the exchange screen shows `exchange_peer_outdated` with both numbers instead of a bare "no match". There is no half-compatible mode because the mismatch is known before any key material exists.
+    - Upgrade notes are enforced, not requested: `scripts/changelog.sh check <version>` fails a release whose `CHANGELOG.md` section is empty, and generates one from the commits when the section is missing. `docs/release.md` states that the notes must answer "do I have to update the other phone".
+    - verified-here: `grep -n "exchange_peer_outdated" app/src/main/res/values/strings.xml app/src/main/java/com/ping/app/ui/exchange/ExchangeScreen.kt` → present and rendered with both versions; `grep -n mismatchedPeerVersion app/src/main/java/com/ping/app/service/Pairing.kt` → implemented; `bash scripts/changelog.sh check 0.7.0` → exit 0 with the section present.
 - **m6.1.2 Provenance**
-  - [ ] Dependency verification on, SBOM per release, `SHA256SUMS`, signed tag, and a documented key-rotation step for the release keystore. `[E]`
+  - [x] Dependency verification on, SBOM per release, `SHA256SUMS`, signed tag, and a documented key-rotation step for the release keystore. `[E]`
+    - All five were already wired in `release.yml` (verification metadata, `cyclonedxDirectBom` attached to the release, `SHA256SUMS` written after every file, a release job that refuses a lightweight or unsigned tag and verifies it against `TAG_GPG_KEY` when present). The missing piece was the key-rotation procedure, now in `docs/release.md`: what actually happens (a new key is a different app id, so a rotation that must reach users needs store-side key rotation; otherwise it is a MAJOR release with an export/uninstall/install/import note), the `keytool` command, secret ordering, publishing the APK certificate fingerprint in the notes, and retiring the old key.
+    - The doc is also honest about the limit: a signed tag plus pinned dependencies plus an SBOM is **not** a reproducible build, so the claim is "what went in is verifiable", not "the binary is verifiable".
+    - **Found while checking it:** `:app:cyclonedxDirectBom` failed locally on 50+ artefacts that had no checksum in `gradle/verification-metadata.xml` (Compose 1.13.0 poms, ktlint 1.5.0's CLI poms, `clikt`, `sarif4k`, …). That means the release job's SBOM step would have failed the next release, and the gap was invisible because the normal build never resolves those configurations. Each checksum was added from the artefact already in the Gradle cache and marked as hand-added; the task now runs green.
+    - `build.yml` now runs `:app:cyclonedxDirectBom`, so a verification gap or a broken SBOM fails a pull request instead of a release.
+    - verified-here: `./gradlew :app:cyclonedxDirectBom` → `BUILD SUCCESSFUL`, `app/build/reports/cyclonedx-direct/bom.json` present; `npx js-yaml .github/workflows/build.yml` → parses; full gate green.
 
 ### M6.2 Compliance and accessibility
 

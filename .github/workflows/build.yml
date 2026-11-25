@@ -83,6 +83,11 @@ jobs:
       - name: gesture classes survive R8
         run: ./gradlew verifyR8Keeps --no-daemon --configuration-cache
 
+      # The release publishes an SBOM; generating it here means a dependency-verification gap or a
+      # broken report fails a pull request rather than a release. It found exactly that once.
+      - name: generate sbom
+        run: ./gradlew :app:cyclonedxDirectBom --no-daemon --configuration-cache
+
       # Build time is a budget, not a surprise. The baseline is per context (a runner is not a
       # laptop) and travels between runs in the cache, so the first run records one and every
       # later run fails when the same two commands are 25% slower (scripts/buildtime.sh).
