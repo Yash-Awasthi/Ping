@@ -46,6 +46,7 @@ class ExchangeEngineTest {
         card: String = """{"name":"User $id"}""",
         saveDelayMs: Long = 0,
         windowMs: Long = 30_000,
+        budget: AttemptBudget = AttemptBudget.None,
     ): Peer {
         val exec = Executors.newSingleThreadExecutor().also { executors += it }
         val scope = CoroutineScope(SupervisorJob() + exec.asCoroutineDispatcher())
@@ -62,6 +63,7 @@ class ExchangeEngineTest {
                 },
                 onStop = { p.stopped.set(true) },
                 windowMs = windowMs,
+                budget = budget,
             )
         p = Peer(engine, scope)
         return p
@@ -169,6 +171,53 @@ class ExchangeEngineTest {
         val partner = peer("b").go()
         await("the restarted search swaps") { again.state == State.COMPLETED && partner.state == State.COMPLETED }
     }
+
+    @Test
+    fun `a budget spent before the process died is not handed out again`() {
+        // The in-memory counter alone is not a budget: force-stop and restart used to mean three
+        // fresh guesses. With a store, the new engine starts spent and refuses without searching.
+        val store = countedBudget()
+        val first = peer("a", budget = store).go()
+        first.spend(ExchangeEngine.MAX_ATTEMPTS)
+        await("first search gave up") { first.state == State.NO_MATCH }
+        assertEquals(ExchangeEngine.MAX_ATTEMPTS, store.failures(now()))
+
+        // Process death: a brand new engine, the same store.
+        val again = peer("a", budget = store)
+        again.engine.scan()
+        again.engine.begin(code)
+        await("refused without searching") { again.state == State.NO_MATCH }
+        assertEquals(ExchangeEngine.MAX_ATTEMPTS, again.engine.failures)
+        assertTrue(again.stopped.get(), "it must not keep the radio open")
+    }
+
+    @Test
+    fun `a completed swap gives the budget back`() {
+        val store = countedBudget()
+        val a = peer("a", budget = store).go()
+        a.spend(1)
+        val b = peer("b", budget = store).go()
+        await("the swap completes") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+        assertEquals(0, store.failures(now()), "a real match resets the phone-wide budget")
+    }
+
+    /** An [AttemptBudget] double with a settable clock, standing in for the prefs-backed one. */
+    private fun countedBudget(): AttemptBudget =
+        object : AttemptBudget {
+            var count = 0
+
+            override fun failures(nowMs: Long) = count
+
+            override fun record(nowMs: Long) {
+                count++
+            }
+
+            override fun clear() {
+                count = 0
+            }
+        }
+
+    private fun now() = System.currentTimeMillis()
 
     @Test
     fun `a share that beats our onConnected is still used`() {

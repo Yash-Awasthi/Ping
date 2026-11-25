@@ -43,6 +43,8 @@ class ExchangeEngine(
     private val onStop: () -> Unit,
     val session: MutableStateFlow<ExchangeSession?> = MutableStateFlow(null),
     private val windowMs: Long = WINDOW_MS,
+    /** Guesses already spent, remembered across process death; see [AttemptBudget]. */
+    private val budget: AttemptBudget = AttemptBudget.None,
 ) {
     /** Null until the gesture locks; callbacks only buffer endpoints before that. */
     private var gestureCode: String? = null
@@ -58,7 +60,7 @@ class ExchangeEngine(
     /** Endpoints that failed the exchange this session; never retried. */
     private val tried = HashSet<String>()
 
-    @Volatile internal var failures = 0
+    @Volatile internal var failures = budget.failures(System.currentTimeMillis())
         private set
 
     /** Per-session suffix: keeps the advertisement unique and the initiator tie-break fair. */
@@ -127,6 +129,13 @@ class ExchangeEngine(
                 return@launch
             }
             gestureCode = code
+            // A budget spent before the process died must not hand out three fresh guesses.
+            if (failures >= MAX_ATTEMPTS) {
+                Timber.i("Gesture budget already spent (%d failures); not searching", failures)
+                publish(ExchangeSession(code, State.NO_MATCH, reason = Reason.GESTURE_MISMATCH))
+                shutdown()
+                return@launch
+            }
             // The advertised name is readable by any scanner in range, so it carries the
             // token rather than the code, and never the user's display name.
             localName = Pairing.advertisement(code, sessionNonce)
@@ -424,6 +433,8 @@ class ExchangeEngine(
                     runCatching { saveContact(contact) }
                         .onSuccess { c ->
                             Timber.i("Saved contact: %s", c.displayName)
+                            // The person matched, so the phone-wide budget resets.
+                            budget.clear()
                             update { it.copy(state = State.COMPLETED, receivedContact = c) }
                         }.onFailure { Timber.e(it, "Could not save the contact") }
                         .isSuccess
@@ -468,6 +479,7 @@ class ExchangeEngine(
         if (endpointId != connectedEndpoint || stopped) return
         tried += endpointId
         failures++
+        budget.record(System.currentTimeMillis())
         connectedEndpoint = null
         attempt = Pairing.Attempt(generator)
         earlyShares.clear()

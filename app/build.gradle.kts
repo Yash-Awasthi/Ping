@@ -462,6 +462,9 @@ tasks.register("resolveAndLockAll") {
 tasks.register("verifyNoInternet") {
     description = "Fails when a packaged APK asks for android.permission.INTERNET."
     inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    // The APKs are packageDebug/packageRelease outputs: say so, or Gradle 9.9 fails the build on an
+    // implicit dependency between this check and the packaging it reads.
+    dependsOn("assembleDebug", "assembleRelease")
     doLast {
         // Everything the action needs comes from `inputs` and literals: a closure over a script
         // object would break the configuration cache, which every CI step runs with.
@@ -504,6 +507,9 @@ tasks.register("verifyNoInternet") {
 tasks.register("verifyNoNetworkCode") {
     description = "Fails when a packaged APK carries a network client or the app's own code uses one."
     inputs.files(listOf("debug", "release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    // The APKs are packageDebug/packageRelease outputs: say so, or Gradle 9.9 fails the build on an
+    // implicit dependency between this check and the packaging it reads.
+    dependsOn("assembleDebug", "assembleRelease")
     // A Directory provider, not a raw File: it is configuration-cache safe and still an input.
     val sourceRoot = layout.projectDirectory.dir("src/main/java")
     inputs.dir(sourceRoot)
@@ -588,6 +594,7 @@ tasks.register("verifyNoNetworkCode") {
 tasks.register("verifyR8Keeps") {
     description = "Fails when R8 stripped a class the gesture pipeline loads."
     inputs.files(listOf("release").map { layout.buildDirectory.dir("outputs/apk/$it") })
+    dependsOn("assembleRelease")
     doLast {
         // Type descriptors, as the DEX string pool stores them; the trailing semicolon keeps this
         // from matching a mention in a different class's constant pool.

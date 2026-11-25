@@ -452,11 +452,27 @@ design constraint.
 
 ### M5.2 Security depth
 
-- [ ] Written threat model: passive eavesdropper, active relay, offline guess, shoulder-surf, malicious peer in a room, stolen phone with a backup file. `[D]`
-- [ ] Quantify the PAKE search space honestly (one gesture ≈ a few hundred values) and state the mitigation (three attempts, local-only, optional two-gesture password) in `README`. `[D]`
-- [ ] Attempt counter persistence across process death; test that a kill mid-swap does not reset the budget. `[D]`
-- [ ] Replay protection: prove an old handshake cannot be replayed; add a nonce test. `[D]`
-- [ ] Backup file format: versioned header, KDF parameters stored, and a documented recovery story if the passphrase is lost (there is none — say so). `[D]`
+- [x] Written threat model: passive eavesdropper, active relay, offline guess, shoulder-surf, malicious peer in a room, stolen phone with a backup file. `[D]`
+    - New `docs/threat-model.md`: assets, then each adversary as *what it sees → what stops it → what is left over → the test that would fail if it stopped*. Eight adversaries, including two the list did not name (a hostile dependency that phones home, and a stranger reading a roll-call screen). It ends with a plain "what Ping does not defend against" list — rooted phone, camera at the user, a malicious *document* inside a room, traffic analysis, and a user who approves the wrong name.
+    - Every claim names code (`Pake.context`, `RoomProtocol.safeName`, `RoomFiles.downloadFile`, `RoomProtocol.MAX_GUESTS`, `ITERATION_RANGE`) and the test that pins it; `MAX_GUESSES`/`MAX_ATTEMPTS` are stated with their real values.
+    - verified-here: `grep -n "MAX_GUESTS\|safeName\|PairingTest" docs/threat-model.md` → all resolve to real symbols; the referenced tests exist and are green (318 unit tests).
+- [x] Quantify the PAKE search space honestly (one gesture ≈ a few hundred values) and state the mitigation (three attempts, local-only, optional two-gesture password) in `README`. `[D]`
+    - `README` security section now says the uncomfortable part first: *a gesture is a pose, not a password — a few hundred reachable codes*, and Ping "does not pretend otherwise". What makes it acceptable is offline attack being structurally impossible (gesture → generator, fresh scalars, ISK bound to link token + transcript), so a recording is one online guess per connection, and online guesses are budgeted (3 peers, 5 knocks, 30 s window). Then the honest bottom line: the human confirm is the real lock, and a two-gesture sequence (`GestureFingerprint.sequenceCode`) squares the space.
+    - verified-here: `sed -n '/How big is the guess space/,+10p' README.md` → the block is there, links `docs/threat-model.md`.
+- [x] Attempt counter persistence across process death; test that a kill mid-swap does not reset the budget. `[D]`
+    - Real gap closed: `ExchangeEngine.failures` lived only in memory, so force-stopping Ping handed the next launch three fresh guesses — the "three attempts" claim was three *per process*. New `AttemptBudget` interface + `PrefsAttemptBudget` (count + first-failure time in `ping_attempts`, 10-minute cooldown, clock going backwards treated as expired) is injected into the engine (`budget` ctor param, default `AttemptBudget.None`) and wired in `NearbyExchangeService`.
+    - `begin()` now refuses before advertising when the stored budget is already spent (`NO_MATCH`/`GESTURE_MISMATCH`, radio shut down); every failure records, and a completed swap clears — the budget is spent on the person, not the phone. Existing behaviour is untouched for callers that pass no store, which is why the pre-existing test *a restarted search starts clean* still describes a bare engine while the new one describes the app.
+    - Tests: `ExchangeEngineTest` — *a budget spent before the process died is not handed out again* (new engine, same store → refuses, and does not keep the radio open), *a completed swap gives the budget back*; `AttemptBudgetTest` (Robolectric) — survives a restart, resets by cooldown not reinstall, a backwards clock does not inflate it, `clear()` twice is fine.
+    - Room path: a room's identity dies with the process, so there is nothing to persist per room; `docs/threat-model.md` says so instead of pretending otherwise.
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.service.AttemptBudgetTest --tests com.ping.app.service.ExchangeEngineTest` → 6+new, 0 failures; full gate green.
+- [x] Replay protection: prove an old handshake cannot be replayed; add a nonce test. `[D]`
+    - `PakeTest` gained *a recorded handshake cannot be replayed onto a new link*: a handshake recorded on one link, with its shares and tags, cannot confirm on a fresh link (different token), because the token is part of the ISK salt. The positive control (same link → tags verify) is the test above it, so the negative is not vacuous.
+    - The `sessionNonce` in the advertisement already keeps two searches from looking identical (`PairingTest`, *same gesture on two phones matches even with different nonces*), and `PakeTest` *fresh scalars give fresh shares and keys* pins the nonce half of the same property.
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.utils.PakeTest` → 13 tests, 0 failures.
+- [x] Backup file format: versioned header, KDF parameters stored, and a documented recovery story if the passphrase is lost (there is none — say so). `[D]`
+    - The format already carried what this asked for, and the tests already pinned it: `PINGSEAL` magic + `SEALED_VERSION` + 16-byte salt + big-endian iteration count, authenticated as AAD; JSON side carries `BACKUP_VERSION`; a crafted iteration count outside 100 000…5 000 000 is refused (`ContactBackupTest`: version, tamper, foreign/newer, wrong passphrase).
+    - What was missing was the story, so it is now explicit in `README` and `docs/threat-model.md`: **no recovery code, no escrow, no reset link — if the passphrase is lost the file is lost**, because each of those would be a second way in.
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.data.ContactBackupTest` green; `grep -n "if the passphrase is lost" README.md docs/threat-model.md` → both.
 
 ### M5.3 Radio and lifecycle
 
