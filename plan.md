@@ -512,7 +512,9 @@ design constraint.
 Method: `design-ux` §1/§5 — screenshot each screen at 360/412/768 dp, measure,
 three candidate fixes per problem, score, implement, re-shoot.
 
-- [ ] Baseline screenshots for the five main screens into `docs/screenshots/before/`. `[D]`
+- [x] Baseline screenshots for the five main screens into `docs/screenshots/before/`. `[D]`
+    - Five PNGs, one per main screen (home, contacts, profile, exchange, practice), byte copies of the Roborazzi baselines that CI already gates, plus `scripts/baselines.sh` to refresh them and a README that names the render config and the commit. The exchange shot is its permission-denied first state and the practice shot its initial state, so they document what a user sees before choosing anything.
+    - verified-here: `./gradlew :app:verifyRoborazziDebug` -> 5/5 screenshots compared with `pixelDifferences=0` (all `changed:false`); `bash scripts/baselines.sh` -> 5 copies, `sha256sum` equal for all five pairs.
 - [x] One Compose theme with tokens (spacing, type, colour, radius, motion); no raw `Color(0x…)` outside it. `[D]`
   - verified-here: ./gradlew :app:assembleDebug --rerun-tasks -> BUILD SUCCESSFUL, 45 tasks executed; ./gradlew ktlintCheck --rerun-tasks -> BUILD SUCCESSFUL, 19 tasks executed; ./gradlew :app:testDebugUnitTest --rerun-tasks -> BUILD SUCCESSFUL, suites=42 tests=356 failures=0
 - [ ] Every screen has loading, empty, error and permission-denied states. `[D]`
