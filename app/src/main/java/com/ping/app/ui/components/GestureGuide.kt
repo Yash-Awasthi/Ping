@@ -1,5 +1,6 @@
 package com.ping.app.ui.components
 
+import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.viewfinder.core.ImplementationMode
@@ -18,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -35,12 +37,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.ping.app.R
 import com.ping.app.auth.CustomGesture
-import com.ping.app.auth.GestureNames
+import com.ping.app.auth.GestureLibrary
+import com.ping.app.auth.PoseKind
 
 /** A button that opens the list of gestures Ping can tell apart. */
 @Composable
 fun GestureGuideButton(modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf<PoseKind?>(null) }
     TextButton(onClick = { open = true }, modifier = modifier) {
         Text(stringResource(R.string.gesture_guide_button))
     }
@@ -58,7 +62,25 @@ fun GestureGuideButton(modifier: Modifier = Modifier) {
                             modifier = Modifier.padding(bottom = 8.dp),
                         )
                     }
-                    items(GestureNames.guide) { entry ->
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                FilterChip(
+                                    selected = filter == null,
+                                    onClick = { filter = null },
+                                    label = { Text(stringResource(R.string.pose_filter_all)) },
+                                )
+                            }
+                            items(PoseKind.entries) { kind ->
+                                FilterChip(
+                                    selected = filter == kind,
+                                    onClick = { filter = kind },
+                                    label = { Text(stringResource(kind.label)) },
+                                )
+                            }
+                        }
+                    }
+                    items(GestureLibrary.browse(filter), key = { it.id }) { pose ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier =
@@ -67,12 +89,12 @@ fun GestureGuideButton(modifier: Modifier = Modifier) {
                                     .padding(vertical = 6.dp),
                         ) {
                             Text(
-                                entry.emoji,
+                                pose.emoji,
                                 style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.width(96.dp),
+                                modifier = Modifier.width(56.dp),
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(stringResource(entry.name), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(pose.name), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -83,6 +105,16 @@ fun GestureGuideButton(modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** What each filter chip says; the library itself only knows the kind. */
+@get:StringRes
+private val PoseKind.label: Int
+    get() =
+        when (this) {
+            PoseKind.ONE_HAND -> R.string.pose_filter_one_hand
+            PoseKind.TWO_HAND -> R.string.pose_filter_two_hand
+            PoseKind.MOTION -> R.string.pose_filter_motion
+        }
 
 /** The user's saved gestures as chips; tapping one hands its code to [onPick]. Shows nothing when none are saved. */
 @Composable
