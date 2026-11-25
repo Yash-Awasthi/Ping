@@ -71,6 +71,10 @@ jobs:
       - name: assemble release
         run: ./gradlew assembleRelease --no-daemon --configuration-cache
 
+      # The privacy claim, checked on the artefacts: no packaged APK may ask for INTERNET.
+      - name: no internet permission
+        run: ./gradlew verifyNoInternet --no-daemon --configuration-cache
+
       # Build time is a budget, not a surprise. The baseline is per context (a runner is not a
       # laptop) and travels between runs in the cache, so the first run records one and every
       # later run fails when the same two commands are 25% slower (scripts/buildtime.sh).
