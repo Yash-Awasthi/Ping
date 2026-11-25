@@ -1481,15 +1481,18 @@ class RoomHub
                                 (it.isDirectory || it.mkdirs())
                         }
                         ?: root
-                val taken =
-                    dir
-                        .list()
-                        ?.map { it.removeSuffix(".part") }
-                        ?.toSet()
-                        .orEmpty()
+                val files = dir.list().orEmpty().toSet()
+                val taken = files.map { it.removeSuffix(".part") }.toSet()
+                // An unfinished transfer of this exact name resumes where it stopped, even after the
+                // app was restarted: the part file is the record of it. Only a transfer this session is
+                // already using is off limits, and only a finished file with that name forces a new one.
+                val adopted = RoomProtocol.safeName(name)
+                val inUse = partials.values.mapTo(HashSet()) { partOf(it).canonicalPath }
+                val part = File(dir, "$adopted.part")
+                if (adopted !in files && part.isFile && part.canonicalPath !in inUse) return File(dir, adopted)
                 File(
                     dir,
-                    RoomProtocol.uniqueName(RoomProtocol.safeName(name), taken),
+                    RoomProtocol.uniqueName(adopted, taken),
                 ).also { partOf(it).createNewFile() }
             }
 
