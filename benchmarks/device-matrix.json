@@ -1,0 +1,13 @@
+{
+  "why": "Ping promises the same behaviour on every phone that can run Nearby Connections: API 26 to 37, both ARM ABIs. This file is the promise; scripts/matrix.sh turns it into evidence on whatever machine runs it.",
+  "levels": [26, 28, 31, 33, 34, 36, 37],
+  "abis": ["arm64-v8a", "armeabi-v7a"],
+  "oems": ["Google (Pixel)", "Samsung One UI", "Xiaomi HyperOS"],
+  "notes": [
+    "API 26 is minSdk: BLE peripheral mode and Nearby Connections are the floor.",
+    "API 31 is where BLUETOOTH_SCAN/ADVERTISE/CONNECT replace legacy BLUETOOTH, and where foreground services need a type.",
+    "API 33 is where NEARBY_WIFI_DEVICES replaces the location permissions.",
+    "API 34/36/37 cover the current permission-review and foreground-service tightening.",
+    "x86 is not a supported ABI: MediaPipe ships no x86 native library, so the APK contains ARM only."
+  ]
+}

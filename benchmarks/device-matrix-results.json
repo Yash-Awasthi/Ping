@@ -1,0 +1,16 @@
+{
+  "runs": [
+    {
+      "level": 34,
+      "result": "pass",
+      "seconds": 67,
+      "measured": "2026-11-25"
+    },
+    {
+      "level": 36,
+      "result": "pass",
+      "seconds": 43,
+      "measured": "2026-11-25"
+    }
+  ]
+}
