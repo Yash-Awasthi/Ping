@@ -571,7 +571,8 @@ report.
 **Done when:** a receiving path exists and a runbook says what to check first.
 
 - **m6.3.1 Disclosure**
-  - [ ] Security disclosure path (`SECURITY.md`): how to report a pairing or crypto issue, response time, and a supported-version window. `[E]`
+  - [x] Security disclosure path (`SECURITY.md`): how to report a pairing or crypto issue, response time, and a supported-version window. `[E]`
+    - verified-here: test -f SECURITY.md; docs paths exist; non-ASCII grep empty -> pass; :app:assembleDebug + :app:testDebugUnitTest -> BUILD SUCCESSFUL 356 tests 0 failures
 - **m6.3.2 Support**
   - [x] Support runbook: how a user exports a diagnostic log (local only), what it contains, and what to check first. `[E]`
     - verified-here: ./gradlew :app:assembleDebug + :app:testDebugUnitTest -> BUILD SUCCESSFUL; suite 356 tests 0 failures; DiagnosticsTest 4/4; no socket or INTERNET code added
