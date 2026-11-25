@@ -477,7 +477,12 @@ design constraint.
 ### M5.3 Radio and lifecycle
 
 - [ ] Measure BLE connect, discover and swap time on three phone models; publish medians. `[D]`
-- [ ] Wi-Fi Direct vs BLE selection: document the rule and test the fallback when Wi-Fi Direct is unavailable. `[D]`
+- [x] Wi-Fi Direct vs BLE selection: document the rule and test the fallback when Wi-Fi Direct is unavailable. `[D]`
+    - The rule was a lambda inside a Hilt provider, so it was untestable and unwritten. It is now `chooseTransport(sdkInt, playServices)` returning a `TransportKind`: Play Services → Nearby Connections (which itself prefers Wi-Fi Direct and downgrades to Bluetooth when the peer cannot do it); no Play Services and API 29+ → Ping's own BLE L2CAP link; no Play Services and API 26–28 → **none**, because L2CAP channels arrived in API 29. `TransportModule` maps that to a concrete transport and still binds one for `NONE` so the app starts and the screens fail closed.
+    - New `docs/transport.md` says plainly what Ping can and cannot control: there is no "Wi-Fi Direct only" switch in the Nearby API, so the app does not detect "Wi-Fi Direct unavailable" — Nearby handles it, and the app's own fallback is the L2CAP link when Play Services is missing. It also says a room on such a phone is slower, not broken.
+    - Tests: `TransportChoiceTest` — the table above across API 26/28/29/31/34/37, plus the exact API 29 boundary (`28` without Play Services is `NONE`, `29` is `BLE_L2CAP`).
+    - verified-here: `./gradlew testDebugUnitTest --tests com.ping.app.di.TransportChoiceTest` → 4 tests, 0 failures; `ktlintCheck` green.
+    - Not verified here: an actual transfer over each path. The L2CAP path needs two API 29+ phones without Play Services and the Nearby path needs two phones; both stay in the M5 device list.
 - [ ] Foreground-service notification content and stop paths; assert no orphaned service after a swap or room ends. `[D]`
 - [ ] Doze and battery-saver behaviour during a 10-minute roll call; assert the scan survives. `[D]`
 - [x] Recovery when the camera is revoked mid-swap: state, message, and a clean retry. `[D]`
