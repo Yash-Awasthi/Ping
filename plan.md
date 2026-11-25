@@ -446,7 +446,8 @@ design constraint.
 ### M4.5 Platform reach
 
 - [ ] Foldable and tablet layouts for the grid, roll call and room screens. `[W]`
-- [ ] Localisation scaffolding (English only today) with all strings in resources; add one language end to end as proof. `[W]`
+- [x] Localisation scaffolding (English only today) with all strings in resources; add one language end to end as proof. `[W]`
+    - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*LocalisationTest'` -> 4 tests, 0 failures
 - [ ] Wear OS companion limited to "check in" for roll call over BLE; no new permissions beyond BLE. `[W]`
 - [ ] Home-screen widget or quick-settings tile that opens the swap screen or starts a roll-call session. `[W]`
 
