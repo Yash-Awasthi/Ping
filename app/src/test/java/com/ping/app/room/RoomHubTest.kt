@@ -1076,12 +1076,40 @@ class RoomHubTest {
             ms = 30_000,
             detail = {
                 "guest=${guest.state.value} host=${host.state.value} " +
-                    "knocks=${air.knocks("g")} types=${air.types("g", "h")}"
+                    "knocks=${air.knocks("g")} types=${air.types("g", "h")} connects=${air.connects.toMap()}"
             },
         ) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
         assertEquals(2, air.knocks("g").count { it == "h" })
         // The timeout that caused the retry was a slow link, not a wrong gesture: the room is ours.
         assertFalse(guest.state.value.gestureMismatch, "a stalled handshake is not a different gesture")
+    }
+
+    @Test
+    fun `a disconnect that arrives after the retry does not cost the guest its place`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        // Short enough to retry quickly, long enough that the retry's own handshake is not the thing
+        // being timed.
+        guest.verifyMs = 600
+        host.verifyMs = 60_000
+        hostOpen(host, "FBB9")
+        // The first share is lost, so the guest hangs up and dials again — and the host learns about
+        // that hang-up only afterwards. A late teardown must not overwrite the state of the new
+        // connection: it used to wipe the link token the fresh handshake was about to use, which
+        // made the two ends derive different keys and the guest report a different gesture for the
+        // right room.
+        air.dropOnce("h", RoomProtocol.T_SHARE)
+        air.holdNextDisconnect("g")
+        guest.join("FBB9")
+        await(
+            "guest gets in anyway",
+            ms = 30_000,
+            detail = {
+                "guest=${guest.state.value} host=${host.state.value} " +
+                    "knocks=${air.knocks("g")} types=${air.types("g", "h")} connects=${air.connects.toMap()}"
+            },
+        ) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
+        assertFalse(guest.state.value.gestureMismatch, "a late teardown is not a wrong gesture")
     }
 
     @Test
@@ -1095,9 +1123,14 @@ class RoomHubTest {
         // that one tag says nothing about the gesture: the room is right and the link was slow.
         air.dropOnce("h", RoomProtocol.T_CONFIRM)
         guest.join("FBB8")
-        await("guest is waiting at the room", ms = 30_000) {
-            guest.state.value.phase == RoomPhase.WAITING_APPROVAL
-        }
+        await(
+            "guest is waiting at the room",
+            ms = 30_000,
+            detail = {
+                "guest=${guest.state.value} host=${host.state.value} " +
+                    "knocks=${air.knocks("g")} types=${air.types("g", "h")} connects=${air.connects.toMap()}"
+            },
+        ) { guest.state.value.phase == RoomPhase.WAITING_APPROVAL }
         assertFalse(guest.state.value.gestureMismatch, "a missing tag is not a wrong gesture")
         assertEquals(RoomPhase.WAITING_APPROVAL, guest.state.value.phase)
     }
@@ -1441,11 +1474,14 @@ private class CutAfter(
 }
 
 /** In-memory stand-in for the radio: endpoint ids are the names passed to [endpoint]. */
-private class FakeAir {
+internal class FakeAir {
     private val nodes = mutableMapOf<String, Node>()
     private val frames: MutableList<Triple<String, String, ByteArray>> = Collections.synchronizedList(mutableListOf())
 
     @Volatile var largestFrame = 0
+
+    /** Debug only: how many connections were delivered per `from<-to`, to explain a repeat handshake. */
+    val connects: MutableMap<String, Int> = Collections.synchronizedMap(mutableMapOf())
 
     /** Bodies of the [type] frames [from] sent [to], in order. */
     fun texts(
@@ -1481,6 +1517,14 @@ private class FakeAir {
         nodes.getValue(id).droppedOnce += type
     }
 
+    /**
+     * [id]'s next hang-up reaches the peer only after a pause, the way a real disconnect callback can
+     * arrive once the peer has already dialled again.
+     */
+    fun holdNextDisconnect(id: String) {
+        nodes.getValue(id).holdDisconnect = true
+    }
+
     /** [id]'s streams fail to start, as a link that just dropped would. */
     fun knocks(id: String): List<String> = nodes.getValue(id).knocked.toList()
 
@@ -1514,6 +1558,8 @@ private class FakeAir {
         val droppedOnce: MutableSet<Byte> = Collections.synchronizedSet(mutableSetOf())
 
         @Volatile var streamsFail = false
+
+        @Volatile var holdDisconnect = false
         val knocked: MutableList<String> = Collections.synchronizedList(mutableListOf())
 
         var advertised: String? = null
@@ -1560,6 +1606,7 @@ private class FakeAir {
                 accepted += endpointId
                 val peer = nodes[endpointId] ?: return
                 if (id in peer.accepted) {
+                    connects.merge("$id<-$endpointId", 1, Int::plus)
                     onConnected?.invoke(endpointId, names[endpointId].orEmpty(), false)
                     peer.onConnected?.invoke(id, peer.names[id].orEmpty(), true)
                 }
@@ -1595,7 +1642,16 @@ private class FakeAir {
                 accepted -= endpointId
                 nodes[endpointId]?.accepted?.remove(id)
             }
-            nodes[endpointId]?.onDisconnected?.invoke(id)
+            val peer = nodes[endpointId] ?: return
+            if (holdDisconnect) {
+                holdDisconnect = false
+                Thread {
+                    Thread.sleep(150)
+                    peer.onDisconnected?.invoke(id)
+                }.start()
+            } else {
+                peer.onDisconnected?.invoke(id)
+            }
         }
 
         override fun stopAdvertising() {
