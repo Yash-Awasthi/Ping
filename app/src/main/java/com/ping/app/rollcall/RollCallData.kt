@@ -126,6 +126,10 @@ interface RollCallDao {
     @Query("SELECT * FROM attendance WHERE sessionId = :sessionId")
     suspend fun attendance(sessionId: String): List<Attendance>
 
+    /** Every mark ever taken, for the per-student attendance trend. */
+    @Query("SELECT * FROM attendance")
+    fun observeAllAttendance(): Flow<List<Attendance>>
+
     /** First sighting wins; later sightings of the same student change nothing. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun mark(attendance: Attendance)

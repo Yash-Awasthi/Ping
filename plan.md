@@ -433,7 +433,8 @@ design constraint.
 
 - [x] Late/absent marking from the seat grid with one tap, exported in the same CSV. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.*` -> RollCallTest 12 tests + RollCallProtocolTest 6, 0 failures (was 8 + 6). A seat tap now cycles missing -> present -> late -> missing; late keeps the first seen time, draws in the warning colour, is announced as late, and the CSV status column reads `late`. `ktlintCheck` reports nothing in rollcall; its remaining 53 findings are already at HEAD in other packages.
-- [ ] Session comparison: attendance trend across sessions per student and per class. `[W]`
+- [x] Session comparison: attendance trend across sessions per student and per class. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.*` -> 23 tests, 0 failures (RollCallTrendTest 5 of them new). The setup screen has a class card with one bar per session, oldest first, and the percentage-point change on the session before; every student row says how many of the last eight sessions they answered. `ktlintCheck` has no finding in rollcall.
 - [ ] Seating plan import (rows × columns or a named layout) so the grid matches the room. `[W]`
 - [x] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.RollCallTest` -> 10 tests, 0 failures (was 8). A teacher tick writes `Attendance.FLAG_MANUAL`, the CSV note column reads `manual`, unticking removes the mark, and a manual tick never overwrites a check-in that already landed.

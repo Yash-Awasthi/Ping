@@ -344,6 +344,8 @@ private class FakeDao : RollCallDao {
 
     override suspend fun attendance(sessionId: String) = marks.values.filter { it.sessionId == sessionId }
 
+    override fun observeAllAttendance(): Flow<List<Attendance>> = MutableStateFlow(marks.values.toList())
+
     override suspend fun mark(attendance: Attendance) {
         marks.putIfAbsent(attendance.sessionId to attendance.roll, attendance)
     }
