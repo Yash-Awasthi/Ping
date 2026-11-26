@@ -83,6 +83,10 @@ internal class RoomTransfers(
     /** Streams being read per file; a result only counts while its stream is still the one listed. */
     private val inflight = ConcurrentHashMap<String, InputStream>()
 
+    /** Per file: the digest a finished receive verified, and whether its stream ended with the wrong one. */
+    private val shaOf = ConcurrentHashMap<String, String>()
+    private val badDigest: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
     internal var idleMs = IDLE_MS
     internal var relayCap = RELAY_CAP
 
@@ -294,6 +298,7 @@ internal class RoomTransfers(
                         Outcome.CUT -> failTransfer(gid)
                         Outcome.BAD ->
                             if (offset > 0 && restarted.add(gid)) {
+                                badDigest -= gid // A stale prefix is the likely cause; one clean run decides.
                                 fetch(file)
                             } else {
                                 partials.remove(gid)
@@ -342,6 +347,7 @@ internal class RoomTransfers(
                                 !relay[gid].isNullOrEmpty() &&
                                 restarted.add(gid)
                             ) {
+                                badDigest -= gid
                                 push(file)
                             } else {
                                 relayFailed(gid)
@@ -413,15 +419,20 @@ internal class RoomTransfers(
                         }
                     }
                 }
+                val computed = digest.digest()
                 when {
                     count < size || e != host.epoch() -> Outcome.CUT
-                    !RoomProtocol.trailerMatches(input, digest.digest()) -> Outcome.BAD
+                    !RoomProtocol.trailerMatches(input, computed) -> {
+                        badDigest += gid
+                        Outcome.BAD
+                    }
                     else -> {
                         if (growing != null) {
                             growing.move()
                         } else {
                             Files.move(part.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING)
                         }
+                        shaOf[gid] = RoomProtocol.hex(computed)
                         Outcome.DONE
                     }
                 }
@@ -462,7 +473,8 @@ internal class RoomTransfers(
             }
         wanted -= gid
         restarted -= gid
-        host.setTransfer(gid, Transfer(Transfer.Status.DONE, dest.length(), dest.length(), dest.path))
+        val sha = shaOf[gid].orEmpty()
+        host.setTransfer(gid, Transfer(Transfer.Status.DONE, dest.length(), dest.length(), dest.path, sha256 = sha))
         scope.launch { pump() }
     }
 
@@ -489,7 +501,8 @@ internal class RoomTransfers(
                 .manifest.files
                 .firstOrNull { it.id == gid }
                 ?.size ?: 0
-        host.setTransfer(gid, Transfer(Transfer.Status.FAILED, keptBytes(gid), total))
+        val mismatch = badDigest.remove(gid) != null
+        host.setTransfer(gid, Transfer(Transfer.Status.FAILED, keptBytes(gid), total, mismatch = mismatch))
         scope.launch { pump() }
     }
 
@@ -533,6 +546,8 @@ internal class RoomTransfers(
         inflight.values.forEach { runCatching { it.close() } }
         inflight.clear()
         lastBytes.clear()
+        shaOf.clear()
+        badDigest.clear()
         partials.values.forEach { partOf(it).delete() }
         partials.clear()
         restarted.clear()

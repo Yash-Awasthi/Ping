@@ -5,4 +5,7 @@
     <string name="room_notes">Notes</string>
     <string name="room_note_paste">Paste clipboard</string>
     <string name="room_note_unusable">The clipboard is empty or too long for a note.</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 unknown</string>
+    <string name="room_sha_mismatch">Checksum mismatch: the file did not arrive intact. Download it again.</string>
 </resources>

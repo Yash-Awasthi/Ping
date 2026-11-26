@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.SequenceInputStream
 
 class RoomProtocolTest {
@@ -275,5 +277,39 @@ class RoomProtocolTest {
         assertFalse(RoomProtocol.trailerMatches(ByteArrayInputStream(sent, body.size, 32), digest))
         assertFalse(RoomProtocol.trailerMatches(ByteArrayInputStream(sent, body.size, 10), digest))
         assertFalse(RoomProtocol.trailerMatches(ByteArrayInputStream(sent + 0, body.size, 33), digest))
+    }
+
+    @Test
+    fun `the digest helper returns the known hex of abc and nothing when it cannot read`() {
+        assertEquals(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            RoomProtocol.digestHex(ByteArrayInputStream("abc".toByteArray())),
+        )
+        val broken =
+            object : InputStream() {
+                override fun read(): Int = throw IOException("gone")
+            }
+        assertEquals("", RoomProtocol.digestHex(broken))
+    }
+
+    @Test
+    fun `a sha256 survives the listing in both directions`() {
+        val hex = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        val m = RoomProtocol.merge("Host", listOf(FileMeta("f1", "a.txt", 3, "", hex)), emptyList())
+        assertEquals(hex, m.files.single().sha256)
+        assertEquals(hex, decodeManifest(RoomProtocol.manifestPages(m, 1).single())!!.files.single().sha256)
+
+        val metas = RoomProtocol.PageSet<FileMeta>()
+        val up = RoomProtocol.metaPages(listOf(FileMeta("f1", "a.txt", 3, "", hex)), 1)
+        assertEquals(hex, up.mapNotNull { metas.add(RoomProtocol.decodeMetaPage(it)!!) }.single().files.single().sha256)
+    }
+
+    @Test
+    fun `a peer's digest is kept only when it is 64 lowercase hex digits`() {
+        val json =
+            """[{"id":"a","name":"x","size":1,"sha256":"ABCDEF"},{"id":"b","name":"y","size":1,"sha256":"${"a".repeat(
+                64,
+            )}"},{"id":"c","name":"z","size":1}]"""
+        assertEquals(listOf("", "a".repeat(64), ""), decodeMetas(json).map { it.sha256 })
     }
 }

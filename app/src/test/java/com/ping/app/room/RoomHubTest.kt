@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,6 +22,7 @@ import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import java.security.MessageDigest
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
@@ -118,6 +120,71 @@ class RoomHubTest {
             true,
         )
         await("guest in room") { guest.state.value.phase == RoomPhase.IN_ROOM }
+    }
+
+    private fun RoomHub.shareBytes(
+        name: String,
+        content: ByteArray,
+        digest: String = "",
+    ) {
+        addShared(FileMeta("", name, content.size.toLong(), sha256 = digest)) { ByteArrayInputStream(content) }
+    }
+
+    @Test
+    fun `a finished download reports the digest the listing promised and verified`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        hostOpen(host, "F0B1")
+        val body = "host bytes".toByteArray()
+        val digest = RoomProtocol.hex(MessageDigest.getInstance("SHA-256").digest(body))
+        host.shareBytes("a.txt", body, digest)
+        guest.join("F0B1")
+        admitted(host, guest)
+        await("manifest") {
+            guest.state.value.manifest.files
+                .isNotEmpty()
+        }
+        val file = guest.state.value.manifest.files.single()
+        assertEquals(digest, file.sha256, "the owner's digest rides the listing")
+
+        guest.download(file.id)
+        await("download") {
+            guest.state.value.transfers[file.id]
+                ?.status == Transfer.Status.DONE
+        }
+        val done = guest.state.value.transfers.getValue(file.id)
+        assertEquals(digest, done.sha256)
+        assertFalse(done.mismatch)
+    }
+
+    @Test
+    fun `a stream whose trailer does not match fails the transfer and shows the mismatch`() {
+        val host = newHub("h", "Hana")
+        val guest = newHub("g", "Gus")
+        hostOpen(host, "F0B2")
+        val body = "hello".toByteArray()
+        // The bytes after the file are junk, so the trailer the receiver checks is wrong.
+        host.addShared(FileMeta("", "bad.bin", body.size.toLong())) {
+            ByteArrayInputStream(body + ByteArray(32))
+        }
+        guest.join("F0B2")
+        admitted(host, guest)
+        await("manifest") {
+            guest.state.value.manifest.files
+                .isNotEmpty()
+        }
+        val gid =
+            guest.state.value.manifest.files
+                .single()
+                .id
+        guest.download(gid)
+        await("failed") {
+            guest.state.value.transfers[gid]
+                ?.status == Transfer.Status.FAILED
+        }
+        val failed = guest.state.value.transfers.getValue(gid)
+        assertTrue(failed.mismatch)
+        assertNull(failed.path, "a mismatch hands out no path")
     }
 
     @Test

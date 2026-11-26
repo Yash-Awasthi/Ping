@@ -430,6 +430,28 @@ private fun RoomFileRow(
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
+            val digest = transfer?.takeIf { it.status == Transfer.Status.DONE }?.sha256.orEmpty()
+            Text(
+                text =
+                    when {
+                        digest.isNotEmpty() -> stringResource(R.string.room_file_sha, digest)
+                        file.sha256.isNotEmpty() ->
+                            stringResource(R.string.room_file_sha, file.sha256.take(12) + "...")
+                        else -> stringResource(R.string.room_file_sha_unknown)
+                    },
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (transfer?.mismatch == true) {
+                Text(
+                    stringResource(R.string.room_sha_mismatch),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
             if (transfer?.status == Transfer.Status.RECEIVING && transfer.total > 0) {
                 LinearProgressIndicator(
                     progress = { transfer.bytes.toFloat() / transfer.total },

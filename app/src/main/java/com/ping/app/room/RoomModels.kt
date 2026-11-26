@@ -41,6 +41,10 @@ data class Transfer(
     val startedAt: Long = 0,
     /** Bytes already on disk when this attempt started; a failed transfer with bytes can resume. */
     val from: Long = 0,
+    /** DONE: the SHA-256 verified while the bytes arrived, lowercase hex; "" when it was not computed. */
+    val sha256: String = "",
+    /** FAILED: the bytes did not match the checksum the sender sent, so they were thrown away. */
+    val mismatch: Boolean = false,
 ) {
     enum class Status { QUEUED, RECEIVING, DONE, FAILED }
 }
