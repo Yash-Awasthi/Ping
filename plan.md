@@ -443,7 +443,8 @@ design constraint.
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.*` -> 35 tests, 0 failures (SeatingTest adds 12). The session pane has an Import seating dialog that accepts `6x8`, `6 x 8`, `rows 6 cols 8`, labelled rows (`Front left|A1,A2`) or a pasted roll CSV, previews the parsed size and placed count, refuses bad input with a reason, and remembers the plan in app-private JSON across a restart. The grid then follows seat order, with unplaced rolls after it. `ktlintCheck` has no finding in the changed files.
 - [x] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.RollCallTest` -> 10 tests, 0 failures (was 8). A teacher tick writes `Attendance.FLAG_MANUAL`, the CSV note column reads `manual`, unticking removes the mark, and a manual tick never overwrites a check-in that already landed.
-- [ ] Roll call export to a printable PDF and a `.vcf`-independent CSV with a documented schema. `[W]`
+- [x] Roll call export to a printable PDF and a `.vcf`-independent CSV with a documented schema. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.*` -> 54 tests, 0 failures (RollCallExportTest 10 and RollCallPdfTest 9 are new). The session pane exports CSV or PDF through the system file picker. The CSV keeps its column order and is documented in `docs/rollcall-export.md` (types, absent/present/late, UTF-8, RFC 4180 quoting, formula guard); the PDF is a paginated A4 sheet written by a dependency-free PDF 1.4 writer, and its structure is asserted (header, EOF, Root/Count/Kids, every xref offset, escaping, empty and long rosters). `ktlintCheck` has no finding in the changed files.
 
 ### M4.4 File room
 

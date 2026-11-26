@@ -329,37 +329,7 @@ class RollCall internal constructor(
     suspend fun csv(
         sessionId: String,
         students: List<Student>,
-    ): String {
-        val marks = dao.attendance(sessionId).associateBy { it.roll }
-        val listed = students.mapTo(HashSet()) { it.roll }
-        val unlisted =
-            marks.keys
-                .filter { it !in listed }
-                .sorted()
-                .map { Student(it, it, "") }
-        val f = RollCallProtocol::csvField
-        val time = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-        return buildString {
-            append("roll,name,status,time,note\n")
-            (students + unlisted).forEach { st ->
-                val m = marks[st.roll]
-                append(
-                    listOf(
-                        st.roll,
-                        st.name,
-                        when {
-                            m == null -> "absent"
-                            m.flag == Attendance.FLAG_LATE -> "late"
-                            else -> "present"
-                        },
-                        m?.let { time.format(java.util.Date(it.seenAt)) }.orEmpty(),
-                        m?.flag.orEmpty(),
-                    ).joinToString(",") { f(it) },
-                )
-                append('\n')
-            }
-        }
-    }
+    ): String = RollCallExport.csv(students, dao.attendance(sessionId))
 
     internal companion object {
         const val KEY_DEVICE = "device"

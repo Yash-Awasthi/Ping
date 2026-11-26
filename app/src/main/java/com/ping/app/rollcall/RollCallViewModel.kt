@@ -1,9 +1,7 @@
 package com.ping.app.rollcall
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -29,7 +27,7 @@ class RollCallViewModel
     @Inject
     constructor(
         private val rollCall: RollCall,
-        dao: RollCallDao,
+        private val dao: RollCallDao,
         @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: Context,
     ) : ViewModel() {
 
@@ -175,25 +173,44 @@ class RollCallViewModel
             viewModelScope.launch { rollCall.deleteSession(id) }
         }
 
-        fun exportCsv(
-            context: Context,
+        private val _exported = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+        /** True when the last export wrote its file, false when the picked destination failed. */
+        val exported: SharedFlow<Boolean> = _exported
+
+        fun exportCsv(uri: Uri) =
+            export(uri) { id ->
+                RollCallExport.csv(students.value, dao.attendance(id)).toByteArray(Charsets.UTF_8)
+            }
+
+        fun exportPdf(
+            uri: Uri,
             label: String,
+            labels: RollCallPdf.Labels,
+        ) = export(uri) { id ->
+            val startedAt = dao.session(id)?.startedAt ?: System.currentTimeMillis()
+            val sheet = RollCallExport.sheet(label, startedAt, students.value, dao.attendance(id))
+            RollCallPdf.render(sheet, labels)
+        }
+
+        /** Builds the file off the main thread and writes it to the picker's URI; never throws out. */
+        private fun export(
+            uri: Uri,
+            body: suspend (String) -> ByteArray,
         ) {
-            val id = openSession.value ?: return
-            viewModelScope.launch {
-                runCatching {
-                    val dir = File(context.cacheDir, "export").apply { mkdirs() }
-                    val safe = label.filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "class" }
-                    val file = File(dir, "attendance-$safe.csv")
-                    file.writeText(rollCall.csv(id, students.value))
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-                    val send =
-                        Intent(Intent.ACTION_SEND)
-                            .setType("text/csv")
-                            .putExtra(Intent.EXTRA_STREAM, uri)
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, null))
-                }
+            val id = openSession.value
+            if (id == null) {
+                _exported.tryEmit(false)
+                return
+            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val ok =
+                    runCatching {
+                        val bytes = body(id)
+                        appContext.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                            ?: error("no output stream for $uri")
+                    }.isSuccess
+                _exported.tryEmit(ok)
             }
         }
     }
