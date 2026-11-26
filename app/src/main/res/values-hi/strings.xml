@@ -134,6 +134,7 @@
     <string name="room_retry">फिर कोशिश करें</string>
     <string name="room_resume">जारी रखें</string>
     <string name="room_receiving">मिल रहा है…</string>
+    <string name="room_sending">भेजा जा रहा है…</string>
     <string name="room_open_file">खोलें</string>
     <string name="notif_room">फ़ाइल रूम खुला है</string>
 
