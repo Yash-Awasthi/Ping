@@ -3,6 +3,7 @@ package com.ping.app.service
 
 import com.ping.app.R
 import com.ping.app.model.Contact
+import com.ping.app.model.ExchangeSession
 import com.ping.app.model.ExchangeSession.Reason
 import com.ping.app.model.ExchangeSession.State
 import kotlinx.coroutines.CoroutineScope
@@ -74,6 +75,12 @@ class ExchangeEngineTest {
         apply {
             engine.scan()
             engine.begin(gesture)
+        }
+
+    private fun Peer.hold() =
+        apply {
+            engine.scan()
+            engine.beginHold()
         }
 
     private fun await(
@@ -414,5 +421,27 @@ class ExchangeEngineTest {
         await("advertising stopped") { air.node("a").advertised == null }
         Thread.sleep(200)
         assertFalse(a.stopped.get())
+    }
+
+    @Test
+    fun `the weaker route cannot skip the confirmation`() {
+        val a = peer("a").hold()
+        val b = peer("b").hold()
+        await("linked") { a.state == State.CONNECTING && b.state == State.CONNECTING }
+        assertEquals(ExchangeSession.Route.HOLD, a.engine.session.value?.route)
+
+        // One person held; the other has not. Neither phone may release a key share yet.
+        a.engine.holdThisPhone(System.currentTimeMillis())
+        await("a recorded its hold") { a.engine.session.value?.holdThisPhone == true }
+        Thread.sleep(1_000)
+        assertTrue(ExchangeEngine.TYPE_SHARE !in air.types("a", "b"), "a share left before the other phone held")
+        assertTrue(ExchangeEngine.TYPE_SHARE !in air.types("b", "a"), "a share left before the other phone held")
+        assertTrue(a.saved.isEmpty() && b.saved.isEmpty())
+
+        // The second person holds: only now does either side release a share.
+        b.engine.holdThisPhone(System.currentTimeMillis())
+        await("both completed") { a.state == State.COMPLETED && b.state == State.COMPLETED }
+        assertEquals(listOf("User b"), a.saved.map { it.displayName })
+        assertEquals(listOf("User a"), b.saved.map { it.displayName })
     }
 }

@@ -20,6 +20,13 @@ data class ExchangeSession(
     val othersNearby: Int = 0,
     /** Protocol version of a phone in range this build cannot swap with; null when none such. */
     val peerProtocol: Int? = null,
+
+    /** The route that started this session; it never changes mid-session. */
+    val route: Route = Route.GESTURE,
+
+    /** Hold route only: this phone held, and the phone of the peer said its person held. */
+    val holdThisPhone: Boolean = false,
+    val holdOtherPhone: Boolean = false,
 ) {
     enum class State {
         /** Advertising our gesture code and scanning for a peer with the same one. */
@@ -50,5 +57,14 @@ data class ExchangeSession(
 
         /** Every peer tried within the attempt limit held a different gesture. */
         GESTURE_MISMATCH,
+    }
+
+    /**
+     * How the session was started. A hold session is always weaker: its code is public, so only
+     * the name on screen and a fresh hold on each phone protect it.
+     */
+    enum class Route {
+        GESTURE,
+        HOLD,
     }
 }
