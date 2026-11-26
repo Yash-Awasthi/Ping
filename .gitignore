@@ -4,6 +4,7 @@ local.properties
 .idea/
 .DS_Store
 build/
+baselineprofile/build/
 captures/
 .externalNativeBuild/
 .cxx/

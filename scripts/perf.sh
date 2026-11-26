@@ -11,8 +11,8 @@ cd "$repo_root"
 log=".tmp-logs/perf.log"
 mkdir -p .tmp-logs
 
-echo "==> running :benchmark:connectedBenchmarkAndroidTest (log: $log)"
-./gradlew :benchmark:connectedBenchmarkAndroidTest 2>&1 | tee "$log" | grep -E "^BUILD|^> Task :benchmark:connected|FAILED"
+echo "==> running :benchmark:connectedBenchmarkReleaseAndroidTest (log: $log)"
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest 2>&1 | tee "$log" | grep -E "^BUILD|^> Task :benchmark:connected|FAILED"
 
 if ! grep -q "^BUILD SUCCESSFUL" "$log"; then
   echo "benchmark run failed; see $log" >&2
@@ -48,7 +48,7 @@ const record = {
   $comment:
     "Macrobenchmark results. representative=false means the figures came from an emulator, whose CPU and disk are not a phone'"'"'s: use them as a trend, never as a budget.",
   recorded: new Date().toISOString().slice(0, 10),
-  command: "./gradlew :benchmark:connectedBenchmarkAndroidTest",
+  command: "./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest",
   device: {
     device: ctx.build.model,
     model: ctx.build.model,

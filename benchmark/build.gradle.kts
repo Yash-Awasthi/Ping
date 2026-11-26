@@ -26,7 +26,10 @@ android {
     }
 
     buildTypes {
-        create("benchmark") {
+        // The baselineprofile plugin already created app:benchmarkRelease for this purpose: release
+        // rules, a debug key so it installs without the release keystore, profileable, and no
+        // coverage instrumentation. Measuring any other variant would measure a different app.
+        create("benchmarkRelease") {
             isDebuggable = true
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("release")
