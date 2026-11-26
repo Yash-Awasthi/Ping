@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -127,8 +128,10 @@ fun ContactDetailScreen(
             Column(
                 modifier =
                     Modifier
-                        .fillMaxSize()
+                        .weight(1f)
+                        .fillMaxWidth()
                         .padding(24.dp)
+                        .testTag("contact-scroll")
                         .verticalScroll(rememberScrollState()),
             ) {
                 Column(
@@ -284,23 +287,27 @@ fun ContactDetailScreen(
                         Text(stringResource(R.string.action_share_vcard))
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        viewModel.deleteContact(c)
-                        onBack()
-                    },
-                    colors =
-                        ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Default.Delete, contentDescription = null)
-                    Text(" " + stringResource(R.string.action_delete))
-                }
+            // Delete is destructive and one-handed: pinned below the scroll, so a long card cannot
+            // put it past the fold.
+            OutlinedButton(
+                onClick = {
+                    viewModel.deleteContact(c)
+                    onBack()
+                },
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 24.dp)
+                        .testTag("contact-delete"),
+            ) {
+                Icon(Icons.Default.Delete, contentDescription = null)
+                Text(" " + stringResource(R.string.action_delete))
             }
         }
     }
