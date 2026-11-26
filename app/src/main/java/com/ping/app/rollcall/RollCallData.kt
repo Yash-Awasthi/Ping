@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 import androidx.room3.Dao
