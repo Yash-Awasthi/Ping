@@ -392,6 +392,16 @@ private fun ColumnScope.RoomContent(
                 }
             }
             items(state.notes) { note -> NoteRow(note) }
+            if (state.role == RoomRole.HOST) {
+                // The host carries every guest-to-guest file; the legs show in the order it pushed them.
+                val legs = state.transfers.filterValues { it.relayOrder > 0 }.toList().sortedBy { it.second.relayOrder }
+                if (legs.isNotEmpty()) {
+                    item { SectionLabel(stringResource(R.string.room_relay)) }
+                    items(legs, key = { "r" + it.first }) { (gid, transfer) ->
+                        RelayRow(state, gid, transfer)
+                    }
+                }
+            }
             item { SectionLabel(stringResource(R.string.room_in_room)) }
             if (others.isEmpty()) {
                 item { Text(stringResource(R.string.room_no_files), style = MaterialTheme.typography.bodyMedium) }
@@ -489,6 +499,62 @@ private fun RoomFileRow(
                         ),
                     )
                 }
+        }
+    }
+}
+
+@Composable
+private fun RelayRow(
+    state: RoomState,
+    gid: String,
+    transfer: Transfer,
+) {
+    val context = LocalContext.current
+    val file = state.manifest.files.firstOrNull { it.id == gid }
+    val name = file?.let { shownName(it.path, it.name) } ?: gid
+    PingCard(modifier = Modifier.padding(vertical = 4.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(
+                    R.string.room_relay_leg,
+                    name,
+                    transfer.relayFrom ?: "?",
+                    transfer.relayTo ?: "?",
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            when {
+                transfer.status == Transfer.Status.RECEIVING && transfer.total > 0 -> {
+                    LinearProgressIndicator(
+                        progress = { transfer.bytes.toFloat() / transfer.total },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    )
+                    val percent = (transfer.bytes * 100 / transfer.total).toInt()
+                    Text(
+                        text =
+                            transferRate(transfer)?.let { (perSecond, secondsLeft) ->
+                                stringResource(
+                                    R.string.room_relay_progress,
+                                    percent,
+                                    Formatter.formatShortFileSize(context, perSecond),
+                                    DateUtils.formatElapsedTime(secondsLeft),
+                                )
+                            } ?: stringResource(R.string.room_relay_percent, percent),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                transfer.status == Transfer.Status.DONE -> Text(stringResource(R.string.room_relay_done), style = MaterialTheme.typography.bodySmall)
+                transfer.status == Transfer.Status.FAILED ->
+                    Text(
+                        stringResource(R.string.room_relay_failed),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                else -> Text(stringResource(R.string.room_receiving), style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
 }

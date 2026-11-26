@@ -45,6 +45,12 @@ data class Transfer(
     val sha256: String = "",
     /** FAILED: the bytes did not match the checksum the sender sent, so they were thrown away. */
     val mismatch: Boolean = false,
+    /** Host relay: the guest that owns the file, as the listing names it. */
+    val relayFrom: String? = null,
+    /** Host relay: the guest the bytes are passed on to, as the host can name it. */
+    val relayTo: String? = null,
+    /** Host relay: 1-based order among the legs this room's host has carried; 0 for anything else. */
+    val relayOrder: Int = 0,
 ) {
     enum class Status { QUEUED, RECEIVING, DONE, FAILED }
 }
