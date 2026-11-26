@@ -142,6 +142,7 @@
     <string name="room_retry">Reintentar</string>
     <string name="room_resume">Reanudar</string>
     <string name="room_receiving">Recibiendo…</string>
+    <string name="room_sending">Enviando…</string>
     <string name="room_open_file">Abrir</string>
     <string name="notif_room">La sala de archivos está abierta</string>
 

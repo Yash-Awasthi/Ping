@@ -368,6 +368,7 @@ private fun ColumnScope.RoomContent(
                     ) { Text(stringResource(R.string.room_deny)) }
                 }
             }
+            item { RoomPeerRows(state) }
             if (state.shared.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.room_you_share)) }
                 items(state.shared, key = { "s" + it.id }) { f ->

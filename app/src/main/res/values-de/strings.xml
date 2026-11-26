@@ -134,6 +134,7 @@
     <string name="room_retry">Wiederholen</string>
     <string name="room_resume">Fortsetzen</string>
     <string name="room_receiving">Empfange…</string>
+    <string name="room_sending">Senden…</string>
     <string name="room_open_file">Öffnen</string>
     <string name="notif_room">Dateiraum ist geöffnet</string>
 
