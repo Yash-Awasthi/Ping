@@ -268,4 +268,14 @@
     <string name="profile_export_diagnostics">Export diagnostics</string>
     <string name="profile_export_diagnostics_chooser">Share diagnostics</string>
     <string name="profile_export_failed">Could not write the diagnostics file.</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Pair by holding</string>
+    <string name="exchange_hold_entry_desc">Pair without a hand pose. Both phones hold to confirm; this is weaker than the gesture.</string>
+    <string name="exchange_hold_weaker">Weaker than a hand pose: the hold code is public, so only the name you see and a fresh hold on both phones protect this pairing.</string>
+    <string name="exchange_hold_action">Press and hold this phone</string>
+    <string name="exchange_hold_confirmed">Confirmed</string>
+    <string name="exchange_hold_other_waiting">Waiting for the other phone</string>
+    <string name="exchange_hold_one_side">One phone confirmed. Pairing waits for both.</string>
+    <string name="exchange_hold_both">Both phones confirmed. Pairing may proceed.</string>
 </resources>

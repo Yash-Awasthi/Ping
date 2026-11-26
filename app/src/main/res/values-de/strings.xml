@@ -263,4 +263,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Suche nach einem Treffer…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Durch Halten koppeln</string>
+    <string name="exchange_hold_entry_desc">Ohne Handpose koppeln. Beide Telefone bestätigen durch Halten; das ist schwächer als die Geste.</string>
+    <string name="exchange_hold_weaker">Schwächer als eine Handpose: Der Haltecode ist öffentlich, daher schützen nur der gesehene Name und ein frisches Halten auf beiden Telefonen diese Kopplung.</string>
+    <string name="exchange_hold_action">Dieses Telefon halten</string>
+    <string name="exchange_hold_confirmed">Bestätigt</string>
+    <string name="exchange_hold_other_waiting">Warte auf das andere Telefon</string>
+    <string name="exchange_hold_one_side">Ein Telefon bestätigt. Die Kopplung wartet auf beide.</string>
+    <string name="exchange_hold_both">Beide Telefone bestätigt. Die Kopplung kann fortfahren.</string>
 </resources>

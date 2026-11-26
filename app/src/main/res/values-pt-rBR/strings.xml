@@ -276,4 +276,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Procurando um par…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Emparelhar segurando</string>
+    <string name="exchange_hold_entry_desc">Emparelhe sem uma pose da mão. Os dois telefones confirmam segurando; isso é mais fraco que o gesto.</string>
+    <string name="exchange_hold_weaker">Mais fraco que uma pose da mão: o código de espera é público, então só o nome que você vê e uma espera recente nos dois telefones protegem este emparelhamento.</string>
+    <string name="exchange_hold_action">Segure este telefone</string>
+    <string name="exchange_hold_confirmed">Confirmado</string>
+    <string name="exchange_hold_other_waiting">Aguardando o outro telefone</string>
+    <string name="exchange_hold_one_side">Um telefone confirmado. O emparelhamento espera os dois.</string>
+    <string name="exchange_hold_both">Os dois telefones confirmados. O emparelhamento pode seguir.</string>
 </resources>
