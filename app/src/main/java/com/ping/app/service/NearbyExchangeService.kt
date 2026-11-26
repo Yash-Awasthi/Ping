@@ -8,6 +8,7 @@ import android.content.Intent
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.ping.app.R
+import com.ping.app.auth.HoldConfirm
 import com.ping.app.data.ContactRepository
 import com.ping.app.data.ProfileRepository
 import com.ping.app.model.ExchangeSession
@@ -58,6 +59,8 @@ class NearbyExchangeService : Service() {
     ): Int {
         startForeground(NOTIF_ID, buildNotification(getString(R.string.notif_starting)))
         val code = intent?.getStringExtra(EXTRA_GESTURE_CODE)
+        val holdAt = intent?.getLongExtra(EXTRA_HOLD_AT, -1L) ?: -1L
+        val holdRoute = intent?.getBooleanExtra(EXTRA_HOLD_ROUTE, false) == true
         // An engine is bound to one gesture; a new one gets a fresh engine, not the old search.
         if (code != null && engineCode != null && code != engineCode) {
             engine?.abandon()
@@ -83,9 +86,15 @@ class NearbyExchangeService : Service() {
         e.scan()
         if (code != null) {
             intent.getStringArrayExtra(EXTRA_FIELDS)?.let { fields = it.toSet() }
-            e.begin(code)
+            // A second hold press only confirms; restarting the gate would drop the first hold.
+            if (!holdRoute) {
+                e.begin(code)
+            } else if (engineCode == null) {
+                e.beginHold()
+            }
             engineCode = code
         }
+        if (holdAt >= 0) e.holdThisPhone(holdAt)
         return START_NOT_STICKY
     }
 
@@ -117,6 +126,8 @@ class NearbyExchangeService : Service() {
     companion object {
         private const val NOTIF_ID = 42
         private const val EXTRA_GESTURE_CODE = "gesture_code"
+        private const val EXTRA_HOLD_ROUTE = "hold_route"
+        private const val EXTRA_HOLD_AT = "hold_at"
         private const val EXTRA_FIELDS = "fields"
         const val WINDOW_SECONDS = ExchangeEngine.WINDOW_SECONDS
 
@@ -139,6 +150,24 @@ class NearbyExchangeService : Service() {
             val intent =
                 Intent(context, NearbyExchangeService::class.java)
                     .putExtra(EXTRA_GESTURE_CODE, gestureCode)
+                    .putExtra(EXTRA_FIELDS, fields.toTypedArray())
+            context.startForegroundService(intent)
+        }
+
+        /**
+         * Start the accessible hold pairing, or record this phone's hold on the one already
+         * running. The local hold is what releases the key share; no frame can stand in for it.
+         */
+        fun holdConfirm(
+            context: Context,
+            nowMs: Long,
+            fields: Set<String> = Profile.FIELDS,
+        ) {
+            val intent =
+                Intent(context, NearbyExchangeService::class.java)
+                    .putExtra(EXTRA_GESTURE_CODE, HoldConfirm.CODE)
+                    .putExtra(EXTRA_HOLD_ROUTE, true)
+                    .putExtra(EXTRA_HOLD_AT, nowMs)
                     .putExtra(EXTRA_FIELDS, fields.toTypedArray())
             context.startForegroundService(intent)
         }
