@@ -14,4 +14,6 @@
     <string name="room_relay_progress">%1$d%% - %2$s/s - %3$s left</string>
     <string name="room_relay_done">Done</string>
     <string name="room_relay_failed">Failed</string>
+    <string name="room_full_title">Room full: %1$d guests</string>
+    <string name="room_full_body">The room takes no more guests.</string>
 </resources>

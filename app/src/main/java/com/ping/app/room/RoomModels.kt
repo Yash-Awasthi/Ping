@@ -72,3 +72,11 @@ data class RoomState(
     val guessing: Boolean = false,
     val notes: List<Note> = emptyList(),
 )
+
+/** Guests the published manifest lists; the host is the first member, so it never counts itself. */
+val RoomState.guestCount: Int
+    get() = (manifest.members.size - 1).coerceAtLeast(0)
+
+/** Host only: the manifest already lists everyone the room takes, so no guest is let in. */
+val RoomState.isFull: Boolean
+    get() = role == RoomRole.HOST && guestCount >= RoomProtocol.MAX_GUESTS

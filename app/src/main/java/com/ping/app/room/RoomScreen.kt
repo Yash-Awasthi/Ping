@@ -309,6 +309,20 @@ private fun ColumnScope.RoomContent(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        if (state.isFull) {
+            Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    stringResource(R.string.room_full_title, RoomProtocol.MAX_GUESTS),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                )
+                Text(
+                    stringResource(R.string.room_full_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White,
+                )
+            }
+        }
         if (inRoom) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { picker.launch(arrayOf("*/*")) }) { Text(stringResource(R.string.room_add_files)) }
