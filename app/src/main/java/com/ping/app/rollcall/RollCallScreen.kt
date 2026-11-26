@@ -277,9 +277,10 @@ private fun ColumnScope.SetupPane(
         PingCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
+                    val latest = trend.latest
                     Text(stringResource(R.string.roll_trend_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        trend.latest?.let { stringResource(R.string.roll_trend_latest, it.present, it.total) }.orEmpty(),
+                        latest?.let { stringResource(R.string.roll_trend_latest, it.present, it.total) }.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -370,9 +371,11 @@ private fun ColumnScope.SessionPane(
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val attendance by viewModel.attendance.collectAsStateWithLifecycle()
     val studentTrends by viewModel.studentTrends.collectAsStateWithLifecycle()
+    val plan by viewModel.seating.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var query by rememberSaveable { mutableStateOf("") }
+    var showSeating by rememberSaveable { mutableStateOf(false) }
     val accents = LocalPingAccents.current
 
     val live = (state as? RollCallState.Taking)?.sessionId == sessionId
@@ -458,9 +461,13 @@ private fun ColumnScope.SessionPane(
         )
     }
 
-    // Missing students first while the roll fills in, so the gaps stay on top.
+    // Missing students first while the roll fills in, so the gaps stay on top. A seating plan
+    // replaces that with the room's own order, placed seats first and everyone else by roll.
+    val ordered =
+        plan?.order(roster)
+            ?: roster.sortedWith(compareBy<Student> { live && it.roll in marks }.thenBy { it.roll })
     val shown =
-        roster
+        ordered
             .filter { st ->
                 val m = marks[st.roll]
                 when (filter) {
@@ -470,7 +477,6 @@ private fun ColumnScope.SessionPane(
                     Filter.FLAGGED -> m?.flagged == true
                 }
             }.filter { query.isBlank() || grid || it.roll.contains(query, true) || it.name.contains(query, true) }
-            .sortedWith(compareBy<Student> { live && it.roll in marks }.thenBy { it.roll })
 
     // An unlisted roll has no student row yet, so there is nothing to edit.
     val edit = { st: Student -> if (st.roll in listed) onEdit(st) }
@@ -483,18 +489,31 @@ private fun ColumnScope.SessionPane(
             modifier = Modifier.fillMaxWidth().padding(24.dp),
         )
     } else if (grid) {
-        Text(
-            stringResource(R.string.roll_grid_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.roll_grid_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { showSeating = true }) {
+                Text(stringResource(R.string.seating_import), color = accents.accent)
+            }
+        }
         Text(
             stringResource(R.string.roll_grid_cycle_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        plan?.let { p ->
+            Text(
+                stringResource(R.string.seating_active, p.rows, p.columns, p.placed),
+                style = MaterialTheme.typography.bodySmall,
+                color = accents.accent,
+            )
+        }
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(64.dp),
+            columns = plan?.let { GridCells.Fixed(it.columns.coerceAtLeast(1)) } ?: GridCells.Adaptive(64.dp),
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -525,6 +544,21 @@ private fun ColumnScope.SessionPane(
                 )
             }
         }
+    }
+
+    if (showSeating) {
+        SeatingImportDialog(
+            current = plan,
+            onApply = {
+                viewModel.applySeating(it)
+                showSeating = false
+            },
+            onClear = {
+                viewModel.clearSeating()
+                showSeating = false
+            },
+            onDismiss = { showSeating = false },
+        )
     }
 }
 

@@ -99,6 +99,28 @@ class RollCallViewModel
                     .toMap()
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
+        private val seatingStore: SeatingStore = FileSeatingStore(File(appContext.filesDir, SEATING_FILE))
+
+        private val _seating = MutableStateFlow<SeatingPlan?>(null)
+
+        /** The room's plan for the grid; null until one is imported or after a clear. */
+        val seating: StateFlow<SeatingPlan?> = _seating
+
+        init {
+            viewModelScope.launch(Dispatchers.IO) { _seating.value = seatingStore.load() }
+        }
+
+        /** Reorders the grid to the room and remembers the plan for the next session. */
+        fun applySeating(plan: SeatingPlan) {
+            _seating.value = plan
+            viewModelScope.launch(Dispatchers.IO) { seatingStore.save(plan) }
+        }
+
+        fun clearSeating() {
+            _seating.value = null
+            viewModelScope.launch(Dispatchers.IO) { seatingStore.save(null) }
+        }
+
         /** The session the admin is looking at: the live one, or one opened from history. */
         val openSession = MutableStateFlow<String?>(null)
 
@@ -175,6 +197,8 @@ class RollCallViewModel
             }
         }
     }
+
+private const val SEATING_FILE = "seating.json"
 
 private const val MAX_ROSTER_BYTES = 1024 * 1024
 

@@ -351,6 +351,82 @@ internal fun rateColor(
         else -> accents.success
     }
 
+/** Imports what the teacher types, previews the room it describes, and applies or clears it. */
+@Composable
+internal fun SeatingImportDialog(
+    current: SeatingPlan?,
+    onApply: (SeatingPlan) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by rememberSaveable { mutableStateOf(current?.let(Seating::export).orEmpty()) }
+    val parsed = remember(text) { Seating.parse(text) }
+    val ok = parsed as? SeatingParse.Ok
+    val preview =
+        when (parsed) {
+            is SeatingParse.Ok ->
+                stringResource(R.string.seating_preview_ok, parsed.plan.rows, parsed.plan.columns, parsed.plan.placed)
+            is SeatingParse.Failed -> stringResource(seatingProblemText(parsed.problem), parsed.detail)
+        }
+    val dialogDescription = stringResource(R.string.seating_dialog_desc)
+    val previewDescription = stringResource(R.string.seating_preview_desc, preview)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.seating_title)) },
+        text = {
+            Column(Modifier.semantics { contentDescription = dialogDescription }) {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it.take(Seating.MAX_TEXT) },
+                    label = { Text(stringResource(R.string.seating_input_label)) },
+                    minLines = 2,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = previewDescription },
+                )
+                Text(
+                    stringResource(R.string.seating_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { ok?.let { onApply(it.plan) } }, enabled = ok != null) {
+                Text(stringResource(R.string.seating_apply))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (current != null) {
+                    TextButton(onClick = onClear) {
+                        Text(stringResource(R.string.seating_clear), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+private fun seatingProblemText(problem: SeatingProblem): Int =
+    when (problem) {
+        SeatingProblem.EMPTY -> R.string.seating_problem_empty
+        SeatingProblem.BAD_SIZE -> R.string.seating_problem_bad_size
+        SeatingProblem.ZERO_SIZE -> R.string.seating_problem_zero
+        SeatingProblem.TOO_LARGE -> R.string.seating_problem_too_large
+        SeatingProblem.BAD_ROLL -> R.string.seating_problem_bad_roll
+        SeatingProblem.DUPLICATE_ROLL -> R.string.seating_problem_duplicate
+    }
+
 @Composable
 internal fun EditStudentDialog(
     student: Student,
