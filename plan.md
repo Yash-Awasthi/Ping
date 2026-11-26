@@ -431,7 +431,8 @@ design constraint.
 
 ### M4.3 Roll call
 
-- [ ] Late/absent marking from the seat grid with one tap, exported in the same CSV. `[W]`
+- [x] Late/absent marking from the seat grid with one tap, exported in the same CSV. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.*` -> RollCallTest 12 tests + RollCallProtocolTest 6, 0 failures (was 8 + 6). A seat tap now cycles missing -> present -> late -> missing; late keeps the first seen time, draws in the warning colour, is announced as late, and the CSV status column reads `late`. `ktlintCheck` reports nothing in rollcall; its remaining 53 findings are already at HEAD in other packages.
 - [ ] Session comparison: attendance trend across sessions per student and per class. `[W]`
 - [ ] Seating plan import (rows × columns or a named layout) so the grid matches the room. `[W]`
 - [x] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`

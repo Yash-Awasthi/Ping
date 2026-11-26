@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One seat has three states; a tap moves missing -> present -> late -> missing. -->
+    <string name="roll_seat_late">%1$s, %2$s, late</string>
+    <string name="roll_action_mark_late">Mark late</string>
+    <string name="roll_flag_late">late</string>
+    <string name="roll_grid_cycle_hint">Tap again for late, once more for missing.</string>
+</resources>

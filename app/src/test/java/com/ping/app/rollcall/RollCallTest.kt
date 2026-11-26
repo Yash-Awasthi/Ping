@@ -137,6 +137,40 @@ class RollCallTest {
     }
 
     @Test
+    fun `a seat cycles missing to present to late and back`() {
+        assertEquals(SeatState.PRESENT, SeatState.MISSING.next())
+        assertEquals(SeatState.LATE, SeatState.PRESENT.next())
+        assertEquals(SeatState.MISSING, SeatState.LATE.next())
+        assertEquals(SeatState.LATE, SeatState.of(Attendance("s", "A1", 0L, Attendance.FLAG_LATE)))
+        assertEquals(SeatState.PRESENT, SeatState.of(Attendance("s", "A1", 0L)))
+        assertEquals(SeatState.MISSING, SeatState.of(null))
+    }
+
+    @Test
+    fun `a late seat keeps the first seen time and exports as late`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann\nA2,Bob") }
+        val s = take()
+        answer("A1", "aaaaaaaa")
+        val first = dao.marks[s to "A1"]!!.seenAt
+        clock.advanceBy(60_000)
+        rollCall.setSeat(s, "A1", SeatState.LATE)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_LATE, dao.marks[s to "A1"]!!.flag)
+        assertEquals(first, dao.marks[s to "A1"]!!.seenAt)
+        val rows = runBlocking { rollCall.csv(s, dao.students.values.sortedBy { it.roll }) }.lines()
+        assertTrue(rows[1].startsWith("A1,Ann,late,") && rows[1].endsWith(",late"))
+        assertEquals("A2,Bob,absent,,", rows[2])
+
+        rollCall.setSeat(s, "A1", SeatState.PRESENT)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_MANUAL, dao.marks[s to "A1"]!!.flag)
+
+        rollCall.setSeat(s, "A1", SeatState.MISSING)
+        clock.runCurrent()
+        assertNull(dao.marks[s to "A1"])
+    }
+
+    @Test
     fun `stop ends the ack loop`() {
         take()
         answer("A1", "aaaaaaaa")
@@ -170,7 +204,6 @@ class RollCallTest {
         clock.runCurrent()
         assertEquals("", dao.marks[s to "A1"]!!.flag)
     }
-
 }
 
 /** Virtual time: tasks run only when the test calls [runCurrent] or [advanceBy]. */
