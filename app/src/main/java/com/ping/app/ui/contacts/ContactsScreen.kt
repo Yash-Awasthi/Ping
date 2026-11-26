@@ -80,6 +80,7 @@ fun ContactsScreen(
     val accents = LocalPingAccents.current
     val query by viewModel.query.collectAsStateWithLifecycle()
     val kind by viewModel.kind.collectAsStateWithLifecycle()
+    val duplicateGroups by viewModel.duplicateGroups.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -129,6 +130,16 @@ fun ContactsScreen(
                 },
             )
         }
+    }
+
+    if (duplicateGroups.isNotEmpty()) {
+        DuplicateReviewScreen(
+            groups = duplicateGroups,
+            onMerge = viewModel::mergeDuplicates,
+            onKeepBoth = viewModel::dismissDuplicates,
+            onClose = viewModel::finishDuplicateReview,
+        )
+        return
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
