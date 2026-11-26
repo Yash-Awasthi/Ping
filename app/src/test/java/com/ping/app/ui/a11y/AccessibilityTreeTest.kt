@@ -85,8 +85,11 @@ class AccessibilityTreeTest {
         val description =
             node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
         if (description.isNotBlank()) return description
-        return node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+        return textOf(node)
     }
+
+    private fun textOf(node: SemanticsNode): String =
+        node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
 
     private fun controls(): List<SemanticsNode> = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
 
@@ -106,6 +109,20 @@ class AccessibilityTreeTest {
                 unnamed.joinToString { it.boundsInRoot.toString() },
             unnamed.isEmpty(),
         )
+
+        // An icon-only control has no text to size itself against, so it gets the 48 dp floor;
+        // every other control only has to clear the 24 dp AA floor.
+        controls.forEach { node ->
+            val bound = node.boundsInRoot
+            val width = bound.right - bound.left
+            val height = bound.bottom - bound.top
+            val iconOnly = textOf(node).isBlank() && spokenName(node).isNotBlank()
+            val floor = if (iconOnly) 48f else 24f
+            assertTrue(
+                "$name: ${spokenName(node)} is ${width}x$height dp, needs ${floor}dp square",
+                width + 0.5f >= floor && height + 0.5f >= floor,
+            )
+        }
 
         // Traversal order is the semantics order; the eye reads top to bottom, then left to right.
         // Centre-y, not top: a 48 dp icon button beside a 40 dp text button sits 4 dp higher, which
