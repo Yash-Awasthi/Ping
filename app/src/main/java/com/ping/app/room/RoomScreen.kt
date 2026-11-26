@@ -63,6 +63,7 @@ import com.ping.app.auth.GestureCamera
 import com.ping.app.room.RoomProtocol.Note
 import com.ping.app.room.RoomProtocol.RoomFile
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.ui.adaptiveMaxWidth
 import com.ping.app.ui.components.FileBadge
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
@@ -105,7 +106,7 @@ fun RoomScreen(
         onBack()
     }
 
-    Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when {
             state.role != null ->
                 RoomContent(state, viewModel, onLeave = {
