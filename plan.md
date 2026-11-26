@@ -449,7 +449,8 @@ design constraint.
 ### M4.4 File room
 
 - [ ] Multiple files in one room with a queue, per-file progress and a total. `[W]`
-- [ ] Resume across a rejoin: keep `.part` files keyed by file hash and continue from the last acknowledged block. `[W]`
+- [x] Resume across a rejoin: keep `.part` files keyed by file hash and continue from the last acknowledged block. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.room.*` -> 119 tests, 0 failures (RoomFilesTest grows from 11 to 19, RoomTransfersTest is new with 3). Unfinished bytes now live under sha256-size beside the room cache, so a rejoin that changes the global id asks for the kept offset instead of 0; claims stop two live transfers sharing a part, oversized or wrong-size parts are discarded, and bytes failing the checksum are thrown away. `ktlintCheck` has no finding in the changed files. `RoomTransfers.kt` grows 702 -> 748 lines; it was already over the 600-line cap at HEAD, where SourceSizeTest names it.
 - [x] Integrity: per-file sha256 shown before and after the transfer, with a mismatch warning. `[W]`
     - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomProtocolTest' --tests '*RoomFilesTest' --tests '*RoomResumeTest'` -> 42 tests, 0 failures
 - [x] Guest-to-guest relay: measure the current path and make the relay order visible to the host. `[W]`
