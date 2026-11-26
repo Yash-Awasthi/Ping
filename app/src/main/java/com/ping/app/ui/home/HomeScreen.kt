@@ -55,6 +55,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.ui.UiState
+import com.ping.app.ui.adaptiveMaxWidth
 import com.ping.app.ui.components.ErrorState
 import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.ModeTile
@@ -104,6 +105,7 @@ fun HomeScreen(
         modifier =
             Modifier
                 .fillMaxSize()
+                .adaptiveMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

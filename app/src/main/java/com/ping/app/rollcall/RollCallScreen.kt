@@ -69,6 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.ui.adaptiveMaxWidth
 import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.BrandBrush
@@ -117,7 +118,7 @@ fun RollCallScreen(
             }, text = { Text(stringResource(R.string.roll_tab_check_in)) })
         }
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (asked && permissions.isNotEmpty() && !permissionDismissed) {
@@ -256,7 +257,10 @@ private fun ColumnScope.SetupPane(
             }
             if (students.isNotEmpty()) {
                 TextButton(onClick = { showRoster = !showRoster }) {
-                    Text(stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage), color = accents.accent)
+                    Text(
+                        stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage),
+                        color = accents.accent,
+                    )
                 }
             }
         }
