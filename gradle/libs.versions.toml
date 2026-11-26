@@ -39,6 +39,10 @@ junit = "6.1.3"
 # Benchmarking: Macrobenchmark 1.5.0 and UIAutomator 2.4.1 are the newest stable on
 # dl.google.com (checked 2026-11-25). These run on a device, not in the JVM gate.
 macrobenchmark = "1.5.0"
+# Same release train as Macrobenchmark: the profile generator runs a Macrobenchmark rule, and
+# mixing 1.4 and 1.5 of the two halves is not a combination either side tests.
+baselineprofile = "1.5.0"
+profileinstaller = "1.4.1"
 uiautomator = "2.4.1"
 # Screenshot tests: Roborazzi 1.79.0 on Robolectric 4.18.1 (checked on
 # repo1.maven.org io/github/takahirom/roborazzi and org/robolectric metadata on 2026-11-24).
@@ -121,6 +125,7 @@ androidx-test-runner = { group = "androidx.test", name = "runner", version.ref =
 benchmark-macro-junit4 = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "macrobenchmark" }
 benchmark-junit4 = { group = "androidx.benchmark", name = "benchmark-junit4", version.ref = "macrobenchmark" }
 uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
+profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -132,3 +137,4 @@ cyclonedx = { id = "org.cyclonedx.bom", version.ref = "cyclonedx" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
 android-test = { id = "com.android.test", version.ref = "agp" }
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "baselineprofile" }

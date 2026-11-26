@@ -19,6 +19,9 @@ plugins {
     alias(libs.plugins.roborazzi)
     // Style gate: `ktlintCheck` blocks the build; the rule set is fixed in .editorconfig.
     alias(libs.plugins.ktlint)
+    // Baseline profile: `generateBaselineProfile` records the hot startup paths on a device and
+    // writes app/src/release/generated/baselineProfiles/baseline-prof.txt.
+    alias(libs.plugins.androidx.baselineprofile)
 }
 
 // Release builds are arm-only: the release workflow passes -ParmOnlyNative (see the packaging block).
@@ -73,19 +76,6 @@ android {
             // are read from this report, and no shipped APK is instrumented.
             enableUnitTestCoverage = true
         }
-        // What the macrobenchmark module measures: the release configuration (R8, no debug
-        // instrumentation) with a debug key so it can be installed without the release keystore.
-        // A benchmark of the debug build measures the debugger, not the app.
-        create("benchmark") {
-            initWith(getByName("release"))
-            isDebuggable = false
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
-            buildConfigField("boolean", "ENABLE_LOGGING", "false")
-            // No coverage instrumentation: JaCoCo in the measured APK would slow every frame.
-            enableUnitTestCoverage = false
-        }
-
         release {
             // MediaPipe is kept whole in proguard-rules.pro; R8 once stripped its JNI-reached classes.
             isMinifyEnabled = true
@@ -180,8 +170,13 @@ kotlin {
 }
 
 dependencies {
+    // The generator that records the baseline profile (a device-only test module).
+    baselineProfile(project(":baselineprofile"))
+
     // Core
     implementation(libs.androidx.core.ktx)
+    // Installs the baseline profile at install time (API 28+) instead of waiting for a dexopt.
+    implementation(libs.profileinstaller)
 
     // Lifecycle
     implementation(libs.androidx.lifecycle.viewmodel.ktx)
@@ -446,6 +441,12 @@ val verifyCoverage =
 // PNGs. Record with `./gradlew recordRoborazziDebug`; CI runs `verifyRoborazziDebug`.
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
+}
+
+// Baseline profile: the generator writes into src/release, so the profile is a reviewable
+// file in the tree instead of a build output that only exists on the machine that ran the device run.
+baselineProfile {
+    saveInSrc = true
 }
 
 // Dependency locking for this module's configurations (see the root build script for why this is

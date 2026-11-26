@@ -15,33 +15,49 @@
       "benchmark": "coldStartup",
       "metric": "timeToInitialDisplayMs",
       "iterations": 5,
-      "min": 4699.52,
-      "median": 5217.80,
-      "max": 8225.67
+      "min": 4072.5,
+      "median": 4196.4,
+      "max": 4389
     },
     {
       "benchmark": "swapScreenFirstFrame",
       "metric": "timeToInitialDisplayMs",
       "iterations": 5,
-      "min": 720.20,
-      "median": 1783.44,
-      "max": 2149.22
+      "min": 666.5,
+      "median": 893.9,
+      "max": 2971.3
     },
     {
       "benchmark": "swapScreenFirstFrame",
       "metric": "frameCount",
       "iterations": 5,
-      "min": 1.0,
-      "median": 6.0,
-      "max": 16.0
+      "min": 0,
+      "median": 19,
+      "max": 25
     },
     {
       "benchmark": "contactsScroll",
       "metric": "frameCount",
       "iterations": 5,
-      "min": 96.0,
-      "median": 103.0,
-      "max": 106.0
+      "min": 98,
+      "median": 101,
+      "max": 110
     }
-  ]
+  ],
+  "baselineProfile": {
+    "file": "app/src/release/generated/baselineProfiles/baseline-prof.txt",
+    "generator": ":baselineprofile:BaselineProfileGenerator",
+    "lines": 21596,
+    "before": {
+      "coldStartupMedianMs": 4799.6,
+      "coldStartupMinMs": 4075.5,
+      "coldStartupMaxMs": 5077.2
+    },
+    "after": {
+      "coldStartupMedianMs": 4196.4,
+      "coldStartupMinMs": 4072.5,
+      "coldStartupMaxMs": 4389
+    },
+    "note": "Same variant and device, five iterations each, generated profile the only difference. Minimum barely moves: the profile removes the bad runs, not the good ones."
+  }
 }
