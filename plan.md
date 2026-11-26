@@ -427,7 +427,8 @@ design constraint.
 - [ ] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
 - [ ] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
 - [ ] Merge duplicates after an import with a review screen, not silently. `[W]`
-- [ ] Search and filter across contacts, memos and swap times. `[W]`
+- [x] Search and filter across contacts, memos and swap times. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.contacts.ContactFilterTest` -> 8 tests, 0 failures (3 existed, 5 new). The search box reads swap times as well: a day (`2026-11-24`), a month (`2026-11`), a year, and today/yesterday/week/month/year, AND-ed with the text terms across name, phone, email, social, note and memo; three chips narrow to favourites, cards with a memo, or this month, and an empty result says so instead of claiming the list is empty.
 
 ### M4.3 Roll call
 

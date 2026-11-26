@@ -52,14 +52,21 @@ class ContactsViewModel
         private val _query = MutableStateFlow("")
         val query: StateFlow<String> = _query
 
-        /** Favourites first, then newest; narrowed by the search box. Empty is [UiState.Ready]. */
+        private val _kind = MutableStateFlow(ContactFilterKind.ALL)
+        val kind: StateFlow<ContactFilterKind> = _kind
+
+        /** Favourites first, then newest; narrowed by the search box and the filter chips. */
         val contacts: StateFlow<UiState<List<Contact>>> =
-            combine(contactRepository.contacts, _query) { all, q ->
-                filterContacts(all, q)
+            combine(contactRepository.contacts, _query, _kind) { all, q, k ->
+                filterContacts(all, q, k)
             }.asUiState().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
         fun setQuery(q: String) {
             _query.value = q
+        }
+
+        fun setKind(kind: ContactFilterKind) {
+            _kind.value = kind
         }
 
         fun importVCards(uri: Uri) {
