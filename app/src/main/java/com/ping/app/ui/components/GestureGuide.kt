@@ -1,5 +1,7 @@
 package com.ping.app.ui.components
 
+import android.content.Context
+import android.content.Intent
 import androidx.annotation.StringRes
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
@@ -7,6 +9,7 @@ import androidx.camera.viewfinder.core.ImplementationMode
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -131,8 +134,33 @@ fun SavedGestureChips(
         modifier = modifier,
     )
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(saved) { gesture -> SuggestionChip(onClick = { onPick(gesture.code) }, label = { Text(gesture.name) }) }
+        items(saved) { gesture ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                SuggestionChip(onClick = { onPick(gesture.code) }, label = { Text(gesture.name) })
+                val spoken = gesture.spokenRecipe()
+                if (spoken.isNotEmpty()) {
+                    TextButton(onClick = { shareRecipe(context, spoken) }) {
+                        Text(
+                            stringResource(R.string.custom_gesture_share),
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
+            }
+        }
     }
+}
+
+/** Shares the pose names, never the code that matches them. */
+private fun shareRecipe(
+    context: Context,
+    spoken: String,
+) {
+    val send =
+        Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, context.getString(R.string.custom_gesture_share_text, spoken))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.custom_gesture_share_chooser)))
 }
 
 /** Front-camera feed shown while a gesture is read; blank until CameraX asks for a surface. */

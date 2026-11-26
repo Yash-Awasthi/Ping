@@ -415,7 +415,8 @@ design constraint.
 ### M4.1 Gesture and pairing
 
 - [ ] Room for more than two: three-plus simultaneous swaps in one scan, with a per-peer progress row. `[W]`
-- [ ] Two-gesture passwords become first-class: choose, save, share the recipe as two named poses (spoken, not shown as a code). `[W]`
+- [x] Two-gesture passwords become first-class: choose, save, share the recipe as two named poses (spoken, not shown as a code). `[W]`
+    - verified-here: `./gradlew :app:testDebugUnitTest --tests com.ping.app.auth.GestureRecipeTest` -> 6 tests, 0 failures; the shared text is pose names only, with no emoji and no matching code.
 - [x] Gesture library: browse all ~40 named poses with a one-frame demo, filter by one-hand/two-hand/motion. `[W]`
     - verified-here: `./gradlew :app:testDebugUnitTest --tests com.ping.app.auth.GestureLibraryTest` -> 5 tests, 0 failures; 40 named poses, 29 one-hand, 4 two-hand, 7 motion.
 - [ ] Practice mode score: today it shows raw numbers; add "hold steady" feedback and a per-gesture pass/fail before a real swap. `[W]`
