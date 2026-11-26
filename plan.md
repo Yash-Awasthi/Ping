@@ -434,7 +434,8 @@ design constraint.
 - [ ] Late/absent marking from the seat grid with one tap, exported in the same CSV. `[W]`
 - [ ] Session comparison: attendance trend across sessions per student and per class. `[W]`
 - [ ] Seating plan import (rows × columns or a named layout) so the grid matches the room. `[W]`
-- [ ] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`
+- [x] Manual fallback when a student's phone is dead: teacher marks present, recorded as manual. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.rollcall.RollCallTest` -> 10 tests, 0 failures (was 8). A teacher tick writes `Attendance.FLAG_MANUAL`, the CSV note column reads `manual`, unticking removes the mark, and a manual tick never overwrites a check-in that already landed.
 - [ ] Roll call export to a printable PDF and a `.vcf`-independent CSV with a documented schema. `[W]`
 
 ### M4.4 File room

@@ -146,6 +146,31 @@ class RollCallTest {
         assertEquals(starts, radio.starts)
         assertNull(radio.advertising)
     }
+
+    @Test
+    fun `a manual mark is recorded as manual and exported as such`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann\nA2,Bob") }
+        val s = take()
+        rollCall.setPresent(s, "A2", true)
+        clock.runCurrent()
+        assertEquals(Attendance.FLAG_MANUAL, dao.marks[s to "A2"]!!.flag)
+        val rows = runBlocking { rollCall.csv(s, dao.students.values.sortedBy { it.roll }) }.lines()
+        assertTrue(rows[2].startsWith("A2,Bob,present,") && rows[2].endsWith(",manual"))
+        rollCall.setPresent(s, "A2", false)
+        clock.runCurrent()
+        assertNull(dao.marks[s to "A2"])
+    }
+
+    @Test
+    fun `a manual mark never overwrites a check-in that already landed`() {
+        runBlocking { rollCall.importRoster("roll,name\nA1,Ann") }
+        val s = take()
+        answer("A1", "aaaaaaaa")
+        rollCall.setPresent(s, "A1", true)
+        clock.runCurrent()
+        assertEquals("", dao.marks[s to "A1"]!!.flag)
+    }
+
 }
 
 /** Virtual time: tasks run only when the test calls [runCurrent] or [advanceBy]. */
