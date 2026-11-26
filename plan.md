@@ -443,7 +443,8 @@ design constraint.
 - [ ] Resume across a rejoin: keep `.part` files keyed by file hash and continue from the last acknowledged block. `[W]`
 - [x] Integrity: per-file sha256 shown before and after the transfer, with a mismatch warning. `[W]`
     - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomProtocolTest' --tests '*RoomFilesTest' --tests '*RoomResumeTest'` -> 42 tests, 0 failures
-- [ ] Guest-to-guest relay: measure the current path and make the relay order visible to the host. `[W]`
+- [x] Guest-to-guest relay: measure the current path and make the relay order visible to the host. `[W]`
+    - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomHubTest' --tests '*RoomResumeTest' --tests '*RelayOrderTest'` -> 64 tests, 0 failures
 - [ ] Room limit handling: at 16 guests the host shows a "full" state instead of failing silently. `[W]`
 
 ### M4.5 Platform reach
