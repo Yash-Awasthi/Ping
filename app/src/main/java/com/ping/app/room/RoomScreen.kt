@@ -348,16 +348,7 @@ private fun ColumnScope.RoomContent(
         }
     }
     val others = state.manifest.files.filter { it.ownerKey != state.myKey }
-    val fetchable =
-        others.count {
-            state.transfers[it.id]?.status.let { s ->
-                s == null || s == Transfer.Status.FAILED
-            }
-        }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (inRoom && fetchable > 1) {
-            Button(onClick = viewModel::downloadAll) { Text(stringResource(R.string.room_download_all, fetchable)) }
-        }
         OutlinedButton(onClick = onLeave) { Text(stringResource(R.string.room_leave)) }
     }
 
@@ -417,6 +408,7 @@ private fun ColumnScope.RoomContent(
                     }
                 }
             }
+            item { RoomQueueSummary(state, others, viewModel::downloadAll) }
             item { SectionLabel(stringResource(R.string.room_in_room)) }
             if (others.isEmpty()) {
                 item { Text(stringResource(R.string.room_no_files), style = MaterialTheme.typography.bodyMedium) }

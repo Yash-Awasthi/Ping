@@ -449,7 +449,8 @@ design constraint.
 
 ### M4.4 File room
 
-- [ ] Multiple files in one room with a queue, per-file progress and a total. `[W]`
+- [x] Multiple files in one room with a queue, per-file progress and a total. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.room.* --tests com.ping.app.SourceSizeTest` -> 137 tests, with SourceSizeTest the only failure and still naming only RoomScreen 646 and RoomTransfers 748. `RoomQueue` folds the manifest and transfers into done/receiving/queued/failed/not-started counts, bytes done and total, a clamped percent and the next queued file; the file list shows one summary card with a single bar, "N of M files, P%", the next name, state counts and a TalkBack line when more than one file is in play, and the existing Download all still drives the queue. `ktlintCheck` has no finding in the new files. RoomScreen drops 654 -> 646 lines.
 - [x] Resume across a rejoin: keep `.part` files keyed by file hash and continue from the last acknowledged block. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.room.*` -> 119 tests, 0 failures (RoomFilesTest grows from 11 to 19, RoomTransfersTest is new with 3). Unfinished bytes now live under sha256-size beside the room cache, so a rejoin that changes the global id asks for the kept offset instead of 0; claims stop two live transfers sharing a part, oversized or wrong-size parts are discarded, and bytes failing the checksum are thrown away. `ktlintCheck` has no finding in the changed files. `RoomTransfers.kt` grows 702 -> 748 lines; it was already over the 600-line cap at HEAD, where SourceSizeTest names it.
 - [x] Integrity: per-file sha256 shown before and after the transfer, with a mismatch warning. `[W]`
