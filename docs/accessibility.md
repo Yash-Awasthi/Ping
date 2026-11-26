@@ -31,6 +31,7 @@ normal gate.
 - `TouchTargetTest` — an icon button is 48 dp, a Material button clears the 24 dp AA floor, and a deliberately small control fails the same check so the measurement is real.
 - `ConnectionStatusTest` — every state has exactly one label, glyph and tint in the status table; the animator scale at 0 is reduced motion and is read through the real resolver; the still frame and the pulse/spin frames are asserted directly; no screen outside the indicator names a status string itself.
 - `ConnectionStatusRenderTest` — with motion off, all five states render and each announces its own label.
+- `AccessibilityTreeTest` — the five main screens are rendered with real view models and their semantics tree is checked: every control has a name, traversal order matches reading order (top to bottom, then left to right), every progress node carries a name, and a deliberately bare clickable fails the same check. The shared loading spinner is measured separately so the progress rule is not vacuous.
 - `LocalisationTest` — user-facing text comes from resources, so a screen can be translated and
   TalkBack reads the translated string.
 - Roborazzi screenshot baselines — a layout change that pushes a control off-screen fails the gate.
@@ -42,6 +43,13 @@ should trust:
 
 - No TalkBack session with a real screen-reader user has been run on this build. The labels exist and
   the order is sane on inspection; that is not the same as a person completing a swap with TalkBack.
+  `AccessibilityTreeTest` covers the five main screens and the shared components; a rendered pass is
+  still not a person, and it cannot hear pauses, gesture hints or rate of speech.
+- Two indeterminate indicators still have no name of their own: the exchange screen's busy spinner and
+  the room screen's discovery bar. Both sit beside text that says what is happening, and both files
+  are held by other work in flight, so they are recorded here rather than fixed in the same change.
+- Screens that only exist outside the render harness (an in-session roll call, a live room, the
+  contact detail sheet) are not part of the rendered pass; their controls were labelled by hand.
 - The gesture itself has no non-camera fallback. A user who cannot hold a pose cannot swap with this
   build. The plan lists a long-press confirmation as an alternative pairing route (M4), and it is
   **not implemented**.
