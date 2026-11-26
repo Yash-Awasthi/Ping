@@ -7,6 +7,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ping.app.BuildConfig
 import com.ping.app.data.ContactRepository
+import com.ping.app.data.Identity
+import com.ping.app.data.IdentityBook
+import com.ping.app.data.IdentityStore
 import com.ping.app.data.ProfileRepository
 import com.ping.app.model.Contact
 import com.ping.app.model.Profile
@@ -35,6 +38,7 @@ class ProfileViewModel
         private val profileRepository: ProfileRepository,
         private val contactRepository: ContactRepository,
         @ApplicationContext private val context: Context,
+        private val identityStore: IdentityStore = IdentityStore(context, profileRepository),
     ) : ViewModel() {
 
         /** Loading first, then the saved card or Ready(null) for a blank form. */
@@ -42,6 +46,13 @@ class ProfileViewModel
             profileRepository.profile
                 .asUiState()
                 .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
+
+        /** Every saved card and the active one; null until the store's first read finishes. */
+        val identities: StateFlow<IdentityBook?> = identityStore.state
+
+        init {
+            viewModelScope.launch { identityStore.load() }
+        }
 
         private val _diagnostics = MutableStateFlow<String?>(null)
         val diagnostics: StateFlow<String?> = _diagnostics
@@ -115,15 +126,34 @@ class ProfileViewModel
             note: String,
         ) {
             viewModelScope.launch {
-                profileRepository.save(
-                    Profile(
-                        displayName = name,
-                        phone = phone,
-                        email = email,
-                        social = social,
-                        note = note,
-                    ),
+                identityStore.saveActive(
+                    displayName = name,
+                    phone = phone,
+                    email = email,
+                    social = social,
+                    note = note,
                 )
             }
+        }
+
+        /** Adds a blank card; it becomes the live card only when the user selects it. */
+        fun addIdentity(label: String) {
+            viewModelScope.launch { identityStore.add(label) }
+        }
+
+        /** Makes the card the swap will send, writing it into the single Room profile. */
+        fun selectIdentity(id: String) {
+            viewModelScope.launch { identityStore.activate(id) }
+        }
+
+        fun renameIdentity(
+            identity: Identity,
+            label: String,
+        ) {
+            viewModelScope.launch { identityStore.save(identity.copy(label = label)) }
+        }
+
+        fun deleteIdentity(id: String) {
+            viewModelScope.launch { identityStore.delete(id) }
         }
     }
