@@ -263,4 +263,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">मैच खोजा जा रहा है…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">दबाकर जोड़ें</string>
+    <string name="exchange_hold_entry_desc">हाथ की मुद्रा के बिना जोड़ें। दोनों फ़ोन दबाकर पुष्टि करते हैं; यह मुद्रा से कमज़ोर है।</string>
+    <string name="exchange_hold_weaker">हाथ की मुद्रा से कमज़ोर: होल्ड कोड सार्वजनिक है, इसलिए केवल दिखने वाला नाम और दोनों फ़ोन पर ताज़ा होल्ड इस जोड़ी को सुरक्षित रखते हैं।</string>
+    <string name="exchange_hold_action">इस फ़ोन को दबाकर रखें</string>
+    <string name="exchange_hold_confirmed">पुष्टि हुई</string>
+    <string name="exchange_hold_other_waiting">दूसरे फ़ोन की प्रतीक्षा</string>
+    <string name="exchange_hold_one_side">एक फ़ोन ने पुष्टि की। जोड़ने के लिए दोनों ज़रूरी हैं।</string>
+    <string name="exchange_hold_both">दोनों फ़ोन ने पुष्टि की। जोड़ना आगे बढ़ सकता है।</string>
 </resources>

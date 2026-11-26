@@ -6,7 +6,9 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,6 +67,7 @@ import com.ping.app.R
 import com.ping.app.auth.GestureCamera
 import com.ping.app.auth.GestureFingerprint
 import com.ping.app.auth.GestureLock
+import com.ping.app.auth.HoldConfirm
 import com.ping.app.model.ExchangeSession
 import com.ping.app.model.Profile
 import com.ping.app.service.NearbyExchangeService
@@ -90,7 +93,7 @@ import kotlinx.coroutines.delay
  * The camera is released the moment a code locks, so the pose cannot drift into a
  * different code while the service searches and the lock cannot silently change.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ExchangeScreen(
     onDone: () -> Unit,
@@ -112,6 +115,8 @@ fun ExchangeScreen(
     var restartKey by remember { mutableIntStateOf(0) }
     var remaining by remember { mutableIntStateOf(NearbyExchangeService.WINDOW_SECONDS) }
     var memo by remember { mutableStateOf("") }
+    var holdOpen by remember { mutableStateOf(false) }
+    val hold = remember { HoldConfirm.Session() }
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
@@ -122,6 +127,7 @@ fun ExchangeScreen(
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val session by viewModel.session.collectAsStateWithLifecycle()
     val previewDescription = stringResource(R.string.gesture_camera_preview_desc)
+    val holdEntryDesc = stringResource(R.string.exchange_hold_entry_desc)
 
     // Session state is process-wide, so an earlier visit's result would render as this one's.
     // A search already running belongs to this screen, as after a rotation, so it is kept.
@@ -315,6 +321,14 @@ fun ExchangeScreen(
         }
 
         if (session == null) GestureGuideButton()
+
+        if (session == null) {
+            OutlinedButton(
+                onClick = { holdOpen = !holdOpen },
+                modifier = Modifier.semantics { contentDescription = holdEntryDesc },
+            ) { Text(stringResource(R.string.exchange_hold_entry)) }
+            if (holdOpen) HoldConfirmPanel(hold)
+        }
 
         Text(
             text = statusText,
@@ -560,3 +574,27 @@ private fun openAppSettings(context: Context): Intent =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = Uri.fromParts("package", context.packageName, null)
     }
+/** The accessible fallback; it says in words that it is weaker than a hand pose. */
+@Composable
+private fun HoldConfirmPanel(hold: HoldConfirm.Session) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.exchange_hold_weaker) + "\n\n" +
+                stringResource(if (hold.mayProceed(now)) R.string.exchange_hold_both else R.string.exchange_hold_one_side),
+            style = MaterialTheme.typography.bodySmall,
+            textAlign = TextAlign.Center,
+            color = MaterialTheme.colorScheme.error,
+        )
+        Text(
+            text = stringResource(if (hold.isConfirmed(HoldConfirm.Side.THIS_PHONE, now)) R.string.exchange_hold_confirmed else R.string.exchange_hold_action),
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.medium)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .combinedClickable(onClick = {}, onLongClick = {
+                    now = System.currentTimeMillis()
+                    hold.confirm(HoldConfirm.Side.THIS_PHONE, now)
+                }).padding(horizontal = 20.dp, vertical = 10.dp),
+        )
+    }
+}

@@ -276,4 +276,14 @@
     <!-- Foreground service notification -->
     <string name="notif_title">Ping</string>
     <string name="notif_starting">Buscando una coincidencia…</string>
+
+    <!-- Hold-confirm pairing: the accessible fallback, weaker than a hand pose -->
+    <string name="exchange_hold_entry">Emparejar manteniendo pulsado</string>
+    <string name="exchange_hold_entry_desc">Empareja sin un gesto de la mano. Ambos teléfonos confirman manteniendo pulsado; es más débil que el gesto.</string>
+    <string name="exchange_hold_weaker">Más débil que un gesto de la mano: el código es público, así que solo el nombre que ves y una pulsación reciente en ambos teléfonos protegen este emparejamiento.</string>
+    <string name="exchange_hold_action">Mantén pulsado este teléfono</string>
+    <string name="exchange_hold_confirmed">Confirmado</string>
+    <string name="exchange_hold_other_waiting">Esperando al otro teléfono</string>
+    <string name="exchange_hold_one_side">Un teléfono confirmado. El emparejamiento espera a ambos.</string>
+    <string name="exchange_hold_both">Ambos teléfonos confirmados. El emparejamiento puede continuar.</string>
 </resources>
