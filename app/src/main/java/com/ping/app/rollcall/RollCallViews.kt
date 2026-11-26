@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
@@ -81,6 +83,7 @@ import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.LocalPingAccents
 import com.ping.app.ui.theme.PingAccents
 import com.ping.app.utils.vibrateDouble
+import kotlin.math.roundToInt
 
 /** One seat in the class grid; it lights up the moment that student is marked. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -187,6 +190,7 @@ internal fun StudentRow(
     mark: Attendance?,
     onClick: () -> Unit,
     onToggle: ((Boolean) -> Unit)?,
+    trend: StudentTrend? = null,
 ) {
     val noPhone = stringResource(R.string.roll_no_phone)
     val accents = LocalPingAccents.current
@@ -217,8 +221,41 @@ internal fun StudentRow(
                         color = if (mark.flagged) accents.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                if (trend != null && trend.sessions > 1) {
+                    Text(
+                        stringResource(R.string.roll_trend_student, trend.present, trend.sessions),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             if (onToggle != null) Checkbox(checked = mark != null, onCheckedChange = onToggle)
+        }
+    }
+}
+
+/** One bar per session, oldest on the left; the bar's colour is the same rate colour as the ring. */
+@Composable
+internal fun TrendBars(
+    trend: AttendanceTrend,
+    modifier: Modifier = Modifier,
+) {
+    val accents = LocalPingAccents.current
+    val percentages = trend.points.joinToString(", ") { (it.rate * 100).roundToInt().toString() }
+    val description = stringResource(R.string.roll_trend_chart, percentages)
+    Row(
+        modifier = modifier.semantics { contentDescription = description },
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        trend.points.forEach { point ->
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(point.rate.coerceAtLeast(0.08f))
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(rateColor(point.rate, accents)),
+            )
         }
     }
 }

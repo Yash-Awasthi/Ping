@@ -198,6 +198,8 @@ private fun ColumnScope.SetupPane(
     onBack: () -> Unit,
 ) {
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
+    val trend by viewModel.classTrend.collectAsStateWithLifecycle()
+    val studentTrends by viewModel.studentTrends.collectAsStateWithLifecycle()
     var label by rememberSaveable { mutableStateOf("") }
     var showRoster by rememberSaveable { mutableStateOf(false) }
     val accents = LocalPingAccents.current
@@ -271,6 +273,41 @@ private fun ColumnScope.SetupPane(
         )
     }
 
+    if (trend.points.size >= 2) {
+        PingCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.roll_trend_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        trend.latest?.let { stringResource(R.string.roll_trend_latest, it.present, it.total) }.orEmpty(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    trend.changePoints?.let { change ->
+                        Text(
+                            stringResource(
+                                when {
+                                    change > 0 -> R.string.roll_trend_up
+                                    change < 0 -> R.string.roll_trend_down
+                                    else -> R.string.roll_trend_level
+                                },
+                                kotlin.math.abs(change),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color =
+                                when {
+                                    change > 0 -> accents.success
+                                    change < 0 -> accents.error
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                        )
+                    }
+                }
+                TrendBars(trend, Modifier.width(120.dp).height(48.dp))
+            }
+        }
+    }
+
     LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (showRoster) {
             items(students, key = { "s-" + it.roll }) { st ->
@@ -281,6 +318,7 @@ private fun ColumnScope.SetupPane(
                     mark = null,
                     onClick = { onEdit(st) },
                     onToggle = null,
+                    trend = studentTrends[st.roll],
                 )
             }
         } else {
@@ -331,6 +369,7 @@ private fun ColumnScope.SessionPane(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     val attendance by viewModel.attendance.collectAsStateWithLifecycle()
+    val studentTrends by viewModel.studentTrends.collectAsStateWithLifecycle()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -482,6 +521,7 @@ private fun ColumnScope.SessionPane(
                     mark = m,
                     onClick = { edit(st) },
                     onToggle = { viewModel.setPresent(st.roll, it) },
+                    trend = studentTrends[st.roll],
                 )
             }
         }

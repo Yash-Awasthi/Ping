@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -81,6 +82,22 @@ class RollCallViewModel
 
         val sessions: StateFlow<List<SessionSummary>> =
             dao.observeSessions().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** The class's attendance over the recent sessions, oldest first. */
+        val classTrend: StateFlow<AttendanceTrend> =
+            combine(dao.observeSessions(), dao.observeStudents()) { sessions, students ->
+                RollCallTrend.forClass(sessions, students.size)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AttendanceTrend())
+
+        /** Each student's answered-session count over the same window. */
+        val studentTrends: StateFlow<Map<String, StudentTrend>> =
+            combine(dao.observeSessions(), dao.observeAllAttendance()) { sessions, marks ->
+                marks
+                    .map { it.roll }
+                    .toSet()
+                    .mapNotNull { roll -> RollCallTrend.forStudent(roll, sessions, marks)?.let { roll to it } }
+                    .toMap()
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
         /** The session the admin is looking at: the live one, or one opened from history. */
         val openSession = MutableStateFlow<String?>(null)
