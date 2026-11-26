@@ -78,9 +78,8 @@ import com.ping.app.ui.ConnectionState
 import com.ping.app.ui.ConnectionStatusIndicator
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.PingCard
-import com.ping.app.ui.theme.ErrorRed
-import com.ping.app.ui.theme.PingColors
-import com.ping.app.ui.theme.SuccessGreen
+import com.ping.app.ui.theme.LocalPingAccents
+import com.ping.app.ui.theme.PingAccents
 import com.ping.app.utils.vibrateDouble
 
 /** One seat in the class grid; it lights up the moment that student is marked. */
@@ -93,11 +92,12 @@ internal fun SeatTile(
     onLongPress: () -> Unit,
 ) {
     val flagged = mark?.flagged == true
+    val accents = LocalPingAccents.current
     val fill by animateColorAsState(
         when {
             mark == null -> MaterialTheme.colorScheme.surfaceVariant
-            flagged -> ErrorRed.copy(alpha = 0.35f)
-            else -> SuccessGreen.copy(alpha = 0.85f)
+            flagged -> accents.errorFill
+            else -> accents.successFill
         },
         animationSpec = tween(450),
         label = "seat",
@@ -129,7 +129,7 @@ internal fun SeatTile(
                 .border(
                     BorderStroke(
                         if (flagged) 2.dp else 1.dp,
-                        if (flagged) ErrorRed else MaterialTheme.colorScheme.outlineVariant,
+                        if (flagged) accents.error else MaterialTheme.colorScheme.outlineVariant,
                     ),
                     MaterialTheme.shapes.medium,
                 ).combinedClickable(
@@ -145,19 +145,22 @@ internal fun SeatTile(
             Text(
                 text = student.roll.takeLast(4),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (mark != null && !flagged) Color.Black else MaterialTheme.colorScheme.onSurface,
+                color =
+                    when {
+                        mark == null -> MaterialTheme.colorScheme.onSurface
+                        flagged -> accents.onErrorFill
+                        else -> accents.onSuccessFill
+                    },
                 maxLines = 1,
             )
             Text(
                 text = student.name.substringBefore(' '),
                 style = MaterialTheme.typography.labelSmall,
                 color =
-                    if (mark != null &&
-                        !flagged
-                    ) {
-                        Color.Black.copy(alpha = 0.7f)
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                    when {
+                        mark == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        flagged -> accents.onErrorFill.copy(alpha = 0.8f)
+                        else -> accents.onSuccessFill.copy(alpha = 0.8f)
                     },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -176,6 +179,7 @@ internal fun StudentRow(
     onToggle: ((Boolean) -> Unit)?,
 ) {
     val noPhone = stringResource(R.string.roll_no_phone)
+    val accents = LocalPingAccents.current
     PingCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(name = student.name, size = 40.dp)
@@ -200,7 +204,7 @@ internal fun StudentRow(
                     Text(
                         flagText(mark!!.flag),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (mark.flagged) ErrorRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (mark.flagged) accents.error else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -219,7 +223,8 @@ internal fun ProgressRing(
     val fraction = if (total == 0) 0f else present.toFloat() / total
     val sweep by animateFloatAsState(fraction, animationSpec = tween(600), label = "ring")
     val track = MaterialTheme.colorScheme.outlineVariant
-    val arc = rateColor(fraction)
+    val accents = LocalPingAccents.current
+    val arc = rateColor(fraction, accents)
     Box(
         modifier =
             modifier.semantics(mergeDescendants = true) {
@@ -255,6 +260,7 @@ internal fun ProgressRing(
 
 @Composable
 internal fun LiveBadge() {
+    val accents = LocalPingAccents.current
     val pulse by rememberInfiniteTransition(label = "live").animateFloat(
         initialValue = 0.3f,
         targetValue = 1f,
@@ -267,10 +273,10 @@ internal fun LiveBadge() {
                 .size(10.dp)
                 .alpha(pulse)
                 .clip(CircleShape)
-                .background(ErrorRed),
+                .background(accents.error),
         )
         Spacer(Modifier.width(6.dp))
-        Text(stringResource(R.string.roll_live), style = MaterialTheme.typography.labelMedium, color = ErrorRed)
+        Text(stringResource(R.string.roll_live), style = MaterialTheme.typography.labelMedium, color = accents.error)
     }
 }
 
@@ -287,11 +293,14 @@ internal fun flagText(flag: String) =
     }
 
 /** Red under half, amber under three quarters, green above. */
-internal fun rateColor(fraction: Float): Color =
+internal fun rateColor(
+    fraction: Float,
+    accents: PingAccents,
+): Color =
     when {
-        fraction < 0.5f -> ErrorRed
-        fraction < 0.75f -> PingColors.Amber
-        else -> SuccessGreen
+        fraction < 0.5f -> accents.error
+        fraction < 0.75f -> accents.warning
+        else -> accents.success
     }
 
 @Composable
@@ -329,7 +338,7 @@ internal fun EditStudentDialog(
                     LinearProgressIndicator(
                         progress = { present.toFloat() / sessions },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = rateColor(present.toFloat() / sessions),
+                        color = rateColor(present.toFloat() / sessions, LocalPingAccents.current),
                     )
                 }
                 TextButton(onClick = { if (confirmRemove) onRemove() else confirmRemove = true }) {
@@ -374,12 +383,12 @@ internal fun StudentPane(viewModel: RollCallViewModel) {
             horizontalArrangement = Arrangement.Center,
             modifier = polite.fillMaxWidth(),
         ) {
-            Icon(Icons.Default.Check, contentDescription = null, tint = SuccessGreen)
+            Icon(Icons.Default.Check, contentDescription = null, tint = LocalPingAccents.current.success)
             Spacer(Modifier.width(8.dp))
             Text(
                 stringResource(R.string.roll_confirmed, checking.joined?.label.orEmpty()),
                 style = MaterialTheme.typography.titleLarge,
-                color = SuccessGreen,
+                color = LocalPingAccents.current.success,
             )
         }
         Button(

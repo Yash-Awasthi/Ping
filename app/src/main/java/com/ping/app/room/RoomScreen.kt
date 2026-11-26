@@ -72,8 +72,7 @@ import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SavedGestureChips
 import com.ping.app.ui.components.SectionLabel
-import com.ping.app.ui.theme.PingCyan
-import com.ping.app.ui.theme.PingMagenta
+import com.ping.app.ui.theme.LocalPingAccents
 import com.ping.app.utils.RequiredPermissions
 import com.ping.app.utils.vibrateDouble
 import com.ping.app.utils.vibrateShort
@@ -152,12 +151,13 @@ private fun Chooser(
     onBack: () -> Unit,
 ) {
     HeroBanner(stringResource(R.string.room_title), stringResource(R.string.room_intro))
+    val accents = LocalPingAccents.current
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         ModeTile(
             title = stringResource(R.string.room_host),
             hint = stringResource(R.string.room_host_hint),
             icon = Icons.Default.Home,
-            accent = PingCyan,
+            accent = accents.accent,
             onClick = { onPick(RoomRole.HOST) },
             modifier = Modifier.weight(1f),
         )
@@ -165,7 +165,7 @@ private fun Chooser(
             title = stringResource(R.string.room_join),
             hint = stringResource(R.string.room_join_hint),
             icon = Icons.Default.Search,
-            accent = PingMagenta,
+            accent = accents.magenta,
             onClick = { onPick(RoomRole.GUEST) },
             modifier = Modifier.weight(1f),
         )

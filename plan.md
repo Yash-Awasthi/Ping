@@ -529,7 +529,8 @@ three candidate fixes per problem, score, implement, re-shoot.
   - verified-here: ./gradlew :app:testDebugUnitTest on this commit tree -> 10 tests, 0 failures (UiStateTest 3, ScreenStatesTest 4, ContactDetailStateTest 3); earlier full-suite --rerun-tasks -> BUILD SUCCESSFUL, 50 classes, 401 tests, 0 failures. docs/screens.md records each screen's states and where a state cannot happen.
 - [ ] Connection status has one source of truth and one animation, reduced-motion aware. `[D]`
 - [ ] TalkBack pass over every screen: labels on every icon button, content descriptions on the status and progress, focus order sane. `[D]`
-- [ ] Contrast ≥ 4.5:1 in both themes; dynamic colour supported without breaking the brand. `[D]`
+- [x] Contrast ≥ 4.5:1 in both themes; dynamic colour supported without breaking the brand. `[D]`
+  - verified-here: ./gradlew :app:testDebugUnitTest --tests 'com.ping.app.ui.theme.*' --tests 'com.ping.app.rollcall.*' on this commit tree -> 34 tests, 0 failures (ContrastTest 9, DynamicColourTest 5, ThemeTokenTest 2, TouchTargetTest 4, roll-call views the rest). Every accent pair is measured in both schemes: text accents 4.5:1 on background and card, status and magenta icon tints 3:1, file-badge labels 4.5:1, seat fills against their own text 4.5:1. grep for PingCyan/SuccessGreen/ErrorRed/PingColors outside Theme.kt -> none. Suite state outside this unit: RoomTransfers.kt is 701 lines in an uncommitted sibling change (SourceSizeTest), the exchange screenshot baseline predates the shared permission panel, and scripts/changelog.sh needs GNU sort so it fails under the Windows sort.exe.
 - [ ] Touch targets ≥ 48 dp, one-handed reach for primary actions, no critical action inside a scrollable edge. `[D]`
 
 ---

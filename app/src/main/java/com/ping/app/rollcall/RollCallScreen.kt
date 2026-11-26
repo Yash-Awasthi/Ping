@@ -72,7 +72,7 @@ import com.ping.app.service.NearbyExchangeService
 import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.BrandBrush
-import com.ping.app.ui.theme.PingCyan
+import com.ping.app.ui.theme.LocalPingAccents
 import com.ping.app.utils.RequiredPermissions
 
 /** Attendance by proximity: one phone takes the roll, every student's phone answers it. */
@@ -199,6 +199,7 @@ private fun ColumnScope.SetupPane(
     val sessions by viewModel.sessions.collectAsStateWithLifecycle()
     var label by rememberSaveable { mutableStateOf("") }
     var showRoster by rememberSaveable { mutableStateOf(false) }
+    val accents = LocalPingAccents.current
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             uri?.let(viewModel::importRoster)
@@ -251,11 +252,11 @@ private fun ColumnScope.SetupPane(
             TextButton(onClick = {
                 importer.launch(arrayOf("text/*", "application/csv", "text/csv", "text/comma-separated-values"))
             }) {
-                Text(stringResource(R.string.roll_import), color = PingCyan)
+                Text(stringResource(R.string.roll_import), color = accents.accent)
             }
             if (students.isNotEmpty()) {
                 TextButton(onClick = { showRoster = !showRoster }) {
-                    Text(stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage), color = PingCyan)
+                    Text(stringResource(if (showRoster) R.string.roll_hide else R.string.roll_manage), color = accents.accent)
                 }
             }
         }
@@ -297,14 +298,14 @@ private fun ColumnScope.SetupPane(
                         Text(
                             stringResource(R.string.roll_fraction, s.present, total),
                             style = MaterialTheme.typography.titleMedium,
-                            color = PingCyan,
+                            color = accents.accent,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { s.present.toFloat() / total },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = rateColor(s.present.toFloat() / total),
+                        color = rateColor(s.present.toFloat() / total, accents),
                     )
                 }
             }
@@ -329,6 +330,7 @@ private fun ColumnScope.SessionPane(
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var grid by rememberSaveable { mutableStateOf(true) }
     var query by rememberSaveable { mutableStateOf("") }
+    val accents = LocalPingAccents.current
 
     val live = (state as? RollCallState.Taking)?.sessionId == sessionId
     val title = (state as? RollCallState.Taking)?.label ?: sessions.firstOrNull { it.id == sessionId }?.label.orEmpty()
@@ -398,7 +400,7 @@ private fun ColumnScope.SessionPane(
         }
         Spacer(Modifier.weight(1f))
         TextButton(onClick = { grid = !grid }) {
-            Text(stringResource(if (grid) R.string.roll_view_list else R.string.roll_view_grid), color = PingCyan)
+            Text(stringResource(if (grid) R.string.roll_view_list else R.string.roll_view_grid), color = accents.accent)
         }
     }
 
