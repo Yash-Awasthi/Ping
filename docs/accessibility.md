@@ -52,9 +52,10 @@ should trust:
   are held by other work in flight, so they are recorded here rather than fixed in the same change.
 - Screens that only exist outside the render harness (an in-session roll call, a live room, the
   contact detail sheet) are not part of the rendered pass; their controls were labelled by hand.
-- The gesture itself has no non-camera fallback. A user who cannot hold a pose cannot swap with this
-  build. The plan lists a long-press confirmation as an alternative pairing route (M4), and it is
-  **not implemented**.
+- The gesture's fallback is the hold route: `HoldConfirm` and `HoldRoute` run the same PAKE on a short
+  public code, gated by a hold on each phone, and the panel says in words that it is weaker than a
+  hand pose. It is unit-tested (`HoldConfirmTest`, `HoldRouteTest`) and wired into
+  `NearbyExchangeService`, but it has not been run on two physical phones.
 - The seat grid in roll call is a dense table; at large font sizes it is usable but cramped, and it
   is not optimised for switch access beyond being buttons in grid order.
 - Two schemes are measured by colour maths, not by pixels: the screenshot baselines are dark-only
