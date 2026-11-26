@@ -12,9 +12,9 @@ import androidx.core.content.edit
  * number mean something. It is deliberately not a lockout with a code or an account: it is a
  * cooldown, so a forgetful owner waits instead of being bricked.
  *
- * The room path has the same shape of gap, but a room's identity dies with the process, so the
- * honest thing there is not to pretend a per-room counter survives; instead every start of the
- * equipment carries the same budget as a swap.
+ * The room path has the same gap, so a host seeds its per-room counter from a store of the same
+ * kind: a room starts with the failures this phone already spent in the cooldown, and refuses to
+ * advertise once that is enough, so a restart does not buy another five knocks.
  */
 interface AttemptBudget {
     /** Failures still counted as of [nowMs]; 0 once the cooldown has passed. */

@@ -303,6 +303,12 @@ internal class RoomLinks(
         }
     }
 
+    /** Host: start from the failures the phone already spent in this window; true when they are all spent. */
+    fun seedGuesses(spent: Int): Boolean {
+        guesses = maxOf(guesses, spent)
+        return guesses >= RoomHub.MAX_GUESSES
+    }
+
     /** Host: counts one failed gesture check; true when that was the one that spends the room's budget. */
     fun spentGuess(): Boolean {
         if (++guesses < RoomHub.MAX_GUESSES || host.state().guessing) return false
