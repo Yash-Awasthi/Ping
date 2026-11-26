@@ -445,7 +445,8 @@ design constraint.
     - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomProtocolTest' --tests '*RoomFilesTest' --tests '*RoomResumeTest'` -> 42 tests, 0 failures
 - [x] Guest-to-guest relay: measure the current path and make the relay order visible to the host. `[W]`
     - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomHubTest' --tests '*RoomResumeTest' --tests '*RelayOrderTest'` -> 64 tests, 0 failures
-- [ ] Room limit handling: at 16 guests the host shows a "full" state instead of failing silently. `[W]`
+- [x] Room limit handling: at 16 guests the host shows a "full" state instead of failing silently. `[W]`
+    - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests '*RoomLimitTest' --tests '*RoomProtocolTest'` -> 32 tests, 0 failures
 
 ### M4.5 Platform reach
 
