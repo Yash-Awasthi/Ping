@@ -1,8 +1,6 @@
 package com.ping.app.room
 
 import android.app.ActivityManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -511,88 +509,6 @@ private fun RoomFileRow(
     }
 }
 
-@Composable
-private fun RelayRow(
-    state: RoomState,
-    gid: String,
-    transfer: Transfer,
-) {
-    val context = LocalContext.current
-    val file = state.manifest.files.firstOrNull { it.id == gid }
-    val name = file?.let { shownName(it.path, it.name) } ?: gid
-    PingCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(
-                    R.string.room_relay_leg,
-                    name,
-                    transfer.relayFrom ?: "?",
-                    transfer.relayTo ?: "?",
-                ),
-                style = MaterialTheme.typography.titleSmall,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            when {
-                transfer.status == Transfer.Status.RECEIVING && transfer.total > 0 -> {
-                    LinearProgressIndicator(
-                        progress = { transfer.bytes.toFloat() / transfer.total },
-                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    )
-                    val percent = (transfer.bytes * 100 / transfer.total).toInt()
-                    Text(
-                        text =
-                            transferRate(transfer)?.let { (perSecond, secondsLeft) ->
-                                stringResource(
-                                    R.string.room_relay_progress,
-                                    percent,
-                                    Formatter.formatShortFileSize(context, perSecond),
-                                    DateUtils.formatElapsedTime(secondsLeft),
-                                )
-                            } ?: stringResource(R.string.room_relay_percent, percent),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                transfer.status == Transfer.Status.DONE -> Text(stringResource(R.string.room_relay_done), style = MaterialTheme.typography.bodySmall)
-                transfer.status == Transfer.Status.FAILED ->
-                    Text(
-                        stringResource(R.string.room_relay_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                else -> Text(stringResource(R.string.room_receiving), style = MaterialTheme.typography.bodySmall)
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoteRow(note: Note) {
-    val context = LocalContext.current
-    val copy = stringResource(R.string.action_copy)
-    PingCard(modifier = Modifier.padding(vertical = 4.dp)) {
-        Column(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClickLabel = copy) {
-                        clipboard(context).setPrimaryClip(ClipData.newPlainText(note.from, note.text))
-                        Toast.makeText(context, R.string.contact_copied, Toast.LENGTH_SHORT).show()
-                    }.padding(vertical = 6.dp),
-        ) {
-            Text(
-                note.from,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(note.text, style = MaterialTheme.typography.bodyMedium, maxLines = 6, overflow = TextOverflow.Ellipsis)
-        }
-    }
-}
-
-private fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-
 private fun pasteNote(
     context: Context,
     post: (String) -> Unit,
@@ -617,13 +533,13 @@ private fun openAppSettings(context: Context): Intent =
         data = Uri.fromParts("package", context.packageName, null)
     }
 
-private fun shownName(
+internal fun shownName(
     path: String,
     name: String,
 ) = if (path.isEmpty()) name else "$path/$name"
 
 /** Bytes per second and seconds left, once enough has arrived to say. */
-private fun transferRate(t: Transfer): Pair<Long, Long>? {
+internal fun transferRate(t: Transfer): Pair<Long, Long>? {
     val elapsed = (System.currentTimeMillis() - t.startedAt) / 1000.0
     if (t.startedAt == 0L || elapsed < 1 || t.bytes <= t.from) return null
     val perSecond = ((t.bytes - t.from) / elapsed).toLong().coerceAtLeast(1)
