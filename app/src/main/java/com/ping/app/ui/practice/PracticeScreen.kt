@@ -92,9 +92,17 @@ class PracticeViewModel
         val drillRunning = MutableStateFlow(false)
         val drillCount = MutableStateFlow(0)
 
+        /** Hold progress for the live pose; a new phase per analysis frame, so only its line reads it. */
+        val hold = MutableStateFlow<HoldSteady.Phase>(HoldSteady.Phase.NoPose)
+        private val holdSteady = HoldSteady()
+
         init {
             viewModelScope.launch {
                 attempts.value = (store.load() + attempts.value).takeLast(JsonDrillStore.MAX_ATTEMPTS)
+            }
+            // A frame without a hand never reaches onLandmarks, so the state clears the hold instead.
+            viewModelScope.launch {
+                camera.state.collect { if (it.poseCode() == null) hold.value = holdSteady.reset() }
             }
             camera.onLandmarks = { pts ->
                 val flat = FloatArray(pts.size * 3)
@@ -106,6 +114,8 @@ class PracticeViewModel
                 metrics.value =
                     com.ping.app.auth.GestureFingerprint
                         .metrics(flat)
+                // One tick per analysed frame; the state still describes the pose from a frame ago.
+                hold.value = holdSteady.onFrame(camera.state.value.poseCode())
             }
         }
 
@@ -345,6 +355,11 @@ fun PracticeScreen(
     val drillTarget by viewModel.drillTarget.collectAsStateWithLifecycle()
     val drillRunning by viewModel.drillRunning.collectAsStateWithLifecycle()
     val drillCount by viewModel.drillCount.collectAsStateWithLifecycle()
+    val scoreRows = remember(attempts) { PracticeScore.rows(attempts) }
+    val targetVerdict =
+        remember(attempts, drillTarget) {
+            drillTarget?.let { PracticeScore.verdictFor(attempts, it.id) }
+        }
 
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
 
@@ -432,6 +447,7 @@ fun PracticeScreen(
             )
             LiveMetrics(fingerprint, viewModel.metrics)
         }
+        HoldSteadyLine(viewModel.hold)
         GesturePreview(surfaceRequest)
         GestureGuideButton()
         PracticeDrillCard(
@@ -441,6 +457,7 @@ fun PracticeScreen(
             onNext = viewModel::nextDrillTarget,
             onToggle = viewModel::toggleDrill,
         )
+        PracticeScoreCard(scoreRows, drillTarget?.label, targetVerdict, names)
         ConfusionMatrixCard(matrix, names)
 
         PingCard {
@@ -514,4 +531,12 @@ fun PracticeScreen(
 private fun openAppSettings(context: Context): Intent =
     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
         data = Uri.fromParts("package", context.packageName, null)
+    }
+
+/** The pose code on screen, or null when no hand is being tracked. */
+private fun GestureCamera.State.poseCode(): String? =
+    when (this) {
+        is GestureCamera.State.Detecting -> fingerprint.code
+        is GestureCamera.State.Locked -> fingerprint.code
+        else -> null
     }

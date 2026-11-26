@@ -419,7 +419,8 @@ design constraint.
     - verified-here: `./gradlew :app:testDebugUnitTest --tests com.ping.app.auth.GestureRecipeTest` -> 6 tests, 0 failures; the shared text is pose names only, with no emoji and no matching code.
 - [x] Gesture library: browse all ~40 named poses with a one-frame demo, filter by one-hand/two-hand/motion. `[W]`
     - verified-here: `./gradlew :app:testDebugUnitTest --tests com.ping.app.auth.GestureLibraryTest` -> 5 tests, 0 failures; 40 named poses, 29 one-hand, 4 two-hand, 7 motion.
-- [ ] Practice mode score: today it shows raw numbers; add "hold steady" feedback and a per-gesture pass/fail before a real swap. `[W]`
+- [x] Practice mode score: today it shows raw numbers; add "hold steady" feedback and a per-gesture pass/fail before a real swap. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.practice.* --tests com.ping.app.LocalisationTest --tests com.ping.app.SourceSizeTest` -> 38 tests, 0 failures except SourceSizeTest, which names only the two pre-existing files (RoomScreen 654, RoomTransfers 702). The live card now shows a hold-steady line that fills over about half a second (NoPose, Changing, Filling, Held); each gesture gets PASS, FAIL or NOT_TRIED from the recorded attempts with attempts and passes, and the chosen drill target has a readiness line. PracticeScreen 542 lines, new views in PracticeScoreViews. `ktlintCheck` has no finding in the practice files.
 - [ ] Accessibility route to pairing that does not require a precise hand pose (long-press confirm on both phones) with the same PAKE, clearly labelled weaker. `[W]`
 
 ### M4.2 Contacts
