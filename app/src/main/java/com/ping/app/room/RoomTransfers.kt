@@ -140,6 +140,8 @@ internal class RoomTransfers(
             return
         }
         val dest = partials.getOrPut(gid) { downloadFile(file.name, file.path) }
+        // A rejoin gives the same bytes a new global id; the digest keeps the unfinished tail.
+        files.resumePart(dest, file.sha256, file.size)
         val offset = freshPart(dest, file.size).length()
         host.setTransfer(gid, Transfer(Transfer.Status.QUEUED, offset, file.size))
         host.hostEndpoint()?.let {
@@ -250,7 +252,11 @@ internal class RoomTransfers(
      */
     @Suppress("UsableSpace")
     private fun push(file: RoomFile) {
-        val offset = freshPart(cacheFile(file.id), file.size).length()
+        val dest = cacheFile(file.id)
+        // Host side of the same rule: keep what this cache already had under the digest, so a
+        // second requester whose owner key changed resumes instead of restarting its leg.
+        files.resumePart(dest, file.sha256, file.size)
+        val offset = freshPart(dest, file.size).length()
         val owed =
             relay.keys.sumOf { gid ->
                 val size = if (gid == file.id) file.size else admitted[gid] ?: 0
@@ -272,7 +278,19 @@ internal class RoomTransfers(
     /** Host: a relayed file will not come; everyone waiting for it hears so. */
     fun relayFailed(gid: String) {
         admitted.remove(gid)
-        relay.remove(gid)?.keys?.forEach { refuse(it, gid) }
+        val file =
+            host
+                .state()
+                .manifest
+                .files
+                .firstOrNull { it.id == gid }
+        val dest = cacheFile(gid)
+        if (file != null) files.keepPart(dest, file.sha256, file.size)
+        files.release(dest)
+        relay
+            .remove(gid)
+            ?.keys
+            ?.forEach { refuse(it, gid) }
         if (legOrder.containsKey(gid)) {
             val total =
                 host
@@ -411,6 +429,7 @@ internal class RoomTransfers(
                         Outcome.DONE -> {
                             cache[gid] = dest
                             admitted.remove(gid)
+                            files.release(dest)
                             val waiting = relay.remove(gid)
                             waiting?.forEach { (who, from) -> deliver(who, gid, dest, from) }
                             // With no local copy asked for, finish() never runs, so the leg ends here.
@@ -497,13 +516,23 @@ internal class RoomTransfers(
                         val now = System.nanoTime()
                         if (watching &&
                             e == host.epoch() &&
-                            (now - lastReport >= REPORT_NANOS || count - lastCount >= (size / REPORT_STEPS).coerceAtLeast(1))
+                            (
+                                now - lastReport >= REPORT_NANOS ||
+                                    count - lastCount >= (size / REPORT_STEPS).coerceAtLeast(1)
+                            )
                         ) {
                             lastReport = now
                             lastCount = count
                             host.setTransfer(
                                 gid,
-                                reported(gid, Transfer.Status.RECEIVING, count, size, startedAt = started, from = offset),
+                                reported(
+                                    gid,
+                                    Transfer.Status.RECEIVING,
+                                    count,
+                                    size,
+                                    startedAt = started,
+                                    from = offset,
+                                ),
                             )
                         }
                     }
@@ -532,6 +561,8 @@ internal class RoomTransfers(
         if (outcome == Outcome.BAD) {
             Timber.w("Room transfer %s failed its checksum", gid)
             part.delete()
+            // A kept tail that failed is worse than none: drop it so the retry begins at zero.
+            files.discard(dest)
         }
         return outcome
     }
@@ -540,6 +571,8 @@ internal class RoomTransfers(
         gid: String,
         file: File,
     ) {
+        // The part became [file]; the digest claim has done its job.
+        files.release(file)
         // Host copying a relayed file out of the cache; guests already wrote straight to the download.
         val meta =
             host
@@ -563,7 +596,10 @@ internal class RoomTransfers(
         wanted -= gid
         restarted -= gid
         val sha = shaOf[gid].orEmpty()
-        host.setTransfer(gid, reported(gid, Transfer.Status.DONE, dest.length(), dest.length(), dest.path, sha256 = sha))
+        host.setTransfer(
+            gid,
+            reported(gid, Transfer.Status.DONE, dest.length(), dest.length(), dest.path, sha256 = sha),
+        )
         scope.launch { pump() }
     }
 
@@ -590,12 +626,21 @@ internal class RoomTransfers(
 
     fun failTransfer(gid: String) {
         wanted -= gid
-        val total =
+        val file =
             host
                 .state()
-                .manifest.files
+                .manifest
+                .files
                 .firstOrNull { it.id == gid }
-                ?.size ?: 0
+        // Keep the bytes under the digest before dropping the attempt, so a rejoin with a new owner
+        // key finds them. The kept length is still the offset the next request asks from.
+        if (host.state().role == RoomRole.GUEST) {
+            partials[gid]?.let { dest ->
+                files.keepPart(dest, file?.sha256.orEmpty(), file?.size ?: 0)
+                files.release(dest)
+            }
+        }
+        val total = file?.size ?: 0
         val mismatch = badDigest.remove(gid) != null
         host.setTransfer(gid, reported(gid, Transfer.Status.FAILED, keptBytes(gid), total, mismatch = mismatch))
         scope.launch { pump() }
@@ -651,6 +696,7 @@ internal class RoomTransfers(
         partials.values.forEach { partOf(it).delete() }
         partials.clear()
         restarted.clear()
+        files.releaseAll()
         cacheDir().deleteRecursively()
     }
 
