@@ -14,6 +14,8 @@ import com.ping.app.service.NearbyExchangeService
 import com.ping.app.service.Pairing
 import com.ping.app.support.Info
 import com.ping.app.support.render
+import com.ping.app.ui.UiState
+import com.ping.app.ui.asUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -35,9 +37,11 @@ class ProfileViewModel
         @ApplicationContext private val context: Context,
     ) : ViewModel() {
 
-        val profile: StateFlow<Profile?> =
+        /** Loading first, then the saved card or Ready(null) for a blank form. */
+        val profile: StateFlow<UiState<Profile?>> =
             profileRepository.profile
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+                .asUiState()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
         private val _diagnostics = MutableStateFlow<String?>(null)
         val diagnostics: StateFlow<String?> = _diagnostics

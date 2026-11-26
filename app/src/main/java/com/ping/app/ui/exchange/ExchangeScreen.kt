@@ -74,6 +74,7 @@ import com.ping.app.ui.ConnectionStatusIndicator
 import com.ping.app.ui.components.Avatar
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.SavedGestureChips
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.utils.RequiredPermissions
@@ -401,21 +402,12 @@ fun ExchangeScreen(
                 Modifier.semantics { contentDescription = previewDescription },
             )
         } else if (!permissionsGranted) {
-            Text(
-                text = stringResource(R.string.perm_rationale_title),
-                style = MaterialTheme.typography.titleMedium,
+            PermissionDeniedState(
+                title = stringResource(R.string.perm_rationale_title),
+                body = stringResource(R.string.perm_rationale_subtitle),
+                onOpenSettings = { context.startActivity(openAppSettings(context)) },
+                onNotNow = onBack,
             )
-            Text(
-                text = stringResource(R.string.perm_rationale_subtitle),
-                style = MaterialTheme.typography.bodyMedium,
-                textAlign = TextAlign.Center,
-            )
-            Button(onClick = { context.startActivity(openAppSettings(context)) }) {
-                Text(stringResource(R.string.perm_rationale_open_settings))
-            }
-            OutlinedButton(onClick = onBack) {
-                Text(stringResource(R.string.perm_rationale_not_now))
-            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

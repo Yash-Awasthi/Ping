@@ -54,9 +54,13 @@ import androidx.core.content.edit
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
+import com.ping.app.ui.UiState
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.ModeTile
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
 import com.ping.app.ui.theme.PingMagenta
@@ -70,8 +74,22 @@ fun HomeScreen(
     onRollCallClick: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
-    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val profileState by viewModel.profile.collectAsStateWithLifecycle()
+    val profile = profileState.readyValue
     val contactCount by viewModel.contactCount.collectAsStateWithLifecycle()
+
+    // A failed local read has no retry the screen can offer honestly; reloading is reopening the screen.
+    when (profileState) {
+        is UiState.Loading -> {
+            LoadingState(stringResource(R.string.state_loading))
+            return
+        }
+        is UiState.Failed -> {
+            ErrorState(stringResource(R.string.profile_load_failed))
+            return
+        }
+        is UiState.Ready -> Unit
+    }
 
     val canShare = profile?.toShareableMap()?.isNotEmpty() == true
 

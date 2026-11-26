@@ -1,6 +1,11 @@
 package com.ping.app.ui.practice
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,8 +47,10 @@ import com.ping.app.auth.GestureCamera
 import com.ping.app.auth.GestureFingerprint
 import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SectionLabel
+import com.ping.app.utils.RequiredPermissions
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -133,7 +141,19 @@ fun PracticeScreen(
 
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { if (owner != null) viewModel.start(owner) }
+    var permissions by remember { mutableStateOf(RequiredPermissions.missing(context)) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var permissionDismissed by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissions = RequiredPermissions.missing(context)
+            asked = true
+        }
+
+    LaunchedEffect(Unit) {
+        if (owner != null) viewModel.start(owner)
+        if (permissions.isNotEmpty()) permissionLauncher.launch(permissions.toTypedArray())
+    }
     DisposableEffect(Unit) { onDispose { viewModel.stop() } }
 
     // State changes every frame (stability ticks); the screen only needs to redraw when the pose does.
@@ -154,6 +174,16 @@ fun PracticeScreen(
     val steps = remember { mutableStateListOf<String>() }
     val labels = remember { mutableStateListOf<String>() }
     var name by remember { mutableStateOf("") }
+
+    if (asked && permissions.isNotEmpty() && !permissionDismissed) {
+        PermissionDeniedState(
+            title = stringResource(R.string.perm_rationale_title),
+            body = stringResource(R.string.perm_rationale_subtitle),
+            onOpenSettings = { context.startActivity(openAppSettings(context)) },
+            onNotNow = { permissionDismissed = true },
+        )
+        return
+    }
 
     Column(
         modifier =
@@ -244,3 +274,8 @@ fun PracticeScreen(
         OutlinedButton(onClick = onBack) { Text(stringResource(R.string.action_done)) }
     }
 }
+
+private fun openAppSettings(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }

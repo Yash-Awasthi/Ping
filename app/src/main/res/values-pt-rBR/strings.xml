@@ -258,6 +258,14 @@
         <item quantity="other">%1$d contatos restaurados</item>
     </plurals>
 
+    <!-- Screen states -->
+    <string name="state_loading">Carregando</string>
+    <string name="profile_load_failed">Não foi possível ler seu cartão.</string>
+    <string name="contacts_load_failed">Não foi possível ler seus contatos.</string>
+    <string name="contact_load_failed">Não foi possível ler este contato.</string>
+    <string name="contact_not_found_title">Contato não encontrado</string>
+    <string name="contact_not_found_body">Este cartão não está mais neste celular.</string>
+
     <!-- Permissions -->
     <string name="perm_rationale_title">O Ping precisa de algumas permissões</string>
     <string name="perm_rationale_subtitle">Elas permitem que o Ping encontre pessoas bem ao seu lado e troque cartões com elas. Nada sai do seu dispositivo.</string>

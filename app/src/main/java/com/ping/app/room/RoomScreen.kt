@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -69,6 +68,7 @@ import com.ping.app.ui.components.GestureGuideButton
 import com.ping.app.ui.components.GesturePreview
 import com.ping.app.ui.components.HeroBanner
 import com.ping.app.ui.components.ModeTile
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.SavedGestureChips
 import com.ping.app.ui.components.SectionLabel
@@ -236,15 +236,20 @@ private fun GestureLock(
             Modifier.semantics { contentDescription = previewDescription },
         )
     } else {
-        Text(stringResource(R.string.perm_rationale_subtitle), textAlign = TextAlign.Center)
-        Button(onClick = { runCatching { context.startActivity(openAppSettings(context)) } }) {
-            Text(stringResource(R.string.perm_rationale_open_settings))
-        }
+        PermissionDeniedState(
+            title = stringResource(R.string.perm_rationale_title),
+            body = stringResource(R.string.perm_rationale_subtitle),
+            onOpenSettings = { runCatching { context.startActivity(openAppSettings(context)) } },
+            onNotNow = onBack,
+        )
     }
-    OutlinedButton(onClick = {
-        viewModel.stopCamera()
-        onBack()
-    }) { Text(stringResource(R.string.action_cancel)) }
+    // While permissions are denied, "Not now" above is the way out; a second cancel would duplicate it.
+    if (granted) {
+        OutlinedButton(onClick = {
+            viewModel.stopCamera()
+            onBack()
+        }) { Text(stringResource(R.string.action_cancel)) }
+    }
 }
 
 @Composable

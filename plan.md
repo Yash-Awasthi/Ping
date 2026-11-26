@@ -524,7 +524,8 @@ three candidate fixes per problem, score, implement, re-shoot.
     - verified-here: `./gradlew :app:verifyRoborazziDebug` -> 5/5 screenshots compared with `pixelDifferences=0` (all `changed:false`); `bash scripts/baselines.sh` -> 5 copies, `sha256sum` equal for all five pairs.
 - [x] One Compose theme with tokens (spacing, type, colour, radius, motion); no raw `Color(0x…)` outside it. `[D]`
   - verified-here: ./gradlew :app:assembleDebug --rerun-tasks -> BUILD SUCCESSFUL, 45 tasks executed; ./gradlew ktlintCheck --rerun-tasks -> BUILD SUCCESSFUL, 19 tasks executed; ./gradlew :app:testDebugUnitTest --rerun-tasks -> BUILD SUCCESSFUL, suites=42 tests=356 failures=0
-- [ ] Every screen has loading, empty, error and permission-denied states. `[D]`
+- [x] Every screen has loading, empty, error and permission-denied states. `[D]`
+  - verified-here: ./gradlew :app:testDebugUnitTest on this commit tree -> 10 tests, 0 failures (UiStateTest 3, ScreenStatesTest 4, ContactDetailStateTest 3); earlier full-suite --rerun-tasks -> BUILD SUCCESSFUL, 50 classes, 401 tests, 0 failures. docs/screens.md records each screen's states and where a state cannot happen.
 - [ ] Connection status has one source of truth and one animation, reduced-motion aware. `[D]`
 - [ ] TalkBack pass over every screen: labels on every icon button, content descriptions on the status and progress, focus order sane. `[D]`
 - [ ] Contrast ≥ 4.5:1 in both themes; dynamic colour supported without breaking the brand. `[D]`

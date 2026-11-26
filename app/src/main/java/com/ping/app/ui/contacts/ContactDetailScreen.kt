@@ -57,9 +57,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.EmptyState
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.PingIconButton
+import com.ping.app.ui.readyValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,9 +74,24 @@ fun ContactDetailScreen(
     viewModel: ContactDetailViewModel =
         hiltViewModel<ContactDetailViewModel, ContactDetailViewModel.Factory> { it.create(contactId) },
 ) {
-    val contact by viewModel.contact.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val contact = state.readyValue
     val context = LocalContext.current
     var editing by rememberSaveable { mutableStateOf(false) }
+
+    when (val current = state) {
+        is UiState.Loading -> LoadingState(stringResource(R.string.state_loading))
+        is UiState.Failed -> ErrorState(stringResource(R.string.contact_load_failed))
+        is UiState.Ready ->
+            if (current.value == null) {
+                EmptyState(
+                    title = stringResource(R.string.contact_not_found_title),
+                    body = stringResource(R.string.contact_not_found_body),
+                    actionLabel = stringResource(R.string.action_back),
+                    onAction = onBack,
+                )
+            }
+    }
 
     contact?.let { c ->
         if (editing) {

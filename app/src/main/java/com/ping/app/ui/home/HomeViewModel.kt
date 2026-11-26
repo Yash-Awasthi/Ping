@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.ping.app.data.ContactRepository
 import com.ping.app.data.ProfileRepository
 import com.ping.app.model.Profile
+import com.ping.app.ui.UiState
+import com.ping.app.ui.asUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -19,9 +21,11 @@ class HomeViewModel
         contactRepository: ContactRepository,
     ) : ViewModel() {
 
-        val profile: StateFlow<Profile?> =
+        /** Loading first, then the card or Ready(null); the share button waits for a real answer. */
+        val profile: StateFlow<UiState<Profile?>> =
             profileRepository.profile
-                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+                .asUiState()
+                .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
         val contactCount: StateFlow<Int> =
             contactRepository.contactCount
