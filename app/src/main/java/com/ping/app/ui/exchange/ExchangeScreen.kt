@@ -202,11 +202,15 @@ fun ExchangeScreen(
             when (val state = cameraState) {
                 is GestureCamera.State.NoHand -> stringResource(R.string.gesture_no_hand)
                 is GestureCamera.State.Detecting ->
-                    stringResource(
-                        R.string.gesture_detecting,
-                        state.fingerprint.label(res),
-                        (state.stability * 100).toInt(),
-                    )
+                    if (state.askAgain) {
+                        stringResource(R.string.exchange_gesture_hold_again)
+                    } else {
+                        stringResource(
+                            R.string.gesture_detecting,
+                            state.fingerprint.label(res),
+                            (state.stability * 100).toInt(),
+                        )
+                    }
                 is GestureCamera.State.Locked ->
                     stringResource(
                         R.string.exchange_gesture_locked,

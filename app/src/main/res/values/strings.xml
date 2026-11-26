@@ -142,6 +142,7 @@
     <string name="action_cancel">Cancel</string>
     <string name="action_done">Done</string>
     <string name="exchange_gesture_locked">Gesture locked: %1$s</string>
+    <string name="exchange_gesture_hold_again">Hold it once more, a little steadier.</string>
     <string name="status_connecting">Found a match! Connecting…</string>
     <string name="status_exchanging">Swapping cards…</string>
     <string name="exchange_completed">Swapped with %1$s!</string>

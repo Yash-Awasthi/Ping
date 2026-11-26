@@ -150,6 +150,7 @@
     <string name="action_cancel">Cancelar</string>
     <string name="action_done">Concluído</string>
     <string name="exchange_gesture_locked">Gesto travado: %1$s</string>
+    <string name="exchange_gesture_hold_again">Segure mais uma vez, um pouco mais firme.</string>
     <string name="status_connecting">Par encontrado! Conectando…</string>
     <string name="status_exchanging">Trocando cartões…</string>
     <string name="exchange_completed">Troca feita com %1$s!</string>

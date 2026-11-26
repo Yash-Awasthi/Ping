@@ -150,6 +150,7 @@
     <string name="action_cancel">Annuler</string>
     <string name="action_done">Terminé</string>
     <string name="exchange_gesture_locked">Geste verrouillé : %1$s</string>
+    <string name="exchange_gesture_hold_again">Tenez-le encore une fois, un peu plus stable.</string>
     <string name="status_connecting">Correspondance trouvée ! Connexion…</string>
     <string name="status_exchanging">Échange des cartes…</string>
     <string name="exchange_completed">Échange réussi avec %1$s !</string>
