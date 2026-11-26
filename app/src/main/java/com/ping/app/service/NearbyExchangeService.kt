@@ -1,5 +1,6 @@
 package com.ping.app.service
 
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -10,6 +11,7 @@ import com.ping.app.data.ContactRepository
 import com.ping.app.data.ProfileRepository
 import com.ping.app.model.ExchangeSession
 import com.ping.app.model.Profile
+import com.ping.app.ui.QuickLaunch
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,6 +94,7 @@ class NearbyExchangeService : Service() {
         super.onDestroy()
     }
 
+    /** Tapping the ongoing notification returns to the swap screen; it never starts a second one. */
     private fun buildNotification(text: String) =
         NotificationCompat
             .Builder(this, NotificationChannels.CHANNEL_EXCHANGE)
@@ -99,6 +102,15 @@ class NearbyExchangeService : Service() {
             .setContentText(text)
             .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    this,
+                    0,
+                    QuickLaunch.intent(this, QuickLaunch.SWAP),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
             .build()
 
     companion object {
