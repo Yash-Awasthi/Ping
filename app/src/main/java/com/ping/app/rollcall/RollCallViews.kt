@@ -342,10 +342,7 @@ internal fun flagText(flag: String) =
     }
 
 /** Red under half, amber under three quarters, green above. */
-internal fun rateColor(
-    fraction: Float,
-    accents: PingAccents,
-): Color =
+internal fun rateColor(fraction: Float, accents: PingAccents,): Color =
     when {
         fraction < 0.5f -> accents.error
         fraction < 0.75f -> accents.warning
