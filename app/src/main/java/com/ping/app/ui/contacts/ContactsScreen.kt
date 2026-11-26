@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -78,6 +79,7 @@ fun ContactsScreen(
     val contacts = contactsState.readyValue.orEmpty()
     val accents = LocalPingAccents.current
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val kind by viewModel.kind.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val importer =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -147,6 +149,32 @@ fun ContactsScreen(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            ContactFilterKind.entries.forEach { k ->
+                FilterChip(
+                    selected = kind == k,
+                    onClick = { viewModel.setKind(k) },
+                    label = {
+                        Text(
+                            stringResource(
+                                when (k) {
+                                    ContactFilterKind.ALL -> R.string.contacts_filter_all
+                                    ContactFilterKind.FAVOURITES -> R.string.contacts_filter_favourites
+                                    ContactFilterKind.MEMO -> R.string.contacts_filter_memo
+                                    ContactFilterKind.THIS_MONTH -> R.string.contacts_filter_month
+                                },
+                            ),
+                        )
+                    },
+                )
+            }
+        }
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -191,7 +219,7 @@ fun ContactsScreen(
         when (val state = contactsState) {
             is UiState.Loading -> LoadingState(stringResource(R.string.state_loading))
             is UiState.Failed -> ErrorState(stringResource(R.string.contacts_load_failed))
-            is UiState.Ready -> ContactList(state.value, query, onContactClick)
+            is UiState.Ready -> ContactList(state.value, query, kind, onContactClick)
         }
     }
 
@@ -278,8 +306,11 @@ private fun PassphraseDialog(
 private fun ContactList(
     contacts: List<Contact>,
     query: String,
+    kind: ContactFilterKind,
     onContactClick: (String) -> Unit,
 ) {
+    // A chip alone can empty the list; "no contacts yet" would then be a lie.
+    val narrowed = query.isNotBlank() || kind != ContactFilterKind.ALL
     if (contacts.isEmpty()) {
         Box(
             modifier =
@@ -304,7 +335,7 @@ private fun ContactList(
                 Text(
                     text =
                         stringResource(
-                            if (query.isBlank()) R.string.empty_contacts else R.string.contacts_no_results,
+                            if (narrowed) R.string.contacts_no_results else R.string.empty_contacts,
                         ),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -314,7 +345,7 @@ private fun ContactList(
         }
     } else {
         val favourites = remember(contacts) { contacts.filter { it.isFavorite } }
-        val rest = remember(contacts, query) { if (query.isBlank()) contacts.filterNot { it.isFavorite } else contacts }
+        val rest = remember(contacts, narrowed) { if (narrowed) contacts else contacts.filterNot { it.isFavorite } }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding =
@@ -322,7 +353,7 @@ private fun ContactList(
                     .PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (query.isBlank() && favourites.isNotEmpty()) {
+            if (!narrowed && favourites.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.contacts_favourites)) }
                 items(favourites, key = { "f-" + it.id }) { contact ->
                     ContactItem(contact = contact, onClick = { onContactClick(contact.id) })

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chips above the contact list; the search box still narrows on top of these. -->
+    <string name="contacts_filter_all">All</string>
+    <string name="contacts_filter_favourites">Favourites</string>
+    <string name="contacts_filter_memo">With memo</string>
+    <string name="contacts_filter_month">This month</string>
+</resources>
