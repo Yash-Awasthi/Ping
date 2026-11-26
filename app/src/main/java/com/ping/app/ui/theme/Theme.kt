@@ -418,6 +418,7 @@ fun PingTheme(
             null
         }
     val view = LocalView.current
+    val reducedMotion = rememberReducedMotion()
 
     if (!view.isInEditMode) {
         LaunchedEffect(darkTheme) {
@@ -436,6 +437,7 @@ fun PingTheme(
     ) {
         CompositionLocalProvider(
             LocalPingAccents provides if (darkTheme) PingDarkAccents else PingLightAccents,
+            LocalReducedMotion provides reducedMotion,
             content = content,
         )
     }
