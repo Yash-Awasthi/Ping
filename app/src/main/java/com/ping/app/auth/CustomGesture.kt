@@ -19,6 +19,9 @@ data class CustomGesture(
     /** Same key as holding the steps live with the two-gesture password, so no one else needs it saved. */
     val code: String get() = GestureFingerprint.sequenceCode(steps)
 
+    /** What to say or share: the pose names, never the matching code. */
+    fun spokenRecipe(): String = GestureRecipe.spoken(labels)
+
     companion object {
         /** The swap screen chains at most two poses, so every saved gesture can also be made live. */
         const val MAX_STEPS = 2
