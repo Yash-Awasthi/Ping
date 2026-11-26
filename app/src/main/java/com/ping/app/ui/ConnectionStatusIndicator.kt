@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -32,7 +33,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ping.app.R
-import com.ping.app.ui.theme.PingColors
+import com.ping.app.ui.theme.LocalPingAccents
 
 /**
  * Connection state for the indicator.
@@ -54,14 +55,21 @@ enum class ConnectionState {
     IDLE,
 }
 
-private val stateColors =
-    mapOf(
-        ConnectionState.SCANNING to PingColors.StatusScanning,
-        ConnectionState.CONNECTING to PingColors.StatusConnecting,
-        ConnectionState.PAIRED to PingColors.StatusPaired,
-        ConnectionState.ERROR to PingColors.StatusError,
-        ConnectionState.IDLE to PingColors.StatusIdle,
-    )
+/**
+ * The tint for a [ConnectionState], read from the scheme's accent set so a light theme does not
+ * paint status text with a dark-only literal.
+ */
+@Composable
+private fun stateColour(state: ConnectionState): Color {
+    val accents = LocalPingAccents.current
+    return when (state) {
+        ConnectionState.SCANNING -> accents.scanning
+        ConnectionState.CONNECTING -> accents.connecting
+        ConnectionState.PAIRED -> accents.paired
+        ConnectionState.ERROR -> accents.error
+        ConnectionState.IDLE -> accents.idle
+    }
+}
 
 private val stateLabels =
     mapOf(
@@ -88,7 +96,7 @@ fun ConnectionStatusIndicator(
     modifier: Modifier = Modifier,
     size: Int = 48,
 ) {
-    val targetColor = stateColors[state] ?: PingColors.StatusIdle
+    val targetColor = stateColour(state)
     val animatedColor by animateColorAsState(
         targetValue = targetColor,
         animationSpec = tween(durationMillis = 400),
@@ -206,7 +214,7 @@ fun ConnectionStatusBadge(
     state: ConnectionState,
     modifier: Modifier = Modifier,
 ) {
-    val color = stateColors[state] ?: PingColors.StatusIdle
+    val color = stateColour(state)
     val animatedColor by animateColorAsState(
         targetValue = color,
         animationSpec = tween(300),

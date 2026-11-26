@@ -1,10 +1,12 @@
 package com.ping.app.ui
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.core.view.WindowCompat
 import androidx.navigation3.runtime.NavKey
@@ -43,7 +45,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         setContent {
-            PingTheme {
+            PingTheme(
+                darkTheme = isSystemInDarkTheme(),
+                dynamicColor = Build.VERSION.SDK_INT >= 31,
+            ) {
                 AppNavHost(
                     launchKey = pendingKey.value,
                     onLaunchKeyHandled = { pendingKey.value = null },

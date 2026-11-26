@@ -1,6 +1,8 @@
 package com.ping.app.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,16 +15,27 @@ import kotlin.math.pow
 
 /**
  * Contrast, measured rather than eyeballed: WCAG 2.2 asks for 4.5:1 on body text and 3:1 on large
- * text and non-text UI. The pairs below are the ones the theme actually pairs — a colour scheme that
+ * text and non-text UI. The pairs below are the ones the theme actually pairs: a colour scheme that
  * looks fine in a mock can still fail on the one label that matters.
  *
- * One palette today (the app ships dark only), so there is no second scheme to compare; the test
- * states that instead of pretending otherwise.
+ * Both shipped schemes are measured with the same floors. The status tokens are per scheme because
+ * a green tuned for the dark card is 1.60:1 on the light one; the screen accents in
+ * [PingAccents] are the same colours the screens now read, so what ships is what is measured.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ContrastTest {
-    private val scheme = PingColorScheme
+    private data class Palette(
+        val name: String,
+        val scheme: ColorScheme,
+        val accents: PingAccents,
+    )
+
+    private val palettes =
+        listOf(
+            Palette("dark", PingColorScheme, PingDarkAccents),
+            Palette("light", PingLightColorScheme, PingLightAccents),
+        )
 
     private fun luminance(c: Color): Double {
         fun channel(v: Float): Double {
@@ -53,49 +66,174 @@ class ContrastTest {
     }
 
     @Test
-    fun `body text pairs clear 4_5 to 1`() {
-        assertRatio("onBackground/background", scheme.onBackground, scheme.background, 4.5)
-        assertRatio("onSurface/surface", scheme.onSurface, scheme.surface, 4.5)
-        assertRatio("onSurfaceVariant/surfaceVariant", scheme.onSurfaceVariant, scheme.surfaceVariant, 4.5)
-        assertRatio("onSurfaceVariant/surface", scheme.onSurfaceVariant, scheme.surface, 4.5)
-        assertRatio("onPrimary/primary", scheme.onPrimary, scheme.primary, 4.5)
-        assertRatio("onSecondary/secondary", scheme.onSecondary, scheme.secondary, 4.5)
-        assertRatio("onError/error", scheme.onError, scheme.error, 4.5)
-        assertRatio("onPrimaryContainer/primaryContainer", scheme.onPrimaryContainer, scheme.primaryContainer, 4.5)
-        assertRatio(
-            "onSecondaryContainer/secondaryContainer",
-            scheme.onSecondaryContainer,
-            scheme.secondaryContainer,
-            4.5,
-        )
+    fun `body text pairs clear 4_5 to 1 in both schemes`() {
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val tag = "${palette.name} "
+            assertRatio("${tag}onBackground/background", s.onBackground, s.background, 4.5)
+            assertRatio("${tag}onSurface/surface", s.onSurface, s.surface, 4.5)
+            assertRatio("${tag}onSurfaceVariant/surfaceVariant", s.onSurfaceVariant, s.surfaceVariant, 4.5)
+            assertRatio("${tag}onSurfaceVariant/surface", s.onSurfaceVariant, s.surface, 4.5)
+            assertRatio("${tag}onPrimary/primary", s.onPrimary, s.primary, 4.5)
+            assertRatio("${tag}onSecondary/secondary", s.onSecondary, s.secondary, 4.5)
+            assertRatio("${tag}onError/error", s.onError, s.error, 4.5)
+            assertRatio(
+                "${tag}onPrimaryContainer/primaryContainer",
+                s.onPrimaryContainer,
+                s.primaryContainer,
+                4.5,
+            )
+            assertRatio(
+                "${tag}onSecondaryContainer/secondaryContainer",
+                s.onSecondaryContainer,
+                s.secondaryContainer,
+                4.5,
+            )
+        }
     }
 
     @Test
-    fun `status colours on the card surface clear 4_5 to 1`() {
+    fun `status colours on the card surface clear 4_5 to 1 in both schemes`() {
         // The error and success pills sit on the card, not on the background: that is the pair a
         // failed transfer or a present student actually uses.
-        assertRatio("error on card", scheme.error, scheme.surfaceVariant, 4.5)
-        assertRatio("success on card", SuccessGreen, scheme.surfaceVariant, 4.5)
-        // The brand violet is a fill and an icon tint, never body text: 3:1 is the floor it has to
-        // clear, and if a label is ever coloured with it this assertion is the thing to change.
-        assertRatio("primary on card (icon/graphic only)", scheme.primary, scheme.surfaceVariant, 3.0)
-        assertRatio("secondary on card", scheme.secondary, scheme.surfaceVariant, 4.5)
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val tag = "${palette.name} "
+            assertRatio("${tag}error on card", s.error, s.surfaceVariant, 4.5)
+            assertRatio("${tag}success on card", palette.accents.success, s.surfaceVariant, 4.5)
+            // The brand violet is a fill and an icon tint, never body text: 3:1 is the floor it has
+            // to clear, and if a label is ever coloured with it this assertion is the thing to
+            // change.
+            assertRatio("${tag}primary on card (icon/graphic only)", s.primary, s.surfaceVariant, 3.0)
+            assertRatio("${tag}secondary on card", s.secondary, s.surfaceVariant, 4.5)
+        }
     }
 
     @Test
-    fun `large text and outlines clear 3 to 1`() {
-        assertRatio("outline/background", scheme.outline, scheme.background, 3.0)
-        assertRatio("outline/surfaceVariant", scheme.outline, scheme.surfaceVariant, 3.0)
-        assertRatio("secondary/background (hero large text)", scheme.secondary, scheme.background, 3.0)
+    fun `screen accent text clears 4_5 to 1 in both schemes`() {
+        // Home labels, contact rows and roll-call rows colour text with these tokens directly, on
+        // both the background and a card, so both pairs are measured.
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val accents = palette.accents
+            listOf(
+                "accent" to accents.accent,
+                "success" to accents.success,
+                "error" to accents.error,
+                "warning" to accents.warning,
+            ).forEach { (name, colour) ->
+                assertRatio("${palette.name} $name on background", colour, s.background, 4.5)
+                assertRatio("${palette.name} $name on card", colour, s.surfaceVariant, 4.5)
+            }
+        }
     }
 
     @Test
-    fun `the palette this measures is the one that ships, and it is opaque`() {
-        // PingTheme() installs PingColorScheme, so measuring that value measures the app. A second
-        // palette would need its pairs added here; docs/accessibility.md says there is only one.
-        assertSame(PingColorScheme, scheme)
-        listOf(scheme.background, scheme.surface, scheme.onSurface, scheme.primary).forEach {
-            assertTrue("a shipped colour is transparent", it.alpha == 1f)
+    fun `connection graphics clear 3 to 1 and the magenta icon tint too`() {
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val accents = palette.accents
+            listOf(
+                "scanning" to accents.scanning,
+                "connecting" to accents.connecting,
+                "paired" to accents.paired,
+                "idle" to accents.idle,
+                "magenta" to accents.magenta,
+            ).forEach { (name, colour) ->
+                assertRatio("${palette.name} $name on background", colour, s.background, 3.0)
+                assertRatio("${palette.name} $name on card", colour, s.surfaceVariant, 3.0)
+            }
+        }
+    }
+
+    @Test
+    fun `file-kind labels clear 4_5 to 1 in both schemes`() {
+        // FileBadge prints an 11sp extension in the kind colour on a 20% tint of that same colour,
+        // so the card is the closest opaque pair and the text floor applies.
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val accents = palette.accents
+            listOf(
+                "fileImage" to accents.fileImage,
+                "fileAudio" to accents.fileAudio,
+                "fileVideo" to accents.fileVideo,
+                "fileDocument" to accents.fileDocument,
+                "fileArchive" to accents.fileArchive,
+                "fileUnknown" to accents.fileUnknown,
+            ).forEach { (name, colour) ->
+                assertRatio("${palette.name} $name on background", colour, s.background, 4.5)
+                assertRatio("${palette.name} $name on card", colour, s.surfaceVariant, 4.5)
+            }
+        }
+    }
+
+    @Test
+    fun `seat fills carry their own text colour at 4_5 to 1 in both schemes`() {
+        palettes.forEach { palette ->
+            val a = palette.accents
+            assertRatio("${palette.name} onSuccessFill/successFill", a.onSuccessFill, a.successFill, 4.5)
+            assertRatio("${palette.name} onErrorFill/errorFill", a.onErrorFill, a.errorFill, 4.5)
+        }
+    }
+
+    @Test
+    fun `large text and outlines clear 3 to 1 in both schemes`() {
+        palettes.forEach { palette ->
+            val s = palette.scheme
+            val tag = "${palette.name} "
+            assertRatio("${tag}outline/background", s.outline, s.background, 3.0)
+            assertRatio("${tag}outline/surfaceVariant", s.outline, s.surfaceVariant, 3.0)
+            assertRatio("${tag}secondary/background (hero large text)", s.secondary, s.background, 3.0)
+        }
+    }
+
+    @Test
+    fun `the palettes this measures are the ones that ship, and both are opaque`() {
+        // PingTheme() defaults to dark and non-dynamic; MainActivity asks for the system theme. The
+        // pure selector is asserted by reference so neither scheme can drift away from what ships.
+        assertSame(PingColorScheme, pingColourScheme(darkTheme = true, dynamicBase = null))
+        assertSame(PingLightColorScheme, pingColourScheme(darkTheme = false, dynamicBase = null))
+        palettes.forEach { palette ->
+            listOf(palette.scheme.background, palette.scheme.surface, palette.scheme.onSurface, palette.scheme.primary)
+                .forEach {
+                    assertTrue("${palette.name}: a shipped colour is transparent", it.alpha == 1f)
+                }
+        }
+    }
+
+    @Test
+    fun `brandScheme pins the brand accents and derives legible on-colours for both bases`() {
+        listOf(
+            Triple("dark", PingColorScheme, PingDarkAccents),
+            Triple("light", PingLightColorScheme, PingLightAccents),
+        ).forEach { (name, base, accents) ->
+            val branded = brandScheme(base)
+            assertEquals("$name primary", PingViolet, branded.primary)
+            assertEquals("$name secondary", accents.accent, branded.secondary)
+            assertEquals("$name tertiary", PingMagenta, branded.tertiary)
+            assertEquals("$name error", accents.error, branded.error)
+            assertEquals("$name keeps the system background", base.background, branded.background)
+            assertEquals("$name keeps the system surface", base.surface, branded.surface)
+            assertEquals("$name keeps the system onSurface", base.onSurface, branded.onSurface)
+
+            val pairs =
+                listOf(
+                    "onPrimary/primary" to (branded.onPrimary to branded.primary),
+                    "onSecondary/secondary" to (branded.onSecondary to branded.secondary),
+                    "onTertiary/tertiary" to (branded.onTertiary to branded.tertiary),
+                    "onError/error" to (branded.onError to branded.error),
+                    "onPrimaryContainer/primaryContainer" to
+                        (branded.onPrimaryContainer to branded.primaryContainer),
+                    "onSecondaryContainer/secondaryContainer" to
+                        (branded.onSecondaryContainer to branded.secondaryContainer),
+                    "onTertiaryContainer/tertiaryContainer" to
+                        (branded.onTertiaryContainer to branded.tertiaryContainer),
+                    "onErrorContainer/errorContainer" to
+                        (branded.onErrorContainer to branded.errorContainer),
+                )
+            pairs.forEach { (what, pair) ->
+                assertRatio("$name dynamic $what", pair.first, pair.second, 4.5)
+            }
         }
     }
 }

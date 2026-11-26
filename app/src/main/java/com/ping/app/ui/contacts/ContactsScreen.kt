@@ -66,7 +66,7 @@ import com.ping.app.ui.components.PingIconButton
 import com.ping.app.ui.components.SectionLabel
 import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
-import com.ping.app.ui.theme.PingCyan
+import com.ping.app.ui.theme.LocalPingAccents
 import kotlinx.coroutines.launch
 
 @Composable
@@ -76,6 +76,7 @@ fun ContactsScreen(
 ) {
     val contactsState by viewModel.contacts.collectAsStateWithLifecycle()
     val contacts = contactsState.readyValue.orEmpty()
+    val accents = LocalPingAccents.current
     val query by viewModel.query.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val importer =
@@ -155,13 +156,13 @@ fun ContactsScreen(
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { importer.launch(arrayOf("text/x-vcard", "text/vcard", "text/directory")) }) {
-                Text(stringResource(R.string.contacts_import), color = PingCyan)
+                Text(stringResource(R.string.contacts_import), color = accents.accent)
             }
             if (contacts.isNotEmpty()) {
                 TextButton(onClick = { shareVCards(context, contacts) }) {
                     Text(
                         pluralStringResource(R.plurals.contacts_export_all, contacts.size, contacts.size),
-                        color = PingCyan,
+                        color = accents.accent,
                     )
                 }
             }
@@ -340,6 +341,7 @@ private fun ContactItem(
     contact: Contact,
     onClick: () -> Unit,
 ) {
+    val accents = LocalPingAccents.current
     PingCard(modifier = Modifier.clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Avatar(name = contact.displayName)
@@ -364,7 +366,7 @@ private fun ContactItem(
                     Text(
                         text = contact.memo,
                         style = MaterialTheme.typography.labelSmall,
-                        color = PingCyan,
+                        color = accents.accent,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

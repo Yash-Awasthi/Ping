@@ -17,7 +17,7 @@ normal gate.
 | Not by colour alone | Connection state, transfer state and attendance state each carry text, not just a colour or an icon. | `StatusPill`, `RoomScreen`, `RollCallViews` |
 | Reduced motion | Animations read the system setting: with "Remove animations" on, the status transition is a cross-fade rather than a spinner sweep. | `Motion`, `StatusPill` |
 | Touch targets | Icon-only buttons are 48 dp: Material3 ships them at 40 dp, so every one goes through `PingIconButton`. Other Material controls keep Material's 40 dp height, which clears the 24 dp AA floor. The gate measures both. | `ui/components/PingIconButton.kt`, `ui/theme/Theme.kt` |
-| Contrast | The one shipped palette is measured against 4.5:1 for body text and 3:1 for graphics. Measuring it found and fixed three real failures: white on the brand violet was 4.23:1 (now ink, 4.59:1), the outline colour was 2.24:1 on the background (now 4.58:1), and the brand violet is 4.09:1 as a card icon, which clears the 3:1 graphics floor but is the reason it is never used for body text. | `ui/theme/Theme.kt`, `ContrastTest` |
+| Contrast | Both shipped schemes are measured against 4.5:1 for body text and 3:1 for graphics. Measuring the dark scheme found and fixed three real failures: white on the brand violet was 4.23:1 (now ink, 4.59:1), the outline colour was 2.24:1 on the background (now 4.58:1), and the brand violet is 4.09:1 as a card icon, which clears the 3:1 graphics floor but is the reason it is never used for body text. The light scheme keeps the violet, cyan, magenta and error hues but darkens the ones that carry text: ink on violet 4.59:1, cyan on the light card 5.15:1, error 4.90:1, success 4.58:1, muted text on the card 6.99:1, outline on the card 4.40:1 (3:1 floor). Screens read a `PingAccents` set from `LocalPingAccents`, so the labels, file badges and attendance fills are measured in both schemes rather than pinned to the dark literals. On Android 12+ dynamic colour takes the system neutrals and pins the brand accents; every accent on-colour is derived by contrast to clear 4.5:1. | `ui/theme/Theme.kt`, `ContrastTest`, `DynamicColourTest` |
 | Text scaling | Layouts use `sp` and wrap rather than clip. At 200% font size the exchange and roll-call screens still fit an 360 dp width without horizontal scrolling. | all screens |
 | Focus and reading order | Compose's default order follows the visual order; the exchange screen is a single column, so the order is: status, preview, hint, action. | `ExchangeScreen` |
 | Keyboard and switch access | Every action is a button or a text field, so it is reachable by switch access and by keyboard on a device with one. | all screens |
@@ -26,7 +26,8 @@ normal gate.
 
 ## What is checked by a test
 
-- `ContrastTest` — every foreground/background pair the theme actually pairs is measured; the palette it measures is the palette `PingTheme` installs, asserted by reference.
+- `ContrastTest`: every foreground/background pair the theme actually pairs is measured in both the dark and the light scheme; the schemes it measures are the ones `pingColourScheme` installs, asserted by reference. It also checks that `brandScheme` pins the brand accents and derives every accent on-colour at 4.5:1.
+- `DynamicColourTest`: the brand pins survive a hostile system palette (mid-grey neutrals), on-colours still clear 4.5:1, and the pure selector returns the brand schemes when dynamic colour is off.
 - `TouchTargetTest` — an icon button is 48 dp, a Material button clears the 24 dp AA floor, and a deliberately small control fails the same check so the measurement is real.
 - `LocalisationTest` — user-facing text comes from resources, so a screen can be translated and
   TalkBack reads the translated string.
@@ -44,8 +45,11 @@ should trust:
   **not implemented**.
 - The seat grid in roll call is a dense table; at large font sizes it is usable but cramped, and it
   is not optimised for switch access beyond being buttons in grid order.
-- There is one palette (dark). A light theme does not exist, so there is no light contrast pass to
-  report; `ContrastTest` fails loudly if a second scheme is added without measuring it.
+- Two schemes are measured by colour maths, not by pixels: the screenshot baselines are dark-only
+  because the harness calls `PingTheme` with its dark default. Light and dynamic-colour visuals are
+  therefore covered by `ContrastTest` and `DynamicColourTest`, not by a rendered screenshot. Screens
+  read their accent colours from `LocalPingAccents`, so the accent pairs those tests measure are the
+  ones that ship; a rendered light-mode pass over the screens is still outstanding.
 - No formal WCAG audit has been done: there is no VPAT/ACR document, and the criteria above are
   applied by analogy, not certified.
 
