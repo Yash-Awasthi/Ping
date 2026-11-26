@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Review shown after an import grouped cards that look like the same person. -->
+    <string name="duplicates_review_title">Possible duplicates</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d set of cards may be the same person. Nothing is merged until you choose.</item>
+        <item quantity="other">%1$d sets of cards may be the same person. Nothing is merged until you choose.</item>
+    </plurals>
+    <string name="duplicates_empty">Nothing to review.</string>
+    <string name="duplicates_close">Close duplicate review</string>
+    <string name="duplicates_reason_phone">Same phone number</string>
+    <string name="duplicates_reason_email">Same email address</string>
+    <string name="duplicates_reason_name">Same name and another shared detail</string>
+    <string name="duplicates_reason_social">Same social handle</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d card, grouped because of: %2$s</item>
+        <item quantity="other">%1$d cards, grouped because of: %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">Keep %1$s</string>
+    <string name="duplicates_merge">Merge</string>
+    <string name="duplicates_keep_both">Keep both</string>
+    <string name="duplicates_merge_description">Merge the other cards into %1$s</string>
+    <string name="duplicates_keep_both_description">Keep every card in this group, unchanged</string>
+    <string name="duplicates_comparison_row">%1$s: %2$s</string>
+    <string name="duplicates_missing_value">not set</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">merged from</string>
+</resources>

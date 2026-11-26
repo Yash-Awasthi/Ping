@@ -5,6 +5,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ping.app.R
 import com.ping.app.data.BackupLockedException
 import com.ping.app.data.ContactRepository
 import com.ping.app.data.decodeBackup
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -82,7 +84,49 @@ class ContactsViewModel
                         require(bytes.size <= MAX_VCF_BYTES) { "file too large" }
                         contactRepository.import(Contact.fromVCards(bytes.toString(Charsets.UTF_8)))
                     }.getOrDefault(-1)
+                if (count > 0) reviewRequested.value = true
                 _imported.tryEmit(count)
+            }
+        }
+
+        private val reviewRequested = MutableStateFlow(false)
+        private val dismissedDuplicates = MutableStateFlow<Set<String>>(emptySet())
+
+        /** Groups the last import left behind; empty until an import adds cards and after each is settled. */
+        val duplicateGroups: StateFlow<List<DuplicateGroup>> =
+            combine(contactRepository.contacts, reviewRequested, dismissedDuplicates) { all, requested, skipped ->
+                if (!requested) emptyList() else findDuplicates(all).filterNot { it.key in skipped }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+        /** Leaves the review open no longer; the next import asks again. */
+        fun finishDuplicateReview() {
+            reviewRequested.value = false
+        }
+
+        /** "Keep both": this group stops asking for the rest of the session. */
+        fun dismissDuplicates(group: DuplicateGroup) {
+            dismissedDuplicates.update { it + group.key }
+        }
+
+        /** Writes the merged card and removes the rows it absorbed. */
+        fun mergeDuplicates(
+            group: DuplicateGroup,
+            keep: Contact,
+        ) {
+            val labels =
+                MergeLabels(
+                    mergedFrom = context.getString(R.string.duplicates_merged_from),
+                    name = context.getString(R.string.contact_label_name),
+                    phone = context.getString(R.string.contact_label_phone),
+                    email = context.getString(R.string.contact_label_email),
+                    social = context.getString(R.string.contact_label_social),
+                    note = context.getString(R.string.contact_label_note),
+                    memo = context.getString(R.string.contact_label_memo),
+                )
+            viewModelScope.launch {
+                contactRepository.update(merge(group, keep, labels))
+                group.contacts.filter { it.id != keep.id }.forEach { contactRepository.delete(it) }
+                dismissedDuplicates.update { it + group.key }
             }
         }
 

@@ -426,7 +426,8 @@ design constraint.
 
 - [ ] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
 - [ ] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
-- [ ] Merge duplicates after an import with a review screen, not silently. `[W]`
+- [x] Merge duplicates after an import with a review screen, not silently. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.contacts.*` -> 32 tests, 0 failures (DuplicateFinderTest adds 12). After an import that adds cards, the contact list shows a review with each group's reason and a field comparison; the chosen survivor keeps its values, blanks are filled from the duplicate, conflicting values are written into the note, and Keep both dismisses the group for the session. Grouping needs a shared phone, email or social handle, or a matching name plus one more shared field.
 - [x] Search and filter across contacts, memos and swap times. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.contacts.ContactFilterTest` -> 8 tests, 0 failures (3 existed, 5 new). The search box reads swap times as well: a day (`2026-11-24`), a month (`2026-11`), a year, and today/yesterday/week/month/year, AND-ed with the text terms across name, phone, email, social, note and memo; three chips narrow to favourites, cards with a memo, or this month, and an empty result says so instead of claiming the list is empty.
 
