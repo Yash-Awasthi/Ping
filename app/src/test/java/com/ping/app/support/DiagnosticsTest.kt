@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.support
 
 import com.ping.app.BuildConfig

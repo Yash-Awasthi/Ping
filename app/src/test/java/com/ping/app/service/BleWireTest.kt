@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.service
 
 import org.junit.jupiter.api.Assertions.assertArrayEquals

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 import com.ping.app.service.NearbyTransport

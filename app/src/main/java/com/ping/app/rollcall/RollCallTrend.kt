@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 package com.ping.app.rollcall
 
 /** One session reduced to what a trend needs: how much of the roster answered. */
