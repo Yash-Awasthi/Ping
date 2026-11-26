@@ -387,7 +387,30 @@ private fun ColumnScope.SessionPane(
     val present = roster.count { it.roll in marks }
     val flagged = attendance.count { it.flagged }
     val total = roster.size
-
+    val resources = LocalResources.current
+    val pdfLabels =
+        RollCallPdf.Labels(
+            roll = stringResource(R.string.roll_export_col_roll),
+            name = stringResource(R.string.roll_export_col_name),
+            status = stringResource(R.string.roll_export_col_status),
+            page = stringResource(R.string.roll_export_page),
+            empty = stringResource(R.string.roll_export_empty),
+        )
+    // The system picker grants write access to the chosen file, so no FileProvider or permission.
+    val csvWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(RollCallExport.CSV_MIME)) { uri ->
+            uri?.let(viewModel::exportCsv)
+        }
+    val pdfWriter =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(RollCallExport.PDF_MIME)) { uri ->
+            uri?.let { viewModel.exportPdf(it, title, pdfLabels) }
+        }
+    LaunchedEffect(Unit) {
+        viewModel.exported.collect { ok ->
+            val text = if (ok) R.string.roll_export_saved else R.string.roll_export_failed
+            Toast.makeText(context, resources.getString(text), Toast.LENGTH_SHORT).show()
+        }
+    }
     // Header: progress ring, title, live dot and the three counts.
     PingCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -413,14 +436,17 @@ private fun ColumnScope.SessionPane(
                 Button(onClick = viewModel::stop) { Text(stringResource(R.string.roll_stop)) }
             } else {
                 Button(onClick = { viewModel.openSession.value = null }) { Text(stringResource(R.string.action_done)) }
-            }
-            OutlinedButton(
-                onClick = { viewModel.exportCsv(context, title) },
-            ) { Text(stringResource(R.string.roll_export)) }
-            if (!live) {
                 TextButton(onClick = viewModel::deleteOpenSession) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { csvWriter.launch(RollCallExport.fileName(title, "csv")) }) {
+                Text(stringResource(R.string.roll_export))
+            }
+            OutlinedButton(onClick = { pdfWriter.launch(RollCallExport.fileName(title, "pdf")) }) {
+                Text(stringResource(R.string.roll_export_pdf))
             }
         }
     }
