@@ -212,6 +212,27 @@ class RollCall internal constructor(
         }
     }
 
+    /**
+     * The seat grid's one-tap cycle: missing -> present -> late -> missing. A mark that already
+     * exists keeps its first seen time, so moving to late does not rewrite when the phone answered.
+     */
+    fun setSeat(
+        sessionId: String,
+        roll: String,
+        seat: SeatState,
+    ) {
+        scope.launch {
+            val first = dao.attendance(sessionId).firstOrNull { it.roll == roll }
+            if (seat == SeatState.MISSING) {
+                dao.unmark(sessionId, roll)
+            } else {
+                dao.unmark(sessionId, roll)
+                val flag = if (seat == SeatState.LATE) Attendance.FLAG_LATE else Attendance.FLAG_MANUAL
+                dao.mark(Attendance(sessionId, roll, first?.seenAt ?: System.currentTimeMillis(), flag))
+            }
+        }
+    }
+
     // Student
 
     fun startCheckingIn() {
@@ -326,7 +347,11 @@ class RollCall internal constructor(
                     listOf(
                         st.roll,
                         st.name,
-                        if (m != null) "present" else "absent",
+                        when {
+                            m == null -> "absent"
+                            m.flag == Attendance.FLAG_LATE -> "late"
+                            else -> "present"
+                        },
                         m?.let { time.format(java.util.Date(it.seenAt)) }.orEmpty(),
                         m?.flag.orEmpty(),
                     ).joinToString(",") { f(it) },

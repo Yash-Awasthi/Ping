@@ -449,6 +449,11 @@ private fun ColumnScope.SessionPane(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        Text(
+            stringResource(R.string.roll_grid_cycle_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(64.dp),
             modifier = Modifier.weight(1f),
@@ -461,7 +466,7 @@ private fun ColumnScope.SessionPane(
                 SeatTile(
                     student = st,
                     mark = m,
-                    onToggle = { viewModel.setPresent(st.roll, m == null) },
+                    onToggle = { viewModel.setSeat(st.roll, SeatState.of(m).next()) },
                     onLongPress = { edit(st) },
                 )
             }

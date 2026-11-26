@@ -122,6 +122,14 @@ class RollCallViewModel
             openSession.value?.let { rollCall.setPresent(it, roll, present) }
         }
 
+        /** The grid cycles missing -> present -> late -> missing; the list keeps its checkbox. */
+        fun setSeat(
+            roll: String,
+            seat: SeatState,
+        ) {
+            openSession.value?.let { rollCall.setSeat(it, roll, seat) }
+        }
+
         fun deleteOpenSession() {
             val id = openSession.value ?: return
             openSession.value = null

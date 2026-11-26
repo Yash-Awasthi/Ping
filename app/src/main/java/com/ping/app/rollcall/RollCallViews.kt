@@ -91,31 +91,35 @@ internal fun SeatTile(
     onToggle: () -> Unit,
     onLongPress: () -> Unit,
 ) {
+    val seat = SeatState.of(mark)
     val flagged = mark?.flagged == true
     val accents = LocalPingAccents.current
     val fill by animateColorAsState(
-        when {
-            mark == null -> MaterialTheme.colorScheme.surfaceVariant
-            flagged -> accents.errorFill
-            else -> accents.successFill
+        when (seat) {
+            SeatState.MISSING -> MaterialTheme.colorScheme.surfaceVariant
+            SeatState.LATE -> accents.warning.copy(alpha = 0.3f)
+            SeatState.PRESENT -> if (flagged) accents.errorFill else accents.successFill
         },
         animationSpec = tween(450),
         label = "seat",
     )
     val description =
         stringResource(
-            if (mark != null) R.string.roll_seat_present else R.string.roll_seat_missing,
+            when (seat) {
+                SeatState.MISSING -> R.string.roll_seat_missing
+                SeatState.LATE -> R.string.roll_seat_late
+                SeatState.PRESENT -> R.string.roll_seat_present
+            },
             student.name,
             student.roll,
         )
+    // The label names the state this tap produces, not the one on screen now.
     val toggleLabel =
         stringResource(
-            if (mark ==
-                null
-            ) {
-                R.string.roll_action_mark_present
-            } else {
-                R.string.roll_action_mark_missing
+            when (seat.next()) {
+                SeatState.MISSING -> R.string.roll_action_mark_missing
+                SeatState.LATE -> R.string.roll_action_mark_late
+                SeatState.PRESENT -> R.string.roll_action_mark_present
             },
         )
     val editLabel = stringResource(R.string.roll_action_edit)
@@ -128,8 +132,12 @@ internal fun SeatTile(
                 .background(fill)
                 .border(
                     BorderStroke(
-                        if (flagged) 2.dp else 1.dp,
-                        if (flagged) accents.error else MaterialTheme.colorScheme.outlineVariant,
+                        if (flagged || seat == SeatState.LATE) 2.dp else 1.dp,
+                        when {
+                            flagged -> accents.error
+                            seat == SeatState.LATE -> accents.warning
+                            else -> MaterialTheme.colorScheme.outlineVariant
+                        },
                     ),
                     MaterialTheme.shapes.medium,
                 ).combinedClickable(
@@ -147,7 +155,8 @@ internal fun SeatTile(
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color =
                     when {
-                        mark == null -> MaterialTheme.colorScheme.onSurface
+                        seat == SeatState.MISSING -> MaterialTheme.colorScheme.onSurface
+                        seat == SeatState.LATE -> MaterialTheme.colorScheme.onSurface
                         flagged -> accents.onErrorFill
                         else -> accents.onSuccessFill
                     },
@@ -158,7 +167,8 @@ internal fun SeatTile(
                 style = MaterialTheme.typography.labelSmall,
                 color =
                     when {
-                        mark == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        seat == SeatState.MISSING -> MaterialTheme.colorScheme.onSurfaceVariant
+                        seat == SeatState.LATE -> MaterialTheme.colorScheme.onSurfaceVariant
                         flagged -> accents.onErrorFill.copy(alpha = 0.8f)
                         else -> accents.onSuccessFill.copy(alpha = 0.8f)
                     },
@@ -287,6 +297,7 @@ internal val Attendance.flagged get() = flag == Attendance.FLAG_OTHER_PHONE || f
 internal fun flagText(flag: String) =
     when (flag) {
         Attendance.FLAG_MANUAL -> stringResource(R.string.roll_flag_manual)
+        Attendance.FLAG_LATE -> stringResource(R.string.roll_flag_late)
         Attendance.FLAG_OTHER_PHONE -> stringResource(R.string.roll_flag_other_phone)
         RollCallProtocol.FLAG_NEW_ROLL -> stringResource(R.string.roll_flag_new_roll)
         else -> flag
