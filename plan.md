@@ -424,7 +424,8 @@ design constraint.
 
 ### M4.2 Contacts
 
-- [ ] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
+- [x] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.contacts.* --tests com.ping.app.data.ContactExtrasTest --tests com.ping.app.LocalisationTest` -> 40 tests, 0 failures (ContactExtrasTest 11 and ContactCardStateTest 5 are new). The detail screen keeps the initials avatar and adds work/personal label chips, an editable custom-field list, and a newest-first note history with a delete per note; notes, labels and fields live in app-private JSON keyed by contact, capped and corrupt-safe, so no schema change. The delete-contact button stays outside the scroll column for ContactDetailReachTest. `ktlintCheck` has no finding in the changed files.
 - [x] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.data.IdentityStoreTest --tests com.ping.app.ui.profile.*` -> 16 tests, 0 failures (IdentityStoreTest 12, IdentitySwitcherTest 4). The profile screen has a chip per self-card with add, rename and delete (the last card cannot be deleted); cards live in app-private identities.json, and selecting one saves it into the single Room profile the swap reads, so no schema change. Corrupt files fall back to empty, with an 8-card cap and field truncation. `ktlintCheck` has no finding in the changed files.
 - [x] Merge duplicates after an import with a review screen, not silently. `[W]`
