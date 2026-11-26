@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ping.app.data.ContactRepository
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -25,12 +26,26 @@ class ContactDetailViewModel
             fun create(contactId: String): ContactDetailViewModel
         }
 
-        private val _contact = MutableStateFlow<Contact?>(null)
-        val contact: StateFlow<Contact?> = _contact
+        private val _state = MutableStateFlow<UiState<Contact?>>(UiState.Loading)
+
+        /**
+         * [UiState.Loading] until the first read finishes, then the card or [UiState.Ready] with a
+         * null value when the id is unknown or the card was deleted.
+         */
+        val state: StateFlow<UiState<Contact?>> = _state
 
         init {
-            if (contactId.isNotBlank()) {
-                viewModelScope.launch { _contact.value = contactRepository.getById(contactId) }
+            viewModelScope.launch {
+                _state.value =
+                    if (contactId.isBlank()) {
+                        UiState.Ready(null)
+                    } else {
+                        try {
+                            UiState.Ready(contactRepository.getById(contactId))
+                        } catch (e: Exception) {
+                            UiState.Failed(e)
+                        }
+                    }
             }
         }
 
@@ -41,7 +56,7 @@ class ContactDetailViewModel
         fun save(contact: Contact) {
             viewModelScope.launch {
                 contactRepository.update(contact)
-                _contact.value = contact
+                _state.value = UiState.Ready(contact)
             }
         }
 
@@ -49,7 +64,7 @@ class ContactDetailViewModel
             viewModelScope.launch {
                 val updated = contact.copy(isFavorite = !contact.isFavorite)
                 contactRepository.update(updated)
-                _contact.value = updated
+                _state.value = UiState.Ready(updated)
             }
         }
     }

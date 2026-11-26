@@ -10,6 +10,8 @@ import com.ping.app.data.ContactRepository
 import com.ping.app.data.decodeBackup
 import com.ping.app.data.encodeBackup
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
+import com.ping.app.ui.asUiState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -50,11 +52,11 @@ class ContactsViewModel
         private val _query = MutableStateFlow("")
         val query: StateFlow<String> = _query
 
-        /** Favourites first, then newest; narrowed by the search box. */
-        val contacts: StateFlow<List<Contact>> =
+        /** Favourites first, then newest; narrowed by the search box. Empty is [UiState.Ready]. */
+        val contacts: StateFlow<UiState<List<Contact>>> =
             combine(contactRepository.contacts, _query) { all, q ->
                 filterContacts(all, q)
-            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+            }.asUiState().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UiState.Loading)
 
         fun setQuery(q: String) {
             _query.value = q

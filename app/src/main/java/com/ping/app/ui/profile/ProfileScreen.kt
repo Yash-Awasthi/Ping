@@ -46,9 +46,13 @@ import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.contacts.shareVCards
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
 import kotlinx.coroutines.launch
 
@@ -58,7 +62,8 @@ fun ProfileScreen(
     onShareHandled: () -> Unit = {},
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
-    val profile by viewModel.profile.collectAsStateWithLifecycle(initialValue = null)
+    val profileState by viewModel.profile.collectAsStateWithLifecycle()
+    val profile = profileState.readyValue
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -89,7 +94,7 @@ fun ProfileScreen(
     // Prefill from saved profile once.
     LaunchedEffect(profile) {
         if (!loaded && profile != null) {
-            profile?.let {
+            profile.let {
                 name = it.displayName
                 phone = it.phone
                 email = it.email
@@ -98,6 +103,19 @@ fun ProfileScreen(
             }
             loaded = true
         }
+    }
+
+    // A failed local read has no honest retry here: reopening the screen reads the card again.
+    when (profileState) {
+        is UiState.Loading -> {
+            LoadingState(stringResource(R.string.state_loading))
+            return
+        }
+        is UiState.Failed -> {
+            ErrorState(stringResource(R.string.profile_load_failed))
+            return
+        }
+        is UiState.Ready -> Unit
     }
 
     Column(

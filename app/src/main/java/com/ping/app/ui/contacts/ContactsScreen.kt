@@ -57,10 +57,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.model.Contact
+import com.ping.app.ui.UiState
 import com.ping.app.ui.components.Avatar
+import com.ping.app.ui.components.ErrorState
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.components.PingIconButton
 import com.ping.app.ui.components.SectionLabel
+import com.ping.app.ui.readyValue
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
 import kotlinx.coroutines.launch
@@ -70,7 +74,8 @@ fun ContactsScreen(
     onContactClick: (String) -> Unit,
     viewModel: ContactsViewModel = hiltViewModel(),
 ) {
-    val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+    val contactsState by viewModel.contacts.collectAsStateWithLifecycle()
+    val contacts = contactsState.readyValue.orEmpty()
     val query by viewModel.query.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val importer =
@@ -182,7 +187,11 @@ fun ContactsScreen(
                 }
             }
         }
-        ContactList(contacts, query, onContactClick)
+        when (val state = contactsState) {
+            is UiState.Loading -> LoadingState(stringResource(R.string.state_loading))
+            is UiState.Failed -> ErrorState(stringResource(R.string.contacts_load_failed))
+            is UiState.Ready -> ContactList(state.value, query, onContactClick)
+        }
     }
 
     if (askBackupPassphrase) {

@@ -1,5 +1,9 @@
 package com.ping.app.rollcall
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -65,6 +69,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.service.NearbyExchangeService
+import com.ping.app.ui.components.PermissionDeniedState
 import com.ping.app.ui.components.PingCard
 import com.ping.app.ui.theme.BrandBrush
 import com.ping.app.ui.theme.PingCyan
@@ -79,13 +84,19 @@ fun RollCallScreen(
     val context = LocalContext.current
     val view = LocalView.current
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    var permissions by remember { mutableStateOf(RequiredPermissions.missing(context)) }
+    var asked by rememberSaveable { mutableStateOf(false) }
+    var permissionDismissed by rememberSaveable { mutableStateOf(false) }
+    val permissionLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            permissions = RequiredPermissions.missing(context)
+            asked = true
+        }
 
     LaunchedEffect(Unit) {
         // Both share one transport; a swap still running would fight the roll call for the radio.
         NearbyExchangeService.stop(context)
-        val missing = RequiredPermissions.missing(context)
-        if (missing.isNotEmpty()) permissionLauncher.launch(missing.toTypedArray())
+        if (permissions.isNotEmpty()) permissionLauncher.launch(permissions.toTypedArray())
     }
     // Scanning and advertising both stall once the screen sleeps. The radio itself stops in
     // the ViewModel, so rotating the phone does not end a roll call.
@@ -109,7 +120,18 @@ fun RollCallScreen(
             modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (tab == 0) AdminPane(viewModel, onBack) else StudentPane(viewModel)
+            if (asked && permissions.isNotEmpty() && !permissionDismissed) {
+                PermissionDeniedState(
+                    title = stringResource(R.string.perm_rationale_title),
+                    body = stringResource(R.string.perm_rationale_subtitle),
+                    onOpenSettings = { context.startActivity(openAppSettings(context)) },
+                    onNotNow = { permissionDismissed = true },
+                )
+            } else if (tab == 0) {
+                AdminPane(viewModel, onBack)
+            } else {
+                StudentPane(viewModel)
+            }
         }
     }
 }
@@ -454,3 +476,8 @@ private fun ColumnScope.SessionPane(
         }
     }
 }
+
+private fun openAppSettings(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+        data = Uri.fromParts("package", context.packageName, null)
+    }
