@@ -92,6 +92,23 @@ class GestureLockTest {
     }
 
     @Test
+    fun `confidence is the minimum over the streak`() {
+        val lock = GestureLock()
+        val confidences = listOf(1f, 1f, 0.4f, 1f, 1f, 1f)
+        val results = confidences.map { lock.update(peace, null, still = true, confidence = it) }
+        assertEquals(List(GestureLock.COMMIT_FRAMES - 1) { null } + peace, results)
+        assertEquals(0.4f, lock.confidence)
+    }
+
+    @Test
+    fun `confidence returns to full after clear`() {
+        val lock = GestureLock()
+        repeat(3) { lock.update(peace, null, still = true, confidence = 0.2f) }
+        lock.clear()
+        assertEquals(1f, lock.confidence)
+    }
+
+    @Test
     fun `stability ticks once per third and leaves the lock to its own pulse`() {
         val steps = (0..GestureLock.COMMIT_FRAMES).map { it.toFloat() / GestureLock.COMMIT_FRAMES }
         val ticks = steps.zipWithNext().count { (a, b) -> GestureLock.stabilityStep(a, b) }

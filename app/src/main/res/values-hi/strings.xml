@@ -142,6 +142,7 @@
     <string name="action_cancel">रद्द करें</string>
     <string name="action_done">हो गया</string>
     <string name="exchange_gesture_locked">इशारा लॉक हुआ: %1$s</string>
+    <string name="exchange_gesture_hold_again">इसे एक बार और थोड़ा स्थिर रखें।</string>
     <string name="status_connecting">मैच मिल गया! कनेक्ट हो रहा है…</string>
     <string name="status_exchanging">कार्ड की अदला-बदली हो रही है…</string>
     <string name="exchange_completed">%1$s के साथ अदला-बदली हो गई!</string>

@@ -481,7 +481,8 @@ design constraint.
 - [ ] Tune `SHAPE_MIN`, `COMMIT_FRAMES`, `WINDOW_SECONDS` against that set and record before/after. `[D]`
 - [x] Add a confusion matrix view in Practice so a user can see which gestures they confuse. `[D]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.practice.* --tests com.ping.app.LocalisationTest` -> 23 tests, 0 failures (ConfusionMatrixTest 9, PracticeDrillTest 6, DrillStoreTest 4, LocalisationTest 4). Practice now has a drill: pick a built-in pose or a saved gesture, Start, and every locked pose records expected vs actual; the card shows an expected-by-actual grid with the diagonal green, heavy confusions amber and the top pair in words. Attempts persist in app-private JSON capped at 500 and survive a restart. `ktlintCheck` has no finding in the changed files.
-- [ ] Fallback when confidence is low: ask for the gesture again once, then fail closed. `[D]`
+- [x] Fallback when confidence is low: ask for the gesture again once, then fail closed. `[D]`
+  - verified-here: `./gradlew :app:compileDebugKotlin` -> BUILD SUCCESSFUL; `./gradlew :app:testDebugUnitTest --tests 'com.ping.app.auth.*'` -> 97 tests across 12 classes, 0 failures. GestureLock keeps the lowest per-frame confidence in the streak; LockGate grants one re-hold below 0.7 and refuses a second, and ExchangeScreen shows the hold-again line.
 
 ### M5.2 Security depth
 
