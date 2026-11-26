@@ -425,7 +425,8 @@ design constraint.
 ### M4.2 Contacts
 
 - [ ] Contact card: avatar, custom fields, labels (work/personal), and a per-contact note history. `[W]`
-- [ ] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
+- [x] Multiple identities: several self-cards at once so a user can swap as "personal" or "work" without editing. `[W]`
+  - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.data.IdentityStoreTest --tests com.ping.app.ui.profile.*` -> 16 tests, 0 failures (IdentityStoreTest 12, IdentitySwitcherTest 4). The profile screen has a chip per self-card with add, rename and delete (the last card cannot be deleted); cards live in app-private identities.json, and selecting one saves it into the single Room profile the swap reads, so no schema change. Corrupt files fall back to empty, with an 8-card cap and field truncation. `ktlintCheck` has no finding in the changed files.
 - [x] Merge duplicates after an import with a review screen, not silently. `[W]`
   - verified-here: `./gradlew --offline :app:testDebugUnitTest --tests com.ping.app.ui.contacts.*` -> 32 tests, 0 failures (DuplicateFinderTest adds 12). After an import that adds cards, the contact list shows a review with each group's reason and a field comparison; the chosen survivor keeps its values, blanks are filled from the duplicate, conflicting values are written into the note, and Keep both dismisses the group for the session. Grouping needs a shared phone, email or social handle, or a matching name plus one more shared field.
 - [x] Search and filter across contacts, memos and swap times. `[W]`

@@ -64,6 +64,8 @@ fun ProfileScreen(
 ) {
     val profileState by viewModel.profile.collectAsStateWithLifecycle()
     val profile = profileState.readyValue
+    val book by viewModel.identities.collectAsStateWithLifecycle()
+    val activeIdentity = book?.active
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -89,20 +91,29 @@ fun ProfileScreen(
     var email by rememberSaveable { mutableStateOf("") }
     var social by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
-    var loaded by rememberSaveable { mutableStateOf(false) }
+    var loadedKey by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // Prefill from saved profile once.
-    LaunchedEffect(profile) {
-        if (!loaded && profile != null) {
-            profile.let {
-                name = it.displayName
-                phone = it.phone
-                email = it.email
-                social = it.social
-                note = it.note
-            }
-            loaded = true
+    // Seed the editor from the selected card, and re-seed it when the user switches cards.
+    LaunchedEffect(activeIdentity?.id, profile) {
+        val identity = activeIdentity
+        val key = identity?.id ?: "profile"
+        if (key == loadedKey) return@LaunchedEffect
+        if (identity != null) {
+            name = identity.displayName
+            phone = identity.phone
+            email = identity.email
+            social = identity.social
+            note = identity.note
+        } else if (profile != null) {
+            name = profile.displayName
+            phone = profile.phone
+            email = profile.email
+            social = profile.social
+            note = profile.note
+        } else {
+            return@LaunchedEffect
         }
+        loadedKey = key
     }
 
     // A failed local read has no honest retry here: reopening the screen reads the card again.
@@ -122,9 +133,21 @@ fun ProfileScreen(
         modifier =
             Modifier
                 .fillMaxSize()
-                .padding(24.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp)
                 .verticalScroll(rememberScrollState()),
     ) {
+        val cards = book
+        if (cards != null && cards.identities.isNotEmpty()) {
+            IdentitySwitcher(
+                book = cards,
+                onSelect = viewModel::selectIdentity,
+                onAdd = viewModel::addIdentity,
+                onRename = viewModel::renameIdentity,
+                onDelete = viewModel::deleteIdentity,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+
         // What the other phone receives, updated as you type.
         Text(
             text = stringResource(R.string.profile_preview_label).uppercase(),
