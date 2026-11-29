@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">Añadir tarjeta</string>
+    <string name="identity_add_title">Nueva tarjeta</string>
+    <string name="identity_rename">Cambiar nombre</string>
+    <string name="identity_rename_title">Cambiar el nombre de la tarjeta</string>
+    <string name="identity_delete">Eliminar</string>
+    <string name="identity_delete_title">¿Eliminar esta tarjeta?</string>
+    <string name="identity_delete_message">La tarjeta se elimina de este teléfono. Tus otras tarjetas se conservan.</string>
+    <string name="identity_empty_card">Esta tarjeta está vacía. Rellénala y guárdala antes de intercambiar con ella.</string>
+    <string name="identity_label_hint">Etiqueta, por ejemplo personal o trabajo</string>
+    <string name="identity_unnamed">Tarjeta %1$d</string>
+</resources>

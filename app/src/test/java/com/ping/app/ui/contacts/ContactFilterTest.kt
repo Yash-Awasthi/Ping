@@ -26,7 +26,12 @@ class ContactFilterTest {
     }
 
     private val zone = ZoneOffset.UTC
-    private val now = LocalDate.parse("2026-11-26").atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+    private val now =
+        LocalDate
+            .parse("2026-11-26")
+            .atTime(12, 0)
+            .toInstant(ZoneOffset.UTC)
+            .toEpochMilli()
 
     private fun on(
         day: String,
@@ -34,7 +39,12 @@ class ContactFilterTest {
     ) = Contact(
         id = name,
         displayName = name,
-        receivedAt = LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        receivedAt =
+            LocalDate
+                .parse(day)
+                .atStartOfDay(ZoneOffset.UTC)
+                .toInstant()
+                .toEpochMilli(),
     )
 
     @Test
@@ -58,7 +68,12 @@ class ContactFilterTest {
         assertEquals(listOf("Tue"), filterContacts(two, "today", now = now, zone = zone).map { it.id })
         assertEquals(listOf("Mon"), filterContacts(two, "yesterday", now = now, zone = zone).map { it.id })
         assertEquals(2, filterContacts(two, "this week", now = now, zone = zone).size)
-        val october = LocalDate.parse("2026-10-26").atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
+        val october =
+            LocalDate
+                .parse("2026-10-26")
+                .atTime(12, 0)
+                .toInstant(ZoneOffset.UTC)
+                .toEpochMilli()
         assertEquals(0, filterContacts(two, "this month", now = october, zone = zone).size)
     }
 
@@ -66,7 +81,10 @@ class ContactFilterTest {
     fun `every term must match, so a name and a date narrow together`() {
         val adaNow = on("2026-11-24", "Ada")
         val bobNow = on("2026-11-25", "Bob")
-        assertEquals(listOf("Ada"), filterContacts(listOf(adaNow, bobNow), "ada 2026-11", now = now, zone = zone).map { it.id })
+        assertEquals(
+            listOf("Ada"),
+            filterContacts(listOf(adaNow, bobNow), "ada 2026-11", now = now, zone = zone).map { it.id },
+        )
         assertEquals(0, filterContacts(listOf(adaNow, bobNow), "ada 2026-10", now = now, zone = zone).size)
     }
 
@@ -81,7 +99,10 @@ class ContactFilterTest {
         val memo = Contact(id = "m", displayName = "Memo", memo = "met at a talk", receivedAt = 5)
         assertEquals(listOf("m"), filterContacts(listOf(ada, bob, memo), "", ContactFilterKind.MEMO).map { it.id })
         assertEquals(listOf("c"), filterContacts(listOf(ada, bob, cy), "", ContactFilterKind.FAVOURITES).map { it.id })
-        assertEquals(listOf("c"), filterContacts(listOf(ada, bob, cy), "pycon", ContactFilterKind.FAVOURITES).map { it.id })
+        assertEquals(
+            listOf("c"),
+            filterContacts(listOf(ada, bob, cy), "pycon", ContactFilterKind.FAVOURITES).map { it.id },
+        )
         assertTrue(filterContacts(listOf(ada), "pycon", ContactFilterKind.FAVOURITES, now = now, zone = zone).isEmpty())
     }
 
@@ -89,6 +110,13 @@ class ContactFilterTest {
     fun `this month only keeps cards swapped in the current month`() {
         val inside = on("2026-11-02", "In")
         val outside = on("2026-10-31", "Out")
-        assertEquals(listOf("In"), filterContacts(listOf(inside, outside), "", ContactFilterKind.THIS_MONTH, now = now, zone = zone).map { it.id })
+        assertEquals(
+            listOf(
+                "In",
+            ),
+            filterContacts(listOf(inside, outside), "", ContactFilterKind.THIS_MONTH, now = now, zone = zone).map {
+                it.id
+            },
+        )
     }
 }

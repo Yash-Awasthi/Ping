@@ -1,8 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="room_queue_summary">%1$d of %2$d files, %3$d%%</string>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <plurals name="room_queue_summary">
+        <item quantity="one">%1$d of %2$d file, %3$d%%</item>
+        <item quantity="other">%1$d of %2$d files, %3$d%%</item>
+    </plurals>
     <string name="room_queue_next">next: %1$s</string>
-    <string name="room_queue_counts">%1$d queued, %2$d receiving, %3$d failed, %4$d not started</string>
-    <string name="room_queue_spoken">%1$d of %2$d files done, %3$d percent. %4$d queued, %5$d receiving, %6$d failed, %7$d not started.</string>
+    <!-- Counts are labelled by participle ("queued", "receiving"), so there is no noun to pluralise. -->
+    <string name="room_queue_counts" tools:ignore="PluralsCandidate">%1$d queued, %2$d receiving, %3$d failed, %4$d not started</string>
+    <plurals name="room_queue_spoken">
+        <item quantity="one">%1$d of %2$d file done, %3$d percent. %4$d queued, %5$d receiving, %6$d failed, %7$d not started.</item>
+        <item quantity="other">%1$d of %2$d files done, %3$d percent. %4$d queued, %5$d receiving, %6$d failed, %7$d not started.</item>
+    </plurals>
     <string name="room_queue_spoken_next">Next file is %1$s.</string>
 </resources>

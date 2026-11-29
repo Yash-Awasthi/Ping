@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_filter_all">Todos</string>
+    <string name="contacts_filter_favourites">Favoritos</string>
+    <string name="contacts_filter_memo">Con nota</string>
+    <string name="contacts_filter_month">Este mes</string>
+</resources>

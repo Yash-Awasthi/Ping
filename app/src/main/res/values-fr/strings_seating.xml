@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="seating_import">Importer les places</string>
+    <string name="seating_title">Plan de classe</string>
+    <string name="seating_input_label">Disposition de la salle</string>
+    <string name="seating_hint">Saisissez 6x8, lignes 6 colonnes 8, ou une rangée par ligne comme Devant gauche|A1,A2</string>
+    <string name="seating_preview_ok" tools:ignore="PluralsCandidate">%1$d x %2$d, %3$d placés</string>
+    <string name="seating_preview_desc">Aperçu des places : %1$s</string>
+    <string name="seating_dialog_desc">Boîte d\'import du plan de classe</string>
+    <string name="seating_problem_empty">Saisissez une disposition pour voir sa taille</string>
+    <string name="seating_problem_bad_size">Utilisez 6x8 ou lignes 6 colonnes 8</string>
+    <string name="seating_problem_zero">Les lignes et colonnes doivent être au moins 1</string>
+    <string name="seating_problem_too_large">Au plus 40 lignes et 40 colonnes</string>
+    <string name="seating_problem_bad_roll">%1$s n\'est pas un numéro d\'ordre</string>
+    <string name="seating_problem_duplicate">%1$s apparaît sur deux places</string>
+    <string name="seating_active" tools:ignore="PluralsCandidate">Plan de classe : %1$d x %2$d, %3$d placés</string>
+    <string name="seating_apply">Appliquer</string>
+    <string name="seating_clear">Effacer le plan</string>
+</resources>

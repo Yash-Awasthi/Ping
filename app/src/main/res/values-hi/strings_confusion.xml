@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="practice_confusion_title">आप किन इशारों में उलझते हैं</string>
+    <string name="practice_confusion_empty">नीचे अभ्यास शुरू करें; प्रयास दर्ज होते ही मैट्रिक्स भरता जाएगा।</string>
+    <string name="practice_confusion_top">%1$s, %2$s जैसा दिखता है: %4$d में से %3$d</string>
+    <string name="practice_confusion_none">अभी कोई उलझन नहीं।</string>
+    <string name="practice_confusion_columns">स्तंभ: %1$s</string>
+    <string name="practice_confusion_legend">पंक्तियाँ वह इशारा हैं जो आपका इरादा था; स्तंभ वह हैं जो Ping ने देखा। विकर्ण की संख्याएँ सही हैं; अंबर रंग की संख्याएँ बार-बार हुई उलझनें हैं।</string>
+    <string name="practice_confusion_row" tools:ignore="PluralsCandidate">%1$s: %3$d में से %2$d सही। सबसे ज़्यादा %4$s के साथ उलझा, %5$d बार।</string>
+    <string name="practice_confusion_row_clear" tools:ignore="PluralsCandidate">%1$s: %3$d में से %2$d सही। कोई उलझन दर्ज नहीं।</string>
+    <string name="practice_drill_title">अभ्यास सत्र</string>
+    <string name="practice_drill_intro">कोई इशारा चुनें, अभ्यास शुरू करें, फिर मुद्रा बनाकर तब तक रोकें जब तक Ping उसे पहचान न ले। हर पहचान एक प्रयास है।</string>
+    <string name="practice_drill_pick">अभ्यास के लिए इशारा चुनें।</string>
+    <string name="practice_drill_target">लक्ष्य: %1$s</string>
+    <string name="practice_drill_count">इस अभ्यास में प्रयास: %1$d</string>
+    <string name="practice_drill_start">अभ्यास शुरू करें</string>
+    <string name="practice_drill_stop">अभ्यास रोकें</string>
+    <string name="practice_drill_next">अगला इशारा</string>
+    <string name="practice_drill_hint">सहेजा गया इशारा तब पास होता है जब पहचानी गई मुद्रा उसके किसी चरण की हो। अंतर्निहित मुद्रा का कोई सहेजा कोड नहीं होता, इसलिए शुरू करने के बाद पहली पहचान संदर्भ तय करती है।</string>
+</resources>

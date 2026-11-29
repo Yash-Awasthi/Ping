@@ -290,10 +290,13 @@ configurations):
 ./gradlew resolveAndLockAll :app:resolveAndLockAll --write-locks --write-verification-metadata sha256
 ```
 
-After an intended visual change, re-record the baselines and look at the PNGs before committing:
+After an intended visual change, re-record the baselines and look at the PNGs before committing.
+Recording has to happen on the runner that verifies them, because Robolectric rasterises text with
+the host font stack; dispatch the `screenshots` workflow and commit the PNGs it leaves behind.
 
 ```bash
-./gradlew recordRoborazziDebug   # writes app/src/test/screenshots/*.png
+gh workflow run screenshots.yml
+gh run download -n screenshot-baselines -D app/src/test/screenshots
 ```
 
 ---

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_seat_late">%1$s, %2$s, zu spät</string>
+    <string name="roll_action_mark_late">Als zu spät markieren</string>
+    <string name="roll_flag_late">zu spät</string>
+    <string name="roll_grid_cycle_hint">Tippe erneut für „zu spät“, noch einmal für „fehlt“.</string>
+</resources>

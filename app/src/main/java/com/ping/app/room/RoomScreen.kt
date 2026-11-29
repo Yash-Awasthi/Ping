@@ -12,7 +12,6 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -58,7 +57,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ping.app.R
 import com.ping.app.auth.GestureCamera
-import com.ping.app.room.RoomProtocol.Note
 import com.ping.app.room.RoomProtocol.RoomFile
 import com.ping.app.service.NearbyExchangeService
 import com.ping.app.ui.adaptiveMaxWidth
@@ -104,7 +102,10 @@ fun RoomScreen(
         onBack()
     }
 
-    Column(modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = Modifier.fillMaxSize().adaptiveMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         when {
             state.role != null ->
                 RoomContent(state, viewModel, onLeave = {
@@ -311,7 +312,7 @@ private fun ColumnScope.RoomContent(
         if (state.isFull) {
             Column(modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
                 Text(
-                    stringResource(R.string.room_full_title, RoomProtocol.MAX_GUESTS),
+                    pluralStringResource(R.plurals.room_full_title, RoomProtocol.MAX_GUESTS, RoomProtocol.MAX_GUESTS),
                     style = MaterialTheme.typography.titleSmall,
                     color = Color.White,
                 )
@@ -399,7 +400,11 @@ private fun ColumnScope.RoomContent(
             items(state.notes) { note -> NoteRow(note) }
             if (state.role == RoomRole.HOST) {
                 // The host carries every guest-to-guest file; the legs show in the order it pushed them.
-                val legs = state.transfers.filterValues { it.relayOrder > 0 }.toList().sortedBy { it.second.relayOrder }
+                val legs =
+                    state.transfers
+                        .filterValues { it.relayOrder > 0 }
+                        .toList()
+                        .sortedBy { it.second.relayOrder }
                 if (legs.isNotEmpty()) {
                     item { SectionLabel(stringResource(R.string.room_relay)) }
                     items(legs, key = { "r" + it.first }) { (gid, transfer) ->

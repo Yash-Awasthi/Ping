@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">Adicionar cartão</string>
+    <string name="identity_add_title">Novo cartão</string>
+    <string name="identity_rename">Renomear</string>
+    <string name="identity_rename_title">Renomear cartão</string>
+    <string name="identity_delete">Excluir</string>
+    <string name="identity_delete_title">Excluir este cartão?</string>
+    <string name="identity_delete_message">O cartão é removido deste telefone. Seus outros cartões permanecem.</string>
+    <string name="identity_empty_card">Este cartão está vazio. Preencha e salve antes de trocar com ele.</string>
+    <string name="identity_label_hint">Rótulo, como pessoal ou trabalho</string>
+    <string name="identity_unnamed">Cartão %1$d</string>
+</resources>

@@ -2,6 +2,7 @@ package com.ping.app
 
 import android.content.Context
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.core.app.ActivityScenario
@@ -30,14 +31,17 @@ class SmokeTest {
     /**
      * Granted up front: the permission ask is a system dialog, and a smoke test that has to dismiss it
      * is measuring the dialog rather than the app.
+     *
+     * Reading the command's output to EOF is what waits for it. The shell writes its result there,
+     * and returning early lets the launch below race the grant — on a slow image the app then asks
+     * for a permission the test thought it had already given, and the dialog hides the home screen.
      */
     @Before
     fun grantEverything() {
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         RequiredPermissions.all.forEach { permission ->
-            InstrumentationRegistry
-                .getInstrumentation()
-                .uiAutomation
-                .executeShellCommand("pm grant ${context.packageName} $permission")
+            val grant = automation.executeShellCommand("pm grant ${context.packageName} $permission")
+            ParcelFileDescriptor.AutoCloseInputStream(grant).use { it.readBytes() }
         }
     }
 

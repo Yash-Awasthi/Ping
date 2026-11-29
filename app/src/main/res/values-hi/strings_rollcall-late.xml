@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_seat_late">%1$s, %2$s, देर से</string>
+    <string name="roll_action_mark_late">देर से चिह्नित करें</string>
+    <string name="roll_flag_late">देर से</string>
+    <string name="roll_grid_cycle_hint">देर से के लिए फिर टैप करें, अनुपस्थित के लिए एक बार और।</string>
+</resources>

@@ -125,6 +125,13 @@ class RoomPeersTest {
         assertEquals(listOf("Ada", "bob", "zoe"), first)
         assertEquals(first, second)
         assertEquals(RoomPeer.State.WAITING, RoomPeers.of(state).single { it.name == "zoe" }.state)
-        assertTrue(RoomPeers.of(state).map { it.key }.toSet().size == 3, "each peer keeps its own key")
+        assertTrue(
+            RoomPeers
+                .of(state)
+                .map { it.key }
+                .toSet()
+                .size == 3,
+            "each peer keeps its own key",
+        )
     }
 }

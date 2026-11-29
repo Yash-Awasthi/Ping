@@ -293,8 +293,7 @@ object RoomProtocol {
                         path = safePath(it.path),
                         sha256 = safeSha(it.sha256),
                     )
-                }
-                .toList()
+                }.toList()
         }
 
     private fun <T> decodePage(

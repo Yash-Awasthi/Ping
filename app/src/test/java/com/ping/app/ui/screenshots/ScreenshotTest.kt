@@ -31,8 +31,10 @@ import org.robolectric.annotation.GraphicsMode
  * Roborazzi. A layout regression shows up as a failed `verifyRoborazziDebug`, with no device and no
  * emulator in the loop.
  *
- * Record after an intended change: `./gradlew recordRoborazziDebug`, then review the PNGs under
- * `app/src/test/screenshots/` before committing them.
+ * Record after an intended change: dispatch the `screenshots` workflow, which runs
+ * `recordRoborazziPlayDebug` on the same image that verifies the result, then commit the PNGs it
+ * leaves under `app/src/test/screenshots/`. Recording on another OS does not match: Robolectric's
+ * native graphics rasterise text with the host font stack.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

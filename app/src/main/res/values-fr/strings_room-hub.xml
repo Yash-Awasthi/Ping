@@ -5,4 +5,19 @@
     <string name="room_notes">Notes</string>
     <string name="room_note_paste">Coller le presse-papiers</string>
     <string name="room_note_unusable">Le presse-papiers est vide ou trop long pour une note.</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 inconnu</string>
+    <string name="room_sha_mismatch">Somme de contrôle différente : le fichier n\'est pas arrivé intact. Téléchargez-le à nouveau.</string>
+    <string name="room_relay">Relais</string>
+    <string name="room_relay_leg">%1$s de %2$s vers %3$s</string>
+    <string name="room_relay_percent">%1$d%%</string>
+    <string name="room_relay_progress">%1$d%% - %2$s/s - %3$s restant</string>
+    <string name="room_relay_done">Terminé</string>
+    <string name="room_relay_failed">Échec</string>
+    <plurals name="room_full_title">
+        <item quantity="one">Salle pleine : %1$d invité</item>
+        <item quantity="other">Salle pleine : %1$d invités</item>
+        <item quantity="many">Salle pleine : %1$d invités</item>
+    </plurals>
+    <string name="room_full_body">La salle n\'accepte plus d\'invités.</string>
 </resources>

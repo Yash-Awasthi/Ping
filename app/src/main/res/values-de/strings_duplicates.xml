@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_review_title">Mögliche Duplikate</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d Kartensatz könnte dieselbe Person sein. Nichts wird zusammengeführt, bis du wählst.</item>
+        <item quantity="other">%1$d Kartensätze könnten dieselbe Person sein. Nichts wird zusammengeführt, bis du wählst.</item>
+    </plurals>
+    <string name="duplicates_empty">Nichts zu prüfen.</string>
+    <string name="duplicates_close">Duplikatprüfung schließen</string>
+    <string name="duplicates_reason_phone">Gleiche Telefonnummer</string>
+    <string name="duplicates_reason_email">Gleiche E-Mail-Adresse</string>
+    <string name="duplicates_reason_name">Gleicher Name und ein weiteres gemeinsames Detail</string>
+    <string name="duplicates_reason_social">Gleicher Social-Media-Name</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d Karte, gruppiert wegen: %2$s</item>
+        <item quantity="other">%1$d Karten, gruppiert wegen: %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">%1$s behalten</string>
+    <string name="duplicates_merge">Zusammenführen</string>
+    <string name="duplicates_keep_both">Beide behalten</string>
+    <string name="duplicates_merge_description">Die anderen Karten mit %1$s zusammenführen</string>
+    <string name="duplicates_keep_both_description">Jede Karte dieser Gruppe unverändert behalten</string>
+    <string name="duplicates_comparison_row">%1$s: %2$s</string>
+    <string name="duplicates_missing_value">nicht gesetzt</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">zusammengeführt aus</string>
+</resources>

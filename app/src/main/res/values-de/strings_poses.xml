@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_fist">Faust</string>
+    <string name="pose_open_palm">Offene Handfläche, Finger zusammen</string>
+    <string name="pose_spread">Offene Hand, Finger gespreizt</string>
+    <string name="pose_vulcan">Vulkanischer Gruß</string>
+    <string name="pose_back">Handrücken</string>
+    <string name="pose_push_right">Nach rechts schieben</string>
+    <string name="pose_push_left">Nach links schieben</string>
+    <string name="pose_out_right">Hand nach rechts ausgestreckt</string>
+    <string name="pose_out_left">Hand nach links ausgestreckt</string>
+    <string name="pose_palm_down">Handfläche nach unten</string>
+    <string name="pose_point_up">Ein Finger nach oben</string>
+    <string name="pose_point_down">Ein Finger nach unten</string>
+    <string name="pose_point_left">Ein Finger nach links</string>
+    <string name="pose_point_right">Ein Finger nach rechts</string>
+    <string name="pose_peace">Peace</string>
+    <string name="pose_crossed">Gekreuzte Finger</string>
+    <string name="pose_rock_on">Rock on</string>
+    <string name="pose_love_you">Love you</string>
+    <string name="pose_call_me">Call me</string>
+    <string name="pose_thumbs_up">Daumen hoch</string>
+    <string name="pose_thumbs_down">Daumen runter</string>
+    <string name="pose_finger_gun">Daumen und Zeigefinger ausgestreckt</string>
+    <string name="pose_ok">OK-Kneifen</string>
+    <string name="pose_pinch">Kneifen</string>
+    <string name="pose_pinched_fingers">Gekniffene Finger</string>
+    <string name="pose_three">Drei Finger</string>
+    <string name="pose_four">Vier Finger</string>
+    <string name="pose_fist_down">Faust nach unten</string>
+    <string name="pose_fist_side">Faust zur Seite</string>
+    <string name="pose_wave">Winken</string>
+    <string name="pose_circle_cw">Kreis im Uhrzeigersinn</string>
+    <string name="pose_circle_ccw">Kreis gegen den Uhrzeigersinn</string>
+    <string name="pose_swipe_left">Nach links wischen</string>
+    <string name="pose_swipe_right">Nach rechts wischen</string>
+    <string name="pose_swipe_up">Nach oben wischen</string>
+    <string name="pose_swipe_down">Nach unten wischen</string>
+    <string name="pose_clap">Beide Hände klatschen</string>
+    <string name="pose_pray">Beide Hände zusammen</string>
+    <string name="pose_handshake">Handschlag</string>
+    <string name="pose_heart">Herz-Hände</string>
+    <string name="pose_filter_all">Alle</string>
+    <string name="pose_filter_one_hand">Eine Hand</string>
+    <string name="pose_filter_two_hand">Zwei Hände</string>
+    <string name="pose_filter_motion">Bewegung</string>
+</resources>

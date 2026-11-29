@@ -67,7 +67,11 @@ internal fun RelayRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                transfer.status == Transfer.Status.DONE -> Text(stringResource(R.string.room_relay_done), style = MaterialTheme.typography.bodySmall)
+                transfer.status == Transfer.Status.DONE ->
+                    Text(
+                        stringResource(R.string.room_relay_done),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                 transfer.status == Transfer.Status.FAILED ->
                     Text(
                         stringResource(R.string.room_relay_failed),
@@ -103,4 +107,5 @@ internal fun NoteRow(note: Note) {
         }
     }
 }
+
 internal fun clipboard(context: Context) = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager

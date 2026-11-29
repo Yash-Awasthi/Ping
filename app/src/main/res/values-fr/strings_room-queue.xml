@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="room_queue_summary">
+        <item quantity="one">%1$d fichier sur %2$d, %3$d%%</item>
+        <item quantity="other">%1$d fichiers sur %2$d, %3$d%%</item>
+        <item quantity="many">%1$d fichiers sur %2$d, %3$d%%</item>
+    </plurals>
+    <string name="room_queue_next">suivant : %1$s</string>
+    <string name="room_queue_counts">%1$d en attente, %2$d en réception, %3$d en échec, %4$d non commencés</string>
+    <plurals name="room_queue_spoken">
+        <item quantity="one">%1$d fichier sur %2$d terminé, %3$d pour cent. %4$d en attente, %5$d en réception, %6$d en échec, %7$d non commencés.</item>
+        <item quantity="other">%1$d fichiers sur %2$d terminés, %3$d pour cent. %4$d en attente, %5$d en réception, %6$d en échec, %7$d non commencés.</item>
+        <item quantity="many">%1$d fichiers sur %2$d terminés, %3$d pour cent. %4$d en attente, %5$d en réception, %6$d en échec, %7$d non commencés.</item>
+    </plurals>
+    <string name="room_queue_spoken_next">Le fichier suivant est %1$s.</string>
+</resources>

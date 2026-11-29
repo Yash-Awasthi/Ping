@@ -10,8 +10,12 @@ on:
 # `compileSdk 37 minorApiLevel 2`, which AGP resolves to platform android-37.2 and build-tools
 # 36.0.0 (read from app/build/intermediates/…/module.xml), so those are the package ids installed
 # here. A missing package fails loudly instead of quietly building against another one.
+#
+# `25.0.4.1` is jdk-25.0.4.1+1, whose Adoptium SemVer is `25.0.4+101.0.LTS`: the fourth
+# OpenJDK field becomes part of the build metadata. setup-java matches an exact version with
+# build metadata via compareBuild, so the metadata has to be the published one.
 env:
-  JAVA_VERSION: "25.0.4.1+1"
+  JAVA_VERSION: "25.0.4+101.0.LTS"
   ANDROID_PLATFORM_ID: "android-37.2"
   ANDROID_BUILD_TOOLS_ID: "36.0.0"
 
@@ -29,9 +33,14 @@ jobs:
 
       - name: install the pinned android sdk packages
         run: |
-          sdkmanager --install "platforms;${ANDROID_PLATFORM_ID}" "build-tools;${ANDROID_BUILD_TOOLS_ID}"
-          test -d "$ANDROID_HOME/platforms/${ANDROID_PLATFORM_ID}"
-          test -d "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_ID}"
+          # The runner image no longer puts cmdline-tools on PATH, so `sdkmanager`
+          # is not a command; the SDK it ships is still under ANDROID_HOME.
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(ls "$sdk_root"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          test -n "$sdkmanager"
+          "$sdkmanager" --install "platforms;${ANDROID_PLATFORM_ID}" "build-tools;${ANDROID_BUILD_TOOLS_ID}"
+          test -d "$sdk_root/platforms/${ANDROID_PLATFORM_ID}"
+          test -d "$sdk_root/build-tools/${ANDROID_BUILD_TOOLS_ID}"
           java -version
           # jvmToolchain(25) in the build script is satisfied by this JVM, so the compiler is the
           # pinned one too instead of whatever foojay would provision. If that ever stops holding,

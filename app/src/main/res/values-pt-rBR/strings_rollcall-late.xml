@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_seat_late">%1$s, %2$s, atrasado</string>
+    <string name="roll_action_mark_late">Marcar como atrasado</string>
+    <string name="roll_flag_late">atrasado</string>
+    <string name="roll_grid_cycle_hint">Toque de novo para atrasado, mais uma vez para ausente.</string>
+</resources>

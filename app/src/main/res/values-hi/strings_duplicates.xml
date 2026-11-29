@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_review_title">संभावित डुप्लिकेट</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d कार्ड समूह एक ही व्यक्ति हो सकता है। जब तक आप चुनेंगे कुछ भी मिलाया नहीं जाएगा।</item>
+        <item quantity="other">%1$d कार्ड समूह एक ही व्यक्ति हो सकते हैं। जब तक आप चुनेंगे कुछ भी मिलाया नहीं जाएगा।</item>
+    </plurals>
+    <string name="duplicates_empty">समीक्षा के लिए कुछ नहीं।</string>
+    <string name="duplicates_close">डुप्लिकेट समीक्षा बंद करें</string>
+    <string name="duplicates_reason_phone">वही फ़ोन नंबर</string>
+    <string name="duplicates_reason_email">वही ईमेल पता</string>
+    <string name="duplicates_reason_name">वही नाम और एक और साझा विवरण</string>
+    <string name="duplicates_reason_social">वही सोशल हैंडल</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d कार्ड, इस कारण समूहित: %2$s</item>
+        <item quantity="other">%1$d कार्ड, इस कारण समूहित: %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">%1$s रखें</string>
+    <string name="duplicates_merge">मिलाएँ</string>
+    <string name="duplicates_keep_both">दोनों रखें</string>
+    <string name="duplicates_merge_description">बाकी कार्ड %1$s में मिलाएँ</string>
+    <string name="duplicates_keep_both_description">इस समूह के सभी कार्ड बिना बदलाव रखें</string>
+    <string name="duplicates_comparison_row">%1$s: %2$s</string>
+    <string name="duplicates_missing_value">सेट नहीं है</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">यहाँ से मिलाया</string>
+</resources>

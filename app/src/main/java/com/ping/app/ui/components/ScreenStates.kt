@@ -52,10 +52,10 @@ fun LoadingState(
 @Composable
 fun EmptyState(
     title: String,
+    modifier: Modifier = Modifier,
     body: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier =
@@ -92,9 +92,9 @@ fun EmptyState(
 @Composable
 fun ErrorState(
     message: String,
+    modifier: Modifier = Modifier,
     retryLabel: String? = null,
     onRetry: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     Column(
         modifier =

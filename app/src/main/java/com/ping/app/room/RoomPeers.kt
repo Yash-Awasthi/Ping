@@ -61,7 +61,10 @@ object RoomPeers {
         state.transfers.forEach { (gid, transfer) ->
             val owner = RoomProtocol.ownerOf(gid)
             if (owner.isNotEmpty() && owner != state.myKey) {
-                val name = state.manifest.files.firstOrNull { it.id == gid }?.ownerName ?: owner
+                val name =
+                    state.manifest.files
+                        .firstOrNull { it.id == gid }
+                        ?.ownerName ?: owner
                 // A host pulls a guest's file, so the bytes are the guest's to send; a guest sees the
                 // same stream arrive, which is receiving from its side.
                 draft(name, owner)?.add(transfer, relay = false, sending = state.role == RoomRole.HOST)
@@ -81,7 +84,10 @@ object RoomPeers {
     /** Our own display name when the room lists a file of ours; the host is simply the first member. */
     private fun selfName(state: RoomState): String? =
         when (state.role) {
-            RoomRole.GUEST -> state.manifest.files.firstOrNull { it.ownerKey == state.myKey }?.ownerName
+            RoomRole.GUEST ->
+                state.manifest.files
+                    .firstOrNull { it.ownerKey == state.myKey }
+                    ?.ownerName
             RoomRole.HOST, null -> null
         }
 
@@ -119,7 +125,11 @@ object RoomPeers {
                 }
                 Transfer.Status.QUEUED, Transfer.Status.RECEIVING -> {
                     active++
-                    if (relay) relaying = true else if (sending) this.sending = true
+                    if (relay) {
+                        relaying = true
+                    } else if (sending) {
+                        this.sending = true
+                    }
                     transferBytes += transfer.bytes.coerceIn(0, total)
                 }
             }

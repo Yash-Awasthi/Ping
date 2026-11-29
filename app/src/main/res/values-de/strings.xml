@@ -274,4 +274,7 @@
     <string name="exchange_hold_other_waiting">Warte auf das andere Telefon</string>
     <string name="exchange_hold_one_side">Ein Telefon bestätigt. Die Kopplung wartet auf beide.</string>
     <string name="exchange_hold_both">Beide Telefone bestätigt. Die Kopplung kann fortfahren.</string>
+    <string name="profile_export_diagnostics">Diagnose exportieren</string>
+    <string name="profile_export_diagnostics_chooser">Diagnose teilen</string>
+    <string name="profile_export_failed">Die Diagnosedatei konnte nicht geschrieben werden.</string>
 </resources>

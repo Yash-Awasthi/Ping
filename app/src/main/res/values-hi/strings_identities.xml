@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">कार्ड जोड़ें</string>
+    <string name="identity_add_title">नया कार्ड</string>
+    <string name="identity_rename">नाम बदलें</string>
+    <string name="identity_rename_title">कार्ड का नाम बदलें</string>
+    <string name="identity_delete">हटाएँ</string>
+    <string name="identity_delete_title">यह कार्ड हटाएँ?</string>
+    <string name="identity_delete_message">यह कार्ड इस फ़ोन से हटा दिया जाएगा। आपके बाकी कार्ड बने रहेंगे।</string>
+    <string name="identity_empty_card">यह कार्ड खाली है। इसे भरें और सहेजें, फिर इससे अदला-बदली करें।</string>
+    <string name="identity_label_hint">लेबल, जैसे निजी या काम</string>
+    <string name="identity_unnamed">कार्ड %1$d</string>
+</resources>

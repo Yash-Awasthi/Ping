@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">Ajouter une fiche</string>
+    <string name="identity_add_title">Nouvelle fiche</string>
+    <string name="identity_rename">Renommer</string>
+    <string name="identity_rename_title">Renommer la fiche</string>
+    <string name="identity_delete">Supprimer</string>
+    <string name="identity_delete_title">Supprimer cette fiche ?</string>
+    <string name="identity_delete_message">La fiche est retirée de ce téléphone. Vos autres fiches restent.</string>
+    <string name="identity_empty_card">Cette fiche est vide. Remplissez-la et enregistrez-la avant d\'échanger avec.</string>
+    <string name="identity_label_hint">Étiquette, par exemple personnel ou travail</string>
+    <string name="identity_unnamed">Fiche %1$d</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_export_pdf">Exporter en PDF</string>
+    <string name="roll_export_saved">Export enregistré</string>
+    <string name="roll_export_failed">Impossible d\'enregistrer l\'export</string>
+    <string name="roll_export_col_roll">N°</string>
+    <string name="roll_export_col_name">Nom</string>
+    <string name="roll_export_col_status">Statut</string>
+    <string name="roll_export_page">Page %1$d sur %2$d</string>
+    <string name="roll_export_empty">Aucun élève dans cette session.</string>
+</resources>

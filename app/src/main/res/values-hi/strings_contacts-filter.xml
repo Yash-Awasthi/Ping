@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contacts_filter_all">सभी</string>
+    <string name="contacts_filter_favourites">पसंदीदा</string>
+    <string name="contacts_filter_memo">नोट के साथ</string>
+    <string name="contacts_filter_month">इस महीने</string>
+</resources>

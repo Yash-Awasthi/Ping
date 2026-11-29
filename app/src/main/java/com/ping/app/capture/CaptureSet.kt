@@ -6,10 +6,14 @@ import com.ping.app.capture.CaptureSample.Lighting
 import com.ping.app.capture.CaptureSample.SkinTone
 
 /** Text that is not a capture file at all: empty, wrong field count, bad enum tag or number. */
-class CaptureFormatException(message: String) : IllegalArgumentException(message)
+class CaptureFormatException(
+    message: String,
+) : IllegalArgumentException(message)
 
 /** Result of [CaptureSet.validate]; publishable only when every rule passed. */
-data class ValidationReport(val problems: List<String>) {
+data class ValidationReport(
+    val problems: List<String>,
+) {
     val isPublishable: Boolean get() = problems.isEmpty()
 }
 
@@ -22,7 +26,9 @@ data class ValidationReport(val problems: List<String>) {
  * pose id from [CaptureSample.knownGestures], the hand tag, the lighting tag, the skin-tone tag,
  * then 21 or 42 landmark tokens (x,y,z comma-separated, whitespace-separated between points).
  */
-class CaptureSet(val samples: List<CaptureSample>) {
+class CaptureSet(
+    val samples: List<CaptureSample>,
+) {
 
     /** Distinct people in the set; a rate below [MIN_SUBJECTS] is not publishable. */
     val subjectCount: Int get() = samples.map { it.subject }.distinct().size
@@ -87,11 +93,12 @@ class CaptureSet(val samples: List<CaptureSample>) {
         return ValidationReport(problems)
     }
 
-    private fun axis(index: Int): String = when (index % 3) {
-        0 -> "x"
-        1 -> "y"
-        else -> "z"
-    }
+    private fun axis(index: Int): String =
+        when (index % 3) {
+            0 -> "x"
+            1 -> "y"
+            else -> "z"
+        }
 
     companion object {
         private const val HEADER = "# ping-capture v1"

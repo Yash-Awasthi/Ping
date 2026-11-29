@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_trend_title">Tendência de presença</string>
+    <string name="roll_trend_latest">Última sessão: %1$d de %2$d</string>
+    <plurals name="roll_trend_up">
+        <item quantity="one">%1$d ponto acima da sessão anterior</item>
+        <item quantity="other">%1$d pontos acima da sessão anterior</item>
+        <item quantity="many">%1$d pontos acima da sessão anterior</item>
+    </plurals>
+    <plurals name="roll_trend_down">
+        <item quantity="one">%1$d ponto abaixo da sessão anterior</item>
+        <item quantity="other">%1$d pontos abaixo da sessão anterior</item>
+        <item quantity="many">%1$d pontos abaixo da sessão anterior</item>
+    </plurals>
+    <string name="roll_trend_level">igual à sessão anterior</string>
+    <string name="roll_trend_chart">Presença por sessão, da mais antiga para a mais recente, porcentagem: %1$s</string>
+    <plurals name="roll_trend_student">
+        <item quantity="one">respondeu em %1$d das últimas %2$d sessões</item>
+        <item quantity="many">respondeu em %1$d das últimas %2$d sessões</item>
+        <item quantity="other">respondeu em %1$d das últimas %2$d sessões</item>
+    </plurals>
+</resources>

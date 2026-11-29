@@ -5,4 +5,19 @@
     <string name="room_notes">Notas</string>
     <string name="room_note_paste">Colar da área de transferência</string>
     <string name="room_note_unusable">A área de transferência está vazia ou é longa demais para uma nota.</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 desconhecido</string>
+    <string name="room_sha_mismatch">Checksum não confere: o arquivo não chegou intacto. Baixe-o novamente.</string>
+    <string name="room_relay">Retransmissão</string>
+    <string name="room_relay_leg">%1$s de %2$s para %3$s</string>
+    <string name="room_relay_percent">%1$d%%</string>
+    <string name="room_relay_progress">%1$d%% - %2$s/s - %3$s restantes</string>
+    <string name="room_relay_done">Concluído</string>
+    <string name="room_relay_failed">Falhou</string>
+    <plurals name="room_full_title">
+        <item quantity="one">Sala cheia: %1$d convidado</item>
+        <item quantity="other">Sala cheia: %1$d convidados</item>
+        <item quantity="many">Sala cheia: %1$d convidados</item>
+    </plurals>
+    <string name="room_full_body">A sala não aceita mais convidados.</string>
 </resources>

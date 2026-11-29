@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="seating_import">Importar asientos</string>
+    <string name="seating_title">Plano de asientos</string>
+    <string name="seating_input_label">Distribución del aula</string>
+    <string name="seating_hint">Escribe 6x8, filas 6 columnas 8, o una fila por línea como Frente izquierda|A1,A2</string>
+    <string name="seating_preview_ok" tools:ignore="PluralsCandidate">%1$d x %2$d, %3$d colocados</string>
+    <string name="seating_preview_desc">Vista previa de asientos: %1$s</string>
+    <string name="seating_dialog_desc">Diálogo de importación del plano de asientos</string>
+    <string name="seating_problem_empty">Escribe una distribución para ver su tamaño</string>
+    <string name="seating_problem_bad_size">Usa 6x8 o filas 6 columnas 8</string>
+    <string name="seating_problem_zero">Las filas y columnas deben ser al menos 1</string>
+    <string name="seating_problem_too_large">Como máximo 40 filas y 40 columnas</string>
+    <string name="seating_problem_bad_roll">%1$s no es un número de lista</string>
+    <string name="seating_problem_duplicate">%1$s aparece en dos asientos</string>
+    <string name="seating_active" tools:ignore="PluralsCandidate">Asientos: %1$d x %2$d, %3$d colocados</string>
+    <string name="seating_apply">Aplicar</string>
+    <string name="seating_clear">Borrar plano</string>
+</resources>

@@ -5,7 +5,8 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -31,7 +32,13 @@ fun contentMaxWidth(width: WindowWidth): Dp? =
     }
 
 @Composable
-fun rememberWindowWidth(): WindowWidth = windowWidthOf(LocalConfiguration.current.screenWidthDp)
+fun rememberWindowWidth(): WindowWidth {
+    // containerSize is the window, in pixels: it follows a resize or a fold without the rounding
+    // and inset blind spots Configuration.screenWidthDp has.
+    val widthPx = LocalWindowInfo.current.containerSize.width
+    val density = LocalDensity.current
+    return windowWidthOf(with(density) { widthPx.toDp() }.value.toInt())
+}
 
 /**
  * Centres capped content on wide windows and is a no-op on compact ones, so the phone layout keeps

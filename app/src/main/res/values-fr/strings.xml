@@ -287,4 +287,7 @@
     <string name="exchange_hold_other_waiting">En attente du second téléphone</string>
     <string name="exchange_hold_one_side">Un téléphone confirmé. Il faut les deux pour associer.</string>
     <string name="exchange_hold_both">Les deux téléphones sont confirmés. Association possible.</string>
+    <string name="profile_export_diagnostics">Exporter le diagnostic</string>
+    <string name="profile_export_diagnostics_chooser">Partager le diagnostic</string>
+    <string name="profile_export_failed">Impossible d\'écrire le fichier de diagnostic.</string>
 </resources>

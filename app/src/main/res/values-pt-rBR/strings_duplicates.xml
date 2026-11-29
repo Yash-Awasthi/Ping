@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_review_title">Possíveis duplicatas</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d conjunto de cartões pode ser a mesma pessoa. Nada é mesclado até você escolher.</item>
+        <item quantity="other">%1$d conjuntos de cartões podem ser a mesma pessoa. Nada é mesclado até você escolher.</item>
+        <item quantity="many">%1$d conjuntos de cartões podem ser a mesma pessoa. Nada é mesclado até você escolher.</item>
+    </plurals>
+    <string name="duplicates_empty">Nada para revisar.</string>
+    <string name="duplicates_close">Fechar a revisão de duplicatas</string>
+    <string name="duplicates_reason_phone">Mesmo número de telefone</string>
+    <string name="duplicates_reason_email">Mesmo e-mail</string>
+    <string name="duplicates_reason_name">Mesmo nome e outro dado em comum</string>
+    <string name="duplicates_reason_social">Mesmo perfil social</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d cartão, agrupado por: %2$s</item>
+        <item quantity="other">%1$d cartões, agrupados por: %2$s</item>
+        <item quantity="many">%1$d cartões, agrupados por: %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">Manter %1$s</string>
+    <string name="duplicates_merge">Mesclar</string>
+    <string name="duplicates_keep_both">Manter os dois</string>
+    <string name="duplicates_merge_description">Mesclar os outros cartões em %1$s</string>
+    <string name="duplicates_keep_both_description">Manter todos os cartões deste grupo, sem alteração</string>
+    <string name="duplicates_comparison_row">%1$s: %2$s</string>
+    <string name="duplicates_missing_value">não definido</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">mesclado de</string>
+</resources>

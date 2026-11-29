@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_trend_title">Anwesenheitstrend</string>
+    <string name="roll_trend_latest">Letzte Sitzung: %1$d von %2$d</string>
+    <plurals name="roll_trend_up">
+        <item quantity="one">um %1$d Punkt über der Sitzung davor</item>
+        <item quantity="other">um %1$d Punkte über der Sitzung davor</item>
+    </plurals>
+    <plurals name="roll_trend_down">
+        <item quantity="one">um %1$d Punkt unter der Sitzung davor</item>
+        <item quantity="other">um %1$d Punkte unter der Sitzung davor</item>
+    </plurals>
+    <string name="roll_trend_level">gleichauf mit der Sitzung davor</string>
+    <string name="roll_trend_chart">Anwesenheit pro Sitzung, älteste zuerst, Prozent: %1$s</string>
+    <plurals name="roll_trend_student">
+        <item quantity="one">in der letzten Sitzung geantwortet</item>
+        <item quantity="other">in %1$d der letzten %2$d Sitzungen geantwortet</item>
+    </plurals>
+</resources>

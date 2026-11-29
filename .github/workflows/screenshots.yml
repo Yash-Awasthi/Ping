@@ -1,0 +1,44 @@
+name: screenshots
+
+# Robolectric's native graphics rasterise text with the host font stack, so a baseline recorded on
+# one OS does not match the same screen rendered on another. The gate runs on ubuntu-latest, so the
+# baselines are recorded there too: dispatch this, then commit the PNGs it leaves behind.
+on:
+  workflow_dispatch:
+
+env:
+  JAVA_VERSION: "25.0.4+101.0.LTS"
+  ANDROID_PLATFORM_ID: "android-37.2"
+  ANDROID_BUILD_TOOLS_ID: "36.0.0"
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - name: set up jdk ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v6.0.1
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - name: install the pinned android sdk packages
+        run: |
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          sdkmanager="$(ls "$sdk_root"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | head -1)"
+          test -n "$sdkmanager"
+          "$sdkmanager" --install "platforms;${ANDROID_PLATFORM_ID}" "build-tools;${ANDROID_BUILD_TOOLS_ID}"
+
+      - name: set up gradle
+        uses: gradle/actions/setup-gradle@v6.4.0
+
+      - name: record
+        run: ./gradlew recordRoborazziPlayDebug --no-daemon --configuration-cache
+
+      - name: upload baselines
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: screenshot-baselines
+          path: app/src/test/screenshots/*.png
+          retention-days: 14

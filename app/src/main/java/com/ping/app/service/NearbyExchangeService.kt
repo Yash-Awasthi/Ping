@@ -120,8 +120,7 @@ class NearbyExchangeService : Service() {
                     QuickLaunch.intent(this, QuickLaunch.SWAP),
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 ),
-            )
-            .build()
+            ).build()
 
     companion object {
         private const val NOTIF_ID = 42

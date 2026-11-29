@@ -5,4 +5,18 @@
     <string name="room_notes">नोट्स</string>
     <string name="room_note_paste">क्लिपबोर्ड से पेस्ट करें</string>
     <string name="room_note_unusable">क्लिपबोर्ड खाली है या नोट के लिए बहुत लंबा है।</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 अज्ञात</string>
+    <string name="room_sha_mismatch">चेकसम मेल नहीं खाता: फ़ाइल पूरी तरह नहीं पहुँची। इसे फिर से डाउनलोड करें।</string>
+    <string name="room_relay">रिले</string>
+    <string name="room_relay_leg">%1$s, %2$s से %3$s तक</string>
+    <string name="room_relay_percent">%1$d%%</string>
+    <string name="room_relay_progress">%1$d%% - %2$s/s - %3$s बाकी</string>
+    <string name="room_relay_done">हो गया</string>
+    <string name="room_relay_failed">विफल</string>
+    <plurals name="room_full_title">
+        <item quantity="one">कमरा भरा: %1$d अतिथि</item>
+        <item quantity="other">कमरा भरा: %1$d अतिथि</item>
+    </plurals>
+    <string name="room_full_body">कमरा अब और अतिथि नहीं लेता।</string>
 </resources>

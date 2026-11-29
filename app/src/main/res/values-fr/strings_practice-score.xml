@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_hold_no_pose">Amenez votre main dans la pose et tenez-la.</string>
+    <string name="practice_hold_changing">Passez dans la pose.</string>
+    <string name="practice_hold_filling">Tenez bon : %1$d%%</string>
+    <string name="practice_hold_held">Tenu.</string>
+    <string name="practice_score_title">Préparation des gestes</string>
+    <string name="practice_score_intro">Chaque geste affiche son dernier verdict, puis les réussites sur les tentatives.</string>
+    <string name="practice_score_empty">Aucune tentative notée pour l\'instant. Lancez un exercice pour noter un geste.</string>
+    <string name="practice_score_pass">RÉUSSI</string>
+    <string name="practice_score_fail">ÉCHOUÉ</string>
+    <string name="practice_score_not_tried">NON ESSAYÉ</string>
+    <string name="practice_score_counts">%1$d sur %2$d</string>
+    <plurals name="practice_score_row_talkback">
+        <item quantity="one">%1$s : %2$s. %3$d réussite sur %4$d tentatives.</item>
+        <item quantity="other">%1$s : %2$s. %3$d réussites sur %4$d tentatives.</item>
+        <item quantity="many">%1$s : %2$s. %3$d réussites sur %4$d tentatives.</item>
+    </plurals>
+    <string name="practice_score_ready">%1$s : %2$s. Prêt pour un vrai échange.</string>
+    <string name="practice_score_not_ready">%1$s : %2$s. Pas encore prêt pour un vrai échange.</string>
+    <string name="practice_score_untried">%1$s : %2$s. Lancez l\'exercice pour le noter.</string>
+    <string name="practice_score_no_target">Choisissez une cible d\'exercice pour vérifier si elle est prête pour un vrai échange.</string>
+</resources>

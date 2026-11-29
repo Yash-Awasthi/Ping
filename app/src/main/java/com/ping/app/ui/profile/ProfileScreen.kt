@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -67,6 +68,7 @@ fun ProfileScreen(
     val book by viewModel.identities.collectAsStateWithLifecycle()
     val activeIdentity = book?.active
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     // Shares the saved card, not unsaved edits, so the file matches what a swap sends.
@@ -282,7 +284,7 @@ fun ProfileScreen(
                         context.startActivity(
                             Intent.createChooser(
                                 send,
-                                context.getString(R.string.profile_export_diagnostics_chooser),
+                                resources.getString(R.string.profile_export_diagnostics_chooser),
                             ),
                         )
                     } catch (e: Exception) {

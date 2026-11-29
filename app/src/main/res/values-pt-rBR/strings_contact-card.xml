@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="contact_card_labels">Rótulos</string>
+    <string name="contact_label_work">Trabalho</string>
+    <string name="contact_label_personal">Pessoal</string>
+    <string name="contact_label_family">Família</string>
+    <string name="contact_card_fields">Campos personalizados</string>
+    <string name="contact_field_name_hint">Rótulo</string>
+    <string name="contact_field_value_hint">Valor</string>
+    <string name="action_add_field">Adicionar campo</string>
+    <string name="contact_field_remove">Remover campo</string>
+    <string name="contact_card_notes">Notas</string>
+    <string name="contact_note_hint">Escreva uma nota</string>
+    <string name="action_add_note">Adicionar nota</string>
+    <string name="contact_note_delete">Excluir nota</string>
+    <string name="contact_notes_empty">Nenhuma nota ainda.</string>
+    <string name="contact_note_added">%1$s adicionado</string>
+</resources>

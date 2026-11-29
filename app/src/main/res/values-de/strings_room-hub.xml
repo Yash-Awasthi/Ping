@@ -5,4 +5,18 @@
     <string name="room_notes">Notizen</string>
     <string name="room_note_paste">Zwischenablage einfügen</string>
     <string name="room_note_unusable">Die Zwischenablage ist leer oder zu lang für eine Notiz.</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 unbekannt</string>
+    <string name="room_sha_mismatch">Prüfsumme stimmt nicht: Die Datei kam nicht unbeschädigt an. Lade sie erneut herunter.</string>
+    <string name="room_relay">Weiterleitung</string>
+    <string name="room_relay_leg">%1$s von %2$s nach %3$s</string>
+    <string name="room_relay_percent">%1$d%%</string>
+    <string name="room_relay_progress">%1$d%% - %2$s/s - %3$s übrig</string>
+    <string name="room_relay_done">Fertig</string>
+    <string name="room_relay_failed">Fehlgeschlagen</string>
+    <plurals name="room_full_title">
+        <item quantity="one">Raum voll: %1$d Gast</item>
+        <item quantity="other">Raum voll: %1$d Gäste</item>
+    </plurals>
+    <string name="room_full_body">Der Raum nimmt keine weiteren Gäste auf.</string>
 </resources>

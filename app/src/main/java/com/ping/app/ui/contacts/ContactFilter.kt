@@ -82,7 +82,9 @@ internal fun swapTimeMatches(
         term == "week" || term == "this week" -> !date.isBefore(startOfWeek) && !date.isAfter(today)
         term == "month" || term == "this month" -> date.year == today.year && date.month == today.month
         term == "year" || term == "this year" -> date.year == today.year
-        ISO_MONTH.matches(term) -> parse { YearMonth.parse(term).let { it.year == date.year && it.month == date.month } }
+        ISO_MONTH.matches(
+            term,
+        ) -> parse { YearMonth.parse(term).let { it.year == date.year && it.month == date.month } }
         ISO_DAY.matches(term) -> parse { LocalDate.parse(term) == date }
         YEAR.matches(term) -> parse { term.toInt() == date.year }
         else -> false

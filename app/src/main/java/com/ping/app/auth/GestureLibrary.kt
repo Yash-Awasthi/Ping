@@ -62,5 +62,12 @@ object GestureLibrary {
         )
 
     /** Poses of [kind], or every pose when [kind] is null. */
-    fun browse(kind: PoseKind? = null): List<LibraryPose> = if (kind == null) poses else poses.filter { it.kind == kind }
+    fun browse(kind: PoseKind? = null): List<LibraryPose> =
+        if (kind ==
+            null
+        ) {
+            poses
+        } else {
+            poses.filter { it.kind == kind }
+        }
 }
