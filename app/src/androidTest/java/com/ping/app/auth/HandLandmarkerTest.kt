@@ -2,6 +2,7 @@ package com.ping.app.auth
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -11,6 +12,8 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -28,6 +31,16 @@ import org.junit.runner.RunWith
 class HandLandmarkerTest {
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    /**
+     * MediaPipe's prebuilt JNI links against `aligned_alloc`, which libc only exports from API 28,
+     * so on the play flavour's API 26 floor the library cannot load at all; production catches that
+     * and reports `ModelError` instead of crashing. Below 28 there is no pipeline to exercise.
+     */
+    @Before
+    fun needsAlignedAlloc() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
+    }
 
     private fun landmarker(mode: RunningMode): HandLandmarker {
         val builder =

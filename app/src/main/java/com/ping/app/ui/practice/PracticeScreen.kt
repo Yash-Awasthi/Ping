@@ -211,7 +211,7 @@ private fun ConfusionMatrixCard(
     names: Map<String, String>,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
+    val resources = LocalResources.current
     val accents = LocalPingAccents.current
     PingCard(modifier) {
         SectionLabel(stringResource(R.string.practice_confusion_title))
@@ -228,7 +228,7 @@ private fun ConfusionMatrixCard(
         val pairs = matrix.worstPairs(Int.MAX_VALUE)
 
         fun name(id: String): String =
-            names[id] ?: GestureLibrary.poses.firstOrNull { it.id == id }?.let { context.getString(it.name) } ?: id
+            names[id] ?: GestureLibrary.poses.firstOrNull { it.id == id }?.let { resources.getString(it.name) } ?: id
 
         val top = pairs.firstOrNull()
         if (top == null) {
@@ -406,7 +406,7 @@ fun PracticeScreen(
     val names =
         remember(attempts) {
             buildMap {
-                GestureLibrary.poses.forEach { put(it.id, context.getString(it.name)) }
+                GestureLibrary.poses.forEach { put(it.id, resources.getString(it.name)) }
                 attempts.forEach {
                     if (it.expectedLabel.isNotEmpty()) put(it.expected, it.expectedLabel)
                     if (it.actualLabel.isNotEmpty()) put(it.actual, it.actualLabel)

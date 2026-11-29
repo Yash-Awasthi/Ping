@@ -18,9 +18,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.ping.app.auth.GestureCamera
 import com.ping.app.model.Contact
 import com.ping.app.model.Profile
+import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.contacts.ContactsScreen
 import com.ping.app.ui.contacts.ContactsViewModel
-import com.ping.app.ui.components.LoadingState
 import com.ping.app.ui.exchange.ExchangeScreen
 import com.ping.app.ui.exchange.ExchangeViewModel
 import com.ping.app.ui.home.HomeScreen
@@ -83,13 +83,19 @@ class AccessibilityTreeTest {
     /** The name TalkBack would say for a node: its content description, else its text. */
     private fun spokenName(node: SemanticsNode): String {
         val description =
-            node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString(" ")
+            node.config
+                .getOrNull(SemanticsProperties.ContentDescription)
+                .orEmpty()
+                .joinToString(" ")
         if (description.isNotBlank()) return description
         return textOf(node)
     }
 
     private fun textOf(node: SemanticsNode): String =
-        node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString(" ") { it.text }
+        node.config
+            .getOrNull(SemanticsProperties.Text)
+            .orEmpty()
+            .joinToString(" ") { it.text }
 
     private fun controls(): List<SemanticsNode> = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes()
 
@@ -111,8 +117,12 @@ class AccessibilityTreeTest {
         )
 
         // An icon-only control has no text to size itself against, so it gets the 48 dp floor;
-        // every other control only has to clear the 24 dp AA floor.
-        controls.forEach { node ->
+        // every other control only has to clear the 24 dp AA floor. A control below the fold of a
+        // scrolling screen reports empty bounds: it is composed and named, but clipped, so there is
+        // no size to judge until the user scrolls to it.
+        val visible = controls.filter { !it.boundsInRoot.isEmpty }
+        assertTrue("$name has nothing on screen to measure", visible.isNotEmpty())
+        visible.forEach { node ->
             val bound = node.boundsInRoot
             val width = bound.right - bound.left
             val height = bound.bottom - bound.top
@@ -126,14 +136,14 @@ class AccessibilityTreeTest {
 
         // Traversal order is the semantics order; the eye reads top to bottom, then left to right.
         // Centre-y, not top: a 48 dp icon button beside a 40 dp text button sits 4 dp higher, which
-        // is alignment, not reading order.
-        val visual =
-            controls.sortedWith(compareBy({ it.boundsInRoot.center.y }, { it.boundsInRoot.left }))
+        // is alignment, not reading order. Only placed controls take part: an unplaced one has no
+        // position to sort by.
+        val visual = visible.sortedWith(compareBy({ it.boundsInRoot.center.y }, { it.boundsInRoot.left }))
         assertEquals(
             "$name is announced out of reading order: " +
-                "${visual.map { spokenName(it) }} vs ${controls.map { spokenName(it) }}",
+                "${visual.map { spokenName(it) }} vs ${visible.map { spokenName(it) }}",
             visual.map { spokenName(it) },
-            controls.map { spokenName(it) },
+            visible.map { spokenName(it) },
         )
 
         val progress =

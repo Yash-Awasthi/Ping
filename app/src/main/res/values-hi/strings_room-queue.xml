@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="room_queue_summary">
+        <item quantity="one">%2$d में से %1$d फ़ाइल, %3$d%%</item>
+        <item quantity="other">%2$d में से %1$d फ़ाइलें, %3$d%%</item>
+    </plurals>
+    <string name="room_queue_next">अगला: %1$s</string>
+    <string name="room_queue_counts">%1$d कतार में, %2$d प्राप्त हो रही, %3$d विफल, %4$d शुरू नहीं हुई</string>
+    <plurals name="room_queue_spoken">
+        <item quantity="one">%2$d में से %1$d फ़ाइल पूरी, %3$d प्रतिशत। %4$d कतार में, %5$d प्राप्त हो रही, %6$d विफल, %7$d शुरू नहीं हुई।</item>
+        <item quantity="other">%2$d में से %1$d फ़ाइलें पूरी, %3$d प्रतिशत। %4$d कतार में, %5$d प्राप्त हो रही, %6$d विफल, %7$d शुरू नहीं हुई।</item>
+    </plurals>
+    <string name="room_queue_spoken_next">अगली फ़ाइल %1$s है।</string>
+</resources>

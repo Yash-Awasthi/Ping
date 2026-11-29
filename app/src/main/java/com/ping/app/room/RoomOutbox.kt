@@ -3,21 +3,22 @@ package com.ping.app.room
 
 import com.ping.app.room.RoomProtocol.HOST_KEY
 import com.ping.app.room.RoomProtocol.RoomFile
+import kotlinx.coroutines.launch
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.io.SequenceInputStream
-import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
-/**
+/*
  * The outbound half of a room transfer: the host answering a request from its cache, from a
  * file this phone shared, or from a guest file it relays, and the bytes on their way out.
  *
  * The booking (which part is landing, who waits behind which leg) stays in [RoomTransfers];
  * this file only decides what leaves the phone and from where.
  */
+
 /** Host: get [globalId] from byte [offset] to [requester] (an endpoint id, or [HOST_KEY] for the host itself). */
 internal fun RoomTransfers.serve(
     requester: String,

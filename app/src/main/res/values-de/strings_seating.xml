@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="seating_import">Sitzplan importieren</string>
+    <string name="seating_title">Sitzplan</string>
+    <string name="seating_input_label">Raumaufteilung</string>
+    <string name="seating_hint">Gib 6x8 ein, Zeilen 6 Spalten 8, oder eine Zeile pro Reihe wie Vorne links|A1,A2</string>
+    <string name="seating_preview_ok" tools:ignore="PluralsCandidate">%1$d x %2$d, %3$d platziert</string>
+    <string name="seating_preview_desc">Sitzplanvorschau: %1$s</string>
+    <string name="seating_dialog_desc">Dialog zum Importieren des Sitzplans</string>
+    <string name="seating_problem_empty">Gib eine Aufteilung ein, um ihre Größe zu sehen</string>
+    <string name="seating_problem_bad_size">Verwende 6x8 oder Zeilen 6 Spalten 8</string>
+    <string name="seating_problem_zero">Zeilen und Spalten müssen mindestens 1 sein</string>
+    <string name="seating_problem_too_large">Höchstens 40 Zeilen und 40 Spalten</string>
+    <string name="seating_problem_bad_roll">%1$s ist keine Listennummer</string>
+    <string name="seating_problem_duplicate">%1$s steht an zwei Plätzen</string>
+    <string name="seating_active" tools:ignore="PluralsCandidate">Sitzplan: %1$d x %2$d, %3$d platziert</string>
+    <string name="seating_apply">Anwenden</string>
+    <string name="seating_clear">Plan löschen</string>
+</resources>

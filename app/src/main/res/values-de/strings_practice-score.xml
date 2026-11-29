@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_hold_no_pose">Bringe deine Hand in die Pose und halte sie.</string>
+    <string name="practice_hold_changing">Gehe in die Pose.</string>
+    <string name="practice_hold_filling">Ruhig halten: %1$d%%</string>
+    <string name="practice_hold_held">Ruhig gehalten.</string>
+    <string name="practice_score_title">Bereitschaft der Gesten</string>
+    <string name="practice_score_intro">Jede Geste zeigt ihr letztes Urteil, danach die bestandenen Versuche.</string>
+    <string name="practice_score_empty">Noch keine bewerteten Versuche. Starte eine Übung, um eine Geste zu bewerten.</string>
+    <string name="practice_score_pass">BESTANDEN</string>
+    <string name="practice_score_fail">NICHT BESTANDEN</string>
+    <string name="practice_score_not_tried">NICHT VERSUCHT</string>
+    <string name="practice_score_counts">%1$d von %2$d</string>
+    <plurals name="practice_score_row_talkback">
+        <item quantity="one">%1$s: %2$s. %3$d Treffer bei %4$d Versuchen.</item>
+        <item quantity="other">%1$s: %2$s. %3$d Treffer bei %4$d Versuchen.</item>
+    </plurals>
+    <string name="practice_score_ready">%1$s: %2$s. Bereit für einen echten Tausch.</string>
+    <string name="practice_score_not_ready">%1$s: %2$s. Noch nicht bereit für einen echten Tausch.</string>
+    <string name="practice_score_untried">%1$s: %2$s. Führe die Übung aus, um sie zu bewerten.</string>
+    <string name="practice_score_no_target">Wähle ein Übungsziel, um zu prüfen, ob es für einen echten Tausch bereit ist.</string>
+</resources>

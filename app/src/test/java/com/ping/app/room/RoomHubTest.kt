@@ -147,7 +147,9 @@ class RoomHubTest {
             guest.state.value.manifest.files
                 .isNotEmpty()
         }
-        val file = guest.state.value.manifest.files.single()
+        val file =
+            guest.state.value.manifest.files
+                .single()
         assertEquals(digest, file.sha256, "the owner's digest rides the listing")
 
         guest.download(file.id)
@@ -155,7 +157,9 @@ class RoomHubTest {
             guest.state.value.transfers[file.id]
                 ?.status == Transfer.Status.DONE
         }
-        val done = guest.state.value.transfers.getValue(file.id)
+        val done =
+            guest.state.value.transfers
+                .getValue(file.id)
         assertEquals(digest, done.sha256)
         assertFalse(done.mismatch)
     }
@@ -185,7 +189,9 @@ class RoomHubTest {
             guest.state.value.transfers[gid]
                 ?.status == Transfer.Status.FAILED
         }
-        val failed = guest.state.value.transfers.getValue(gid)
+        val failed =
+            guest.state.value.transfers
+                .getValue(gid)
         assertTrue(failed.mismatch)
         assertNull(failed.path, "a mismatch hands out no path")
     }

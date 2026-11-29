@@ -148,8 +148,10 @@ android {
         // clean instead of growing a baseline nobody reads.
         warningsAsErrors = true
         // Both only say a newer library exists. Upgrades are deliberate work items (M1.1 in
-        // plan.md), pinned in libs.versions.toml with the reason and the exit condition.
-        disable += listOf("GradleDependency", "NewerVersionAvailable")
+        // plan.md), pinned in libs.versions.toml with the reason and the exit condition. The tool
+        // versions are pinned the same way, and dependency verification has to learn every new
+        // artifact before a bump can build, so a "newer version exists" note is not actionable here.
+        disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
         // Dead strings and drawables have no other guard: the build would happily ship them. Enabled
         // explicitly so a future `disable` edit cannot take the check away without saying so.
         enable += listOf("UnusedResources")
@@ -458,7 +460,8 @@ val verifyCoverage =
     }
 
 // Screenshot baselines live in the source tree so a layout change is reviewed as a diff of two
-// PNGs. Record with `./gradlew recordRoborazziPlayDebug`; CI runs `verifyRoborazziPlayDebug`.
+// PNGs. Record with the `screenshots` workflow, which runs on the same image that verifies them;
+// a local record renders text with this host's fonts and will not match.
 roborazzi {
     outputDir.set(file("src/test/screenshots"))
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="identity_add">Karte hinzufügen</string>
+    <string name="identity_add_title">Neue Karte</string>
+    <string name="identity_rename">Umbenennen</string>
+    <string name="identity_rename_title">Karte umbenennen</string>
+    <string name="identity_delete">Löschen</string>
+    <string name="identity_delete_title">Diese Karte löschen?</string>
+    <string name="identity_delete_message">Die Karte wird von diesem Telefon entfernt. Deine anderen Karten bleiben.</string>
+    <string name="identity_empty_card">Diese Karte ist leer. Fülle sie aus und speichere sie, bevor du damit tauschst.</string>
+    <string name="identity_label_hint">Beschriftung, zum Beispiel privat oder Arbeit</string>
+    <string name="identity_unnamed">Karte %1$d</string>
+</resources>

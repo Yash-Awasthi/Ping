@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="seating_import">बैठक व्यवस्था आयात करें</string>
+    <string name="seating_title">बैठक योजना</string>
+    <string name="seating_input_label">कक्ष लेआउट</string>
+    <string name="seating_hint">6x8 लिखें, पंक्तियाँ 6 स्तंभ 8, या हर पंक्ति में एक पंक्ति जैसे आगे बाएँ|A1,A2</string>
+    <string name="seating_preview_ok" tools:ignore="PluralsCandidate">%1$d x %2$d, %3$d रखे गए</string>
+    <string name="seating_preview_desc">बैठक पूर्वावलोकन: %1$s</string>
+    <string name="seating_dialog_desc">बैठक योजना आयात संवाद</string>
+    <string name="seating_problem_empty">आकार देखने के लिए लेआउट लिखें</string>
+    <string name="seating_problem_bad_size">6x8 या पंक्तियाँ 6 स्तंभ 8 का उपयोग करें</string>
+    <string name="seating_problem_zero">पंक्तियाँ और स्तंभ कम से कम 1 होने चाहिए</string>
+    <string name="seating_problem_too_large">अधिकतम 40 पंक्तियाँ और 40 स्तंभ</string>
+    <string name="seating_problem_bad_roll">%1$s कोई क्रमांक नहीं है</string>
+    <string name="seating_problem_duplicate">%1$s दो सीटों में दिखता है</string>
+    <string name="seating_active" tools:ignore="PluralsCandidate">बैठक: %1$d x %2$d, %3$d रखे गए</string>
+    <string name="seating_apply">लागू करें</string>
+    <string name="seating_clear">योजना साफ़ करें</string>
+</resources>

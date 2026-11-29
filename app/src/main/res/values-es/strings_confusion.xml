@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="practice_confusion_title">Qué gestos confundes</string>
+    <string name="practice_confusion_empty">Empieza un ejercicio abajo; la matriz se rellena a medida que se registran los intentos.</string>
+    <string name="practice_confusion_top">%1$s se parece a %2$s: %3$d de %4$d</string>
+    <string name="practice_confusion_none">Aún no hay confusiones.</string>
+    <string name="practice_confusion_columns">Columnas: %1$s</string>
+    <string name="practice_confusion_legend">Las filas son el gesto que querías; las columnas son lo que vio Ping. Los números de la diagonal son correctos; los números ámbar son confusiones repetidas.</string>
+    <string name="practice_confusion_row" tools:ignore="PluralsCandidate">%1$s: %2$d de %3$d correctos. Se confunde sobre todo con %4$s, %5$d veces.</string>
+    <string name="practice_confusion_row_clear" tools:ignore="PluralsCandidate">%1$s: %2$d de %3$d correctos. No se registró ninguna confusión.</string>
+    <string name="practice_drill_title">Ejercicio de práctica</string>
+    <string name="practice_drill_intro">Elige un gesto, empieza el ejercicio y mantén una pose hasta que Ping la reconozca. Cada reconocimiento es un intento.</string>
+    <string name="practice_drill_pick">Elige un gesto para practicar.</string>
+    <string name="practice_drill_target">Objetivo: %1$s</string>
+    <string name="practice_drill_count">Intentos en este ejercicio: %1$d</string>
+    <string name="practice_drill_start">Empezar ejercicio</string>
+    <string name="practice_drill_stop">Detener ejercicio</string>
+    <string name="practice_drill_next">Siguiente gesto</string>
+    <string name="practice_drill_hint">Un gesto guardado se supera cuando la pose reconocida es uno de sus pasos. Una pose integrada no tiene código guardado, así que el primer reconocimiento tras el inicio fija la referencia.</string>
+</resources>

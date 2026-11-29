@@ -286,15 +286,17 @@ private fun ColumnScope.SetupPane(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     trend.changePoints?.let { change ->
+                        val points = kotlin.math.abs(change)
                         Text(
-                            stringResource(
-                                when {
-                                    change > 0 -> R.string.roll_trend_up
-                                    change < 0 -> R.string.roll_trend_down
-                                    else -> R.string.roll_trend_level
-                                },
-                                kotlin.math.abs(change),
-                            ),
+                            if (points == 0) {
+                                stringResource(R.string.roll_trend_level)
+                            } else {
+                                pluralStringResource(
+                                    if (change > 0) R.plurals.roll_trend_up else R.plurals.roll_trend_down,
+                                    points,
+                                    points,
+                                )
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color =
                                 when {

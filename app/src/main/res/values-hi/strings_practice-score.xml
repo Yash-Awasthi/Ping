@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="practice_hold_no_pose">अपना हाथ मुद्रा में लाएँ और रोकें।</string>
+    <string name="practice_hold_changing">मुद्रा में आएँ।</string>
+    <string name="practice_hold_filling">स्थिर रखें: %1$d%%</string>
+    <string name="practice_hold_held">स्थिर रखा।</string>
+    <string name="practice_score_title">इशारों की तैयारी</string>
+    <string name="practice_score_intro">हर इशारा अपना नवीनतम परिणाम दिखाता है, फिर प्रयासों में से पास हुए।</string>
+    <string name="practice_score_empty">अभी कोई अंकित प्रयास नहीं। किसी इशारे को अंकित करने के लिए अभ्यास शुरू करें।</string>
+    <string name="practice_score_pass">पास</string>
+    <string name="practice_score_fail">फेल</string>
+    <string name="practice_score_not_tried">आज़माया नहीं</string>
+    <string name="practice_score_counts">%2$d में से %1$d</string>
+    <plurals name="practice_score_row_talkback">
+        <item quantity="one">%1$s: %2$s. %4$d प्रयासों में %3$d पास।</item>
+        <item quantity="other">%1$s: %2$s. %4$d प्रयासों में %3$d पास।</item>
+    </plurals>
+    <string name="practice_score_ready">%1$s: %2$s. असली अदला-बदली के लिए तैयार।</string>
+    <string name="practice_score_not_ready">%1$s: %2$s. अभी असली अदला-बदली के लिए तैयार नहीं।</string>
+    <string name="practice_score_untried">%1$s: %2$s. अंकित करने के लिए अभ्यास चलाएँ।</string>
+    <string name="practice_score_no_target">यह जाँचने के लिए कि कोई अभ्यास लक्ष्य असली अदला-बदली के लिए तैयार है या नहीं, उसे चुनें।</string>
+</resources>

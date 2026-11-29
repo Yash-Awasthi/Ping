@@ -4,14 +4,20 @@ package com.ping.app.capture
 import java.util.Locale
 
 /** One attempt: the pose the person meant and the pose Ping read. Both are pose ids. */
-data class RecognitionTrial(val expected: String, val recognised: String)
+data class RecognitionTrial(
+    val expected: String,
+    val recognised: String,
+)
 
 /**
  * A rate kept as its count and denominator. [toString] shows the exact fraction next to a
  * two-decimal percentage, so rounding never hides a count; zero trials render as "no data",
  * never as 0%.
  */
-data class Rate(val count: Int, val trials: Int) {
+data class Rate(
+    val count: Int,
+    val trials: Int,
+) {
     val hasData: Boolean get() = trials > 0
 
     val value: Double get() = if (trials == 0) 0.0 else count.toDouble() / trials

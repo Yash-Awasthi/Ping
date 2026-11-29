@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="practice_confusion_title">Welche Gesten du verwechselst</string>
+    <string name="practice_confusion_empty">Starte unten eine Übung; die Matrix füllt sich, während Versuche aufgezeichnet werden.</string>
+    <string name="practice_confusion_top">%1$s sieht aus wie %2$s: %3$d von %4$d</string>
+    <string name="practice_confusion_none">Noch keine Verwechslungen.</string>
+    <string name="practice_confusion_columns">Spalten: %1$s</string>
+    <string name="practice_confusion_legend">Zeilen sind die Geste, die du gemeint hast; Spalten sind das, was Ping gesehen hat. Die Zahlen auf der Diagonale sind richtig; bernsteinfarbene Zahlen sind wiederholte Verwechslungen.</string>
+    <string name="practice_confusion_row" tools:ignore="PluralsCandidate">%1$s: %2$d von %3$d richtig. Am häufigsten mit %4$s verwechselt, %5$d Mal.</string>
+    <string name="practice_confusion_row_clear" tools:ignore="PluralsCandidate">%1$s: %2$d von %3$d richtig. Keine Verwechslung aufgezeichnet.</string>
+    <string name="practice_drill_title">Übungsrunde</string>
+    <string name="practice_drill_intro">Wähle eine Geste, starte die Übung und halte dann eine Pose, bis Ping sie erkennt. Jede Erkennung ist ein Versuch.</string>
+    <string name="practice_drill_pick">Wähle eine Geste zum Üben.</string>
+    <string name="practice_drill_target">Ziel: %1$s</string>
+    <string name="practice_drill_count">Versuche in dieser Übung: %1$d</string>
+    <string name="practice_drill_start">Übung starten</string>
+    <string name="practice_drill_stop">Übung beenden</string>
+    <string name="practice_drill_next">Nächste Geste</string>
+    <string name="practice_drill_hint">Eine gespeicherte Geste gilt als bestanden, wenn die erkannte Pose einer ihrer Schritte ist. Eine eingebaute Pose hat keinen gespeicherten Code, daher legt die erste Erkennung nach dem Start die Referenz fest.</string>
+</resources>

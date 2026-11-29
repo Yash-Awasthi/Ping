@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_fist">Punho</string>
+    <string name="pose_open_palm">Palma aberta, dedos juntos</string>
+    <string name="pose_spread">Mão aberta, dedos separados</string>
+    <string name="pose_vulcan">Saudação vulcana</string>
+    <string name="pose_back">Dorso da mão</string>
+    <string name="pose_push_right">Empurrar para a direita</string>
+    <string name="pose_push_left">Empurrar para a esquerda</string>
+    <string name="pose_out_right">Mão estendida para a direita</string>
+    <string name="pose_out_left">Mão estendida para a esquerda</string>
+    <string name="pose_palm_down">Palma para baixo</string>
+    <string name="pose_point_up">Um dedo para cima</string>
+    <string name="pose_point_down">Um dedo para baixo</string>
+    <string name="pose_point_left">Um dedo para a esquerda</string>
+    <string name="pose_point_right">Um dedo para a direita</string>
+    <string name="pose_peace">Paz</string>
+    <string name="pose_crossed">Dedos cruzados</string>
+    <string name="pose_rock_on">Rock on</string>
+    <string name="pose_love_you">Love you</string>
+    <string name="pose_call_me">Me liga</string>
+    <string name="pose_thumbs_up">Joinha para cima</string>
+    <string name="pose_thumbs_down">Joinha para baixo</string>
+    <string name="pose_finger_gun">Polegar e indicador estendidos</string>
+    <string name="pose_ok">Pinça OK</string>
+    <string name="pose_pinch">Pinça</string>
+    <string name="pose_pinched_fingers">Dedos pinçados</string>
+    <string name="pose_three">Três dedos</string>
+    <string name="pose_four">Quatro dedos</string>
+    <string name="pose_fist_down">Punho para baixo</string>
+    <string name="pose_fist_side">Punho para o lado</string>
+    <string name="pose_wave">Aceno com a mão</string>
+    <string name="pose_circle_cw">Círculo no sentido horário</string>
+    <string name="pose_circle_ccw">Círculo no sentido anti-horário</string>
+    <string name="pose_swipe_left">Deslizar para a esquerda</string>
+    <string name="pose_swipe_right">Deslizar para a direita</string>
+    <string name="pose_swipe_up">Deslizar para cima</string>
+    <string name="pose_swipe_down">Deslizar para baixo</string>
+    <string name="pose_clap">Duas mãos batem palma</string>
+    <string name="pose_pray">Duas mãos juntas</string>
+    <string name="pose_handshake">Aperto de mão</string>
+    <string name="pose_heart">Mãos em forma de coração</string>
+    <string name="pose_filter_all">Todos</string>
+    <string name="pose_filter_one_hand">Uma mão</string>
+    <string name="pose_filter_two_hand">Duas mãos</string>
+    <string name="pose_filter_motion">Movimento</string>
+</resources>

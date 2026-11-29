@@ -37,9 +37,10 @@ import java.util.concurrent.atomic.AtomicReference
  * Callbacks run on the main thread, like Nearby's. Both sides see [onConnectionInitiated]
  * and must accept before [onConnected]; a rejected or failed connection surfaces as
  * [onDisconnected], and local [disconnect] / [stopAllEndpoints] stay silent.
+ *
+ * ObsoleteSdkInt: the play flavour still runs on API 26, where this annotation is load-bearing;
+ * the foss flavour sets minSdk 29, so lint sees it as obsolete there. One class, two floors.
  */
-// ObsoleteSdkInt: the play flavour still runs on API 26, where this annotation is load-bearing;
-// the foss flavour sets minSdk 29, so lint sees it as obsolete there. One class, two floors.
 @SuppressLint("MissingPermission", "ObsoleteSdkInt")
 @RequiresApi(Build.VERSION_CODES.Q)
 class BleL2capTransport(

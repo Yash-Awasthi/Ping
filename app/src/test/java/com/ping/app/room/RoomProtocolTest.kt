@@ -301,7 +301,15 @@ class RoomProtocolTest {
 
         val metas = RoomProtocol.PageSet<FileMeta>()
         val up = RoomProtocol.metaPages(listOf(FileMeta("f1", "a.txt", 3, "", hex)), 1)
-        assertEquals(hex, up.mapNotNull { metas.add(RoomProtocol.decodeMetaPage(it)!!) }.single().files.single().sha256)
+        assertEquals(
+            hex,
+            up
+                .mapNotNull { metas.add(RoomProtocol.decodeMetaPage(it)!!) }
+                .single()
+                .files
+                .single()
+                .sha256,
+        )
     }
 
     @Test

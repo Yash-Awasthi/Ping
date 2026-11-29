@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pose_fist">मुट्ठी</string>
+    <string name="pose_open_palm">खुली हथेली, उँगलियाँ सटी हुई</string>
+    <string name="pose_spread">खुला हाथ, उँगलियाँ फैली</string>
+    <string name="pose_vulcan">वल्कन अभिवादन</string>
+    <string name="pose_back">हाथ का पिछला भाग</string>
+    <string name="pose_push_right">दाईं ओर धकेलें</string>
+    <string name="pose_push_left">बाईं ओर धकेलें</string>
+    <string name="pose_out_right">हाथ दाईं ओर फैलाएँ</string>
+    <string name="pose_out_left">हाथ बाईं ओर फैलाएँ</string>
+    <string name="pose_palm_down">हथेली नीचे</string>
+    <string name="pose_point_up">एक उँगली ऊपर</string>
+    <string name="pose_point_down">एक उँगली नीचे</string>
+    <string name="pose_point_left">एक उँगली बाईं ओर</string>
+    <string name="pose_point_right">एक उँगली दाईं ओर</string>
+    <string name="pose_peace">शांति</string>
+    <string name="pose_crossed">उँगलियाँ क्रॉस</string>
+    <string name="pose_rock_on">रॉक ऑन</string>
+    <string name="pose_love_you">लव यू</string>
+    <string name="pose_call_me">कॉल मी</string>
+    <string name="pose_thumbs_up">अंगूठा ऊपर</string>
+    <string name="pose_thumbs_down">अंगूठा नीचे</string>
+    <string name="pose_finger_gun">अंगूठा और तर्जनी बाहर</string>
+    <string name="pose_ok">ओके पिंच</string>
+    <string name="pose_pinch">पिंच</string>
+    <string name="pose_pinched_fingers">पिंच की हुई उँगलियाँ</string>
+    <string name="pose_three">तीन उँगलियाँ</string>
+    <string name="pose_four">चार उँगलियाँ</string>
+    <string name="pose_fist_down">मुट्ठी नीचे की ओर</string>
+    <string name="pose_fist_side">मुट्ठी बगल की ओर</string>
+    <string name="pose_wave">हाथ हिलाना</string>
+    <string name="pose_circle_cw">घड़ी की दिशा में गोला</string>
+    <string name="pose_circle_ccw">घड़ी की उलटी दिशा में गोला</string>
+    <string name="pose_swipe_left">बाईं ओर स्वाइप</string>
+    <string name="pose_swipe_right">दाईं ओर स्वाइप</string>
+    <string name="pose_swipe_up">ऊपर स्वाइप</string>
+    <string name="pose_swipe_down">नीचे स्वाइप</string>
+    <string name="pose_clap">दोनों हाथों से ताली</string>
+    <string name="pose_pray">दोनों हाथ जोड़ें</string>
+    <string name="pose_handshake">हाथ मिलाना</string>
+    <string name="pose_heart">दिल के आकार के हाथ</string>
+    <string name="pose_filter_all">सभी</string>
+    <string name="pose_filter_one_hand">एक हाथ</string>
+    <string name="pose_filter_two_hand">दो हाथ</string>
+    <string name="pose_filter_motion">गति</string>
+</resources>

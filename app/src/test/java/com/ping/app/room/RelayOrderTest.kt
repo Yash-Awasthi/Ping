@@ -5,7 +5,6 @@ import com.ping.app.data.ProfileRepository
 import com.ping.app.data.local.ProfileDao
 import com.ping.app.model.Profile
 import com.ping.app.room.RoomProtocol.FileMeta
-import com.ping.app.service.NearbyTransport
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.jupiter.api.AfterEach
@@ -92,8 +91,16 @@ class RelayOrderTest {
         host: RoomHub,
         guest: RoomHub,
     ) {
-        await("guest knocks") { host.state.value.pending.isNotEmpty() }
-        host.decide(host.state.value.pending.single().endpointId, true)
+        await("guest knocks") {
+            host.state.value.pending
+                .isNotEmpty()
+        }
+        host.decide(
+            host.state.value.pending
+                .single()
+                .endpointId,
+            true,
+        )
         await("guest in room") { guest.state.value.phase == RoomPhase.IN_ROOM }
     }
 
@@ -118,22 +125,39 @@ class RelayOrderTest {
         admitted(host, bob)
         bob.share("bob.bin", "bob".toByteArray())
         await("bob listed at the host") {
-            host.state.value.manifest.files.any { it.ownerKey == "b" }
+            host.state.value.manifest.files
+                .any { it.ownerKey == "b" }
         }
         cy.join("R01A")
         admitted(host, cy)
         cy.share("cy.bin", Random(2).nextBytes(4_096))
         await("every file listed at bob") { bob.state.value.manifest.files.size == 3 }
 
-        val adaGid = bob.state.value.manifest.files.single { it.name == "ada.bin" }.id
-        val cyGid = bob.state.value.manifest.files.single { it.name == "cy.bin" }.id
+        val adaGid =
+            bob.state.value.manifest.files
+                .single { it.name == "ada.bin" }
+                .id
+        val cyGid =
+            bob.state.value.manifest.files
+                .single { it.name == "cy.bin" }
+                .id
         bob.download(adaGid)
-        await("ada relayed") { bob.state.value.transfers[adaGid]?.status == Transfer.Status.DONE }
+        await("ada relayed") {
+            bob.state.value.transfers[adaGid]
+                ?.status == Transfer.Status.DONE
+        }
         bob.download(cyGid)
-        await("cy relayed") { bob.state.value.transfers[cyGid]?.status == Transfer.Status.DONE }
+        await("cy relayed") {
+            bob.state.value.transfers[cyGid]
+                ?.status == Transfer.Status.DONE
+        }
 
-        val first = host.state.value.transfers.getValue(adaGid)
-        val second = host.state.value.transfers.getValue(cyGid)
+        val first =
+            host.state.value.transfers
+                .getValue(adaGid)
+        val second =
+            host.state.value.transfers
+                .getValue(cyGid)
         assertEquals(1, first.relayOrder, "the first file pushed is the first leg")
         assertEquals(2, second.relayOrder, "the next one waits behind it")
     }
@@ -151,15 +175,27 @@ class RelayOrderTest {
         admitted(host, bob)
         bob.share("bob.bin", "bob".toByteArray())
         await("bob listed at the host") {
-            host.state.value.manifest.files.any { it.ownerKey == "b" }
+            host.state.value.manifest.files
+                .any { it.ownerKey == "b" }
         }
-        await("ada listed at bob") { bob.state.value.manifest.files.any { it.name == "ada.bin" } }
+        await("ada listed at bob") {
+            bob.state.value.manifest.files
+                .any { it.name == "ada.bin" }
+        }
 
-        val gid = bob.state.value.manifest.files.single { it.name == "ada.bin" }.id
+        val gid =
+            bob.state.value.manifest.files
+                .single { it.name == "ada.bin" }
+                .id
         bob.download(gid)
-        await("relayed") { bob.state.value.transfers[gid]?.status == Transfer.Status.DONE }
+        await("relayed") {
+            bob.state.value.transfers[gid]
+                ?.status == Transfer.Status.DONE
+        }
 
-        val leg = host.state.value.transfers.getValue(gid)
+        val leg =
+            host.state.value.transfers
+                .getValue(gid)
         assertEquals("Ada", leg.relayFrom)
         assertEquals("Bob", leg.relayTo)
         assertEquals(1, leg.relayOrder)
@@ -178,8 +214,14 @@ class RelayOrderTest {
         ada.addShared(FileMeta("", "ada.bin", data.size.toLong())) { RelayHalf(data, gate) }
         bob.join("R03A")
         admitted(host, bob)
-        await("ada listed at bob") { bob.state.value.manifest.files.any { it.name == "ada.bin" } }
-        val gid = bob.state.value.manifest.files.single { it.name == "ada.bin" }.id
+        await("ada listed at bob") {
+            bob.state.value.manifest.files
+                .any { it.name == "ada.bin" }
+        }
+        val gid =
+            bob.state.value.manifest.files
+                .single { it.name == "ada.bin" }
+                .id
 
         try {
             bob.download(gid)
@@ -189,15 +231,22 @@ class RelayOrderTest {
                     it.status == Transfer.Status.RECEIVING && it.bytes > 0 && it.bytes < it.total
                 } == true
             }
-            val mid = host.state.value.transfers.getValue(gid)
+            val mid =
+                host.state.value.transfers
+                    .getValue(gid)
             assertEquals(data.size.toLong(), mid.total)
             assertTrue(mid.startedAt > 0, "the leg stamps when its bytes started moving")
             assertTrue(mid.bytes >= data.size / 4L, "progress is reported before the file ends")
         } finally {
             gate.countDown()
         }
-        await("leg done") { host.state.value.transfers[gid]?.status == Transfer.Status.DONE }
-        val done = host.state.value.transfers.getValue(gid)
+        await("leg done") {
+            host.state.value.transfers[gid]
+                ?.status == Transfer.Status.DONE
+        }
+        val done =
+            host.state.value.transfers
+                .getValue(gid)
         assertEquals(data.size.toLong(), done.bytes)
         assertEquals(1, done.relayOrder)
     }

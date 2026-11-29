@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_review_title">Doublons possibles</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d ensemble de fiches peut être la même personne. Rien n\'est fusionné tant que vous n\'avez pas choisi.</item>
+        <item quantity="other">%1$d ensembles de fiches peuvent être la même personne. Rien n\'est fusionné tant que vous n\'avez pas choisi.</item>
+        <item quantity="many">%1$d ensembles de fiches peuvent être la même personne. Rien n\'est fusionné tant que vous n\'avez pas choisi.</item>
+    </plurals>
+    <string name="duplicates_empty">Rien à vérifier.</string>
+    <string name="duplicates_close">Fermer la vérification des doublons</string>
+    <string name="duplicates_reason_phone">Même numéro de téléphone</string>
+    <string name="duplicates_reason_email">Même adresse e-mail</string>
+    <string name="duplicates_reason_name">Même nom et un autre détail commun</string>
+    <string name="duplicates_reason_social">Même identifiant social</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d fiche, regroupée pour : %2$s</item>
+        <item quantity="other">%1$d fiches, regroupées pour : %2$s</item>
+        <item quantity="many">%1$d fiches, regroupées pour : %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">Garder %1$s</string>
+    <string name="duplicates_merge">Fusionner</string>
+    <string name="duplicates_keep_both">Garder les deux</string>
+    <string name="duplicates_merge_description">Fusionner les autres fiches dans %1$s</string>
+    <string name="duplicates_keep_both_description">Garder toutes les fiches de ce groupe, sans changement</string>
+    <string name="duplicates_comparison_row">%1$s : %2$s</string>
+    <string name="duplicates_missing_value">non renseigné</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">fusionnée depuis</string>
+</resources>

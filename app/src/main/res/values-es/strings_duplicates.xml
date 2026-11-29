@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="duplicates_review_title">Posibles duplicados</string>
+    <plurals name="duplicates_review_subtitle">
+        <item quantity="one">%1$d conjunto de tarjetas podría ser la misma persona. No se fusiona nada hasta que elijas.</item>
+        <item quantity="other">%1$d conjuntos de tarjetas podrían ser la misma persona. No se fusiona nada hasta que elijas.</item>
+        <item quantity="many">%1$d conjuntos de tarjetas podrían ser la misma persona. No se fusiona nada hasta que elijas.</item>
+    </plurals>
+    <string name="duplicates_empty">Nada que revisar.</string>
+    <string name="duplicates_close">Cerrar la revisión de duplicados</string>
+    <string name="duplicates_reason_phone">Mismo número de teléfono</string>
+    <string name="duplicates_reason_email">Mismo correo electrónico</string>
+    <string name="duplicates_reason_name">Mismo nombre y otro dato en común</string>
+    <string name="duplicates_reason_social">Mismo usuario de red social</string>
+    <plurals name="duplicates_group_description">
+        <item quantity="one">%1$d tarjeta, agrupada por: %2$s</item>
+        <item quantity="other">%1$d tarjetas, agrupadas por: %2$s</item>
+        <item quantity="many">%1$d tarjetas, agrupadas por: %2$s</item>
+    </plurals>
+    <string name="duplicates_choose_survivor">Conservar %1$s</string>
+    <string name="duplicates_merge">Fusionar</string>
+    <string name="duplicates_keep_both">Conservar ambas</string>
+    <string name="duplicates_merge_description">Fusionar las otras tarjetas con %1$s</string>
+    <string name="duplicates_keep_both_description">Conservar todas las tarjetas de este grupo sin cambios</string>
+    <string name="duplicates_comparison_row">%1$s: %2$s</string>
+    <string name="duplicates_missing_value">sin definir</string>
+    <string name="duplicates_value_separator"> | </string>
+    <string name="duplicates_merged_from">fusionada desde</string>
+</resources>

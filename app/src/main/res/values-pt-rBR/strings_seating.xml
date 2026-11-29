@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="seating_import">Importar lugares</string>
+    <string name="seating_title">Plano de assentos</string>
+    <string name="seating_input_label">Layout da sala</string>
+    <string name="seating_hint">Digite 6x8, linhas 6 colunas 8, ou uma linha por linha como Frente esquerda|A1,A2</string>
+    <string name="seating_preview_ok" tools:ignore="PluralsCandidate">%1$d x %2$d, %3$d posicionados</string>
+    <string name="seating_preview_desc">Prévia dos assentos: %1$s</string>
+    <string name="seating_dialog_desc">Diálogo de importação do plano de assentos</string>
+    <string name="seating_problem_empty">Digite um layout para ver o tamanho</string>
+    <string name="seating_problem_bad_size">Use 6x8 ou linhas 6 colunas 8</string>
+    <string name="seating_problem_zero">Linhas e colunas devem ser pelo menos 1</string>
+    <string name="seating_problem_too_large">No máximo 40 linhas e 40 colunas</string>
+    <string name="seating_problem_bad_roll">%1$s não é um número de chamada</string>
+    <string name="seating_problem_duplicate">%1$s aparece em dois assentos</string>
+    <string name="seating_active" tools:ignore="PluralsCandidate">Assentos: %1$d x %2$d, %3$d posicionados</string>
+    <string name="seating_apply">Aplicar</string>
+    <string name="seating_clear">Limpar plano</string>
+</resources>

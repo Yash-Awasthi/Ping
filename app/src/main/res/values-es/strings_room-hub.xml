@@ -5,4 +5,19 @@
     <string name="room_notes">Notas</string>
     <string name="room_note_paste">Pegar portapapeles</string>
     <string name="room_note_unusable">El portapapeles está vacío o es demasiado largo para una nota.</string>
+    <string name="room_file_sha">SHA-256 %1$s</string>
+    <string name="room_file_sha_unknown">SHA-256 desconocido</string>
+    <string name="room_sha_mismatch">La suma de comprobación no coincide: el archivo no llegó intacto. Descárgalo de nuevo.</string>
+    <string name="room_relay">Retransmisión</string>
+    <string name="room_relay_leg">%1$s de %2$s a %3$s</string>
+    <string name="room_relay_percent">%1$d%%</string>
+    <string name="room_relay_progress">%1$d%% - %2$s/s - quedan %3$s</string>
+    <string name="room_relay_done">Hecho</string>
+    <string name="room_relay_failed">Fallido</string>
+    <plurals name="room_full_title">
+        <item quantity="one">Sala llena: %1$d invitado</item>
+        <item quantity="other">Sala llena: %1$d invitados</item>
+        <item quantity="many">Sala llena: %1$d invitados</item>
+    </plurals>
+    <string name="room_full_body">La sala no admite más invitados.</string>
 </resources>

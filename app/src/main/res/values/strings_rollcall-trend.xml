@@ -3,9 +3,18 @@
     <!-- Attendance trend: one bar per session, oldest on the left. -->
     <string name="roll_trend_title">Attendance trend</string>
     <string name="roll_trend_latest">Last session: %1$d of %2$d</string>
-    <string name="roll_trend_up">up %1$d points on the session before</string>
-    <string name="roll_trend_down">down %1$d points on the session before</string>
+    <plurals name="roll_trend_up">
+        <item quantity="one">up %1$d point on the session before</item>
+        <item quantity="other">up %1$d points on the session before</item>
+    </plurals>
+    <plurals name="roll_trend_down">
+        <item quantity="one">down %1$d point on the session before</item>
+        <item quantity="other">down %1$d points on the session before</item>
+    </plurals>
     <string name="roll_trend_level">level with the session before</string>
     <string name="roll_trend_chart">Attendance by session, oldest first, percent: %1$s</string>
-    <string name="roll_trend_student">answered %1$d of the last %2$d sessions</string>
+    <plurals name="roll_trend_student">
+        <item quantity="one">answered %1$d of the last session</item>
+        <item quantity="other">answered %1$d of the last %2$d sessions</item>
+    </plurals>
 </resources>

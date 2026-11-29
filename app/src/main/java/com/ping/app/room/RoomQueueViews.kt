@@ -9,6 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -32,7 +33,7 @@ fun RoomQueueSummary(
     if (files.size <= 1) return
     val queue = RoomQueue.of(files, state.transfers)
     val percent = queue.percent
-    val summary = stringResource(R.string.room_queue_summary, queue.done, queue.total, percent)
+    val summary = pluralStringResource(R.plurals.room_queue_summary, queue.total, queue.done, queue.total, percent)
     val nextName = queue.next?.let { queueName(it) }
     val counts =
         stringResource(
@@ -43,8 +44,9 @@ fun RoomQueueSummary(
             queue.notStarted,
         )
     val spokenBase =
-        stringResource(
-            R.string.room_queue_spoken,
+        pluralStringResource(
+            R.plurals.room_queue_spoken,
+            queue.total,
             queue.done,
             queue.total,
             percent,

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="roll_trend_title">उपस्थिति रुझान</string>
+    <string name="roll_trend_latest">पिछला सत्र: %2$d में से %1$d</string>
+    <plurals name="roll_trend_up">
+        <item quantity="one">पिछले सत्र से %1$d अंक ऊपर</item>
+        <item quantity="other">पिछले सत्र से %1$d अंक ऊपर</item>
+    </plurals>
+    <plurals name="roll_trend_down">
+        <item quantity="one">पिछले सत्र से %1$d अंक नीचे</item>
+        <item quantity="other">पिछले सत्र से %1$d अंक नीचे</item>
+    </plurals>
+    <string name="roll_trend_level">पिछले सत्र के बराबर</string>
+    <string name="roll_trend_chart">सत्र के अनुसार उपस्थिति, सबसे पुराना पहले, प्रतिशत: %1$s</string>
+    <plurals name="roll_trend_student">
+        <item quantity="one">पिछले %2$d सत्रों में से %1$d में उत्तर दिया</item>
+        <item quantity="other">पिछले %2$d सत्रों में से %1$d में उत्तर दिया</item>
+    </plurals>
+</resources>
