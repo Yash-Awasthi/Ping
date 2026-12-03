@@ -25,7 +25,9 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.0
 
       - name: five runs of the unit suite
-        run: bash scripts/stability.sh 5 testDebugUnitTest
+        run: |
+          bash scripts/stability.sh 5 testFossDebugUnitTest
+          bash scripts/stability.sh 5 testPlayDebugUnitTest
 
       - name: upload the per-run logs
         if: always()
