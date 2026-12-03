@@ -303,13 +303,17 @@ internal class RoomLinks(
         }
     }
 
+    // Several guests can drop on their own threads at once, so the count needs a lock or two
+    // failures collapse into one and the budget never runs out.
     /** Host: start from the failures the phone already spent in this window; true when they are all spent. */
+    @Synchronized
     fun seedGuesses(spent: Int): Boolean {
         guesses = maxOf(guesses, spent)
         return guesses >= RoomHub.MAX_GUESSES
     }
 
     /** Host: counts one failed gesture check; true when that was the one that spends the room's budget. */
+    @Synchronized
     fun spentGuess(): Boolean {
         if (++guesses < RoomHub.MAX_GUESSES || host.state().guessing) return false
         Timber.w("Room stopped advertising after %d failed gesture checks", guesses)
