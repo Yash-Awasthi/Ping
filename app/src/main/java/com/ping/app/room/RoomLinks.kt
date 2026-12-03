@@ -305,6 +305,7 @@ internal class RoomLinks(
 
     // Several guests can drop on their own threads at once, so the count needs a lock or two
     // failures collapse into one and the budget never runs out.
+
     /** Host: start from the failures the phone already spent in this window; true when they are all spent. */
     @Synchronized
     fun seedGuesses(spent: Int): Boolean {
