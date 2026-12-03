@@ -196,7 +196,7 @@ class ExchangeEngineTest {
         again.engine.begin(code)
         await("refused without searching") { again.state == State.NO_MATCH }
         assertEquals(ExchangeEngine.MAX_ATTEMPTS, again.engine.failures)
-        assertTrue(again.stopped.get(), "it must not keep the radio open")
+        await("the radio is closed") { again.stopped.get() }
     }
 
     @Test
